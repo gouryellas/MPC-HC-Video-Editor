@@ -105,7 +105,7 @@ public sealed class HotkeyService : IDisposable
 
     /// <summary>Which hook class is currently installed, so a binding change to
     /// a different class can reinstall rather than silently keep the old one.</summary>
-    private HotkeyBinding.HotkeyKind _installedKind = HotkeyBinding.HotkeyKind.None;
+    private bool _installedMouse;
     private readonly ManualResetEventSlim _hooksInstalled = new(false);
 
     /// <summary>
@@ -129,6 +129,32 @@ public sealed class HotkeyService : IDisposable
     /// event will fire).
     /// </summary>
     public HotkeyBinding Binding { get; set; } = HotkeyBinding.DefaultMouse;
+
+    /// <summary>
+    /// The other actions with a global key on them, by action id. Replaced
+    /// whole rather than edited: the hook thread reads this on every press,
+    /// and a dictionary being written as it is read is a crash in the one
+    /// callback the whole machine's input waits behind.
+    /// </summary>
+    public IReadOnlyList<(string Id, HotkeyBinding Binding)> Actions
+    {
+        get => _actions;
+        set => Volatile.Write(ref _actions, value ?? Array.Empty<(string, HotkeyBinding)>());
+    }
+
+    private IReadOnlyList<(string Id, HotkeyBinding Binding)> _actions =
+        Array.Empty<(string, HotkeyBinding)>();
+
+    /// <summary>Fires with the action's id when one of <see cref="Actions"/> is pressed.</summary>
+    public event Action<string>? ActionTriggered;
+
+    /// <summary>
+    /// Whether the mouse hook is needed: for the timestamp hotkey, or for any
+    /// action bound to a mouse button.
+    /// </summary>
+    private bool NeedsMouseHook =>
+        Binding.Kind == HotkeyBinding.HotkeyKind.Mouse ||
+        Volatile.Read(ref _actions).Any(a => a.Binding.Kind == HotkeyBinding.HotkeyKind.Mouse);
 
     public bool IsHookActive => _mouseHook != IntPtr.Zero || _keyboardHook != IntPtr.Zero;
 
@@ -210,7 +236,7 @@ public sealed class HotkeyService : IDisposable
         // correct one gets installed.
         if (_hookThread != null)
         {
-            if (_installedKind == Binding.Kind) return;
+            if (_installedMouse == NeedsMouseHook) return;
             Stop();
         }
 
@@ -246,14 +272,14 @@ public sealed class HotkeyService : IDisposable
         // will never act on is pure system-wide cost. Previously both went in
         // regardless, meaning a mouse binding still routed every keystroke on
         // the machine through a managed callback that could only ignore it.
-        var kind = Binding.Kind;
+        var wantsMouse = NeedsMouseHook;
 
         using (var curProcess = Process.GetCurrentProcess())
         using (var curModule = curProcess.MainModule!)
         {
             var hMod = GetModuleHandle(curModule.ModuleName);
 
-            if (kind == HotkeyBinding.HotkeyKind.Mouse)
+            if (wantsMouse)
             {
                 _mouseProc ??= MouseHookCallback;
                 _mouseHook = SetWindowsHookEx(WH_MOUSE_LL, _mouseProc, hMod, 0);
@@ -267,7 +293,7 @@ public sealed class HotkeyService : IDisposable
             _keyboardHook = SetWindowsHookEx(WH_KEYBOARD_LL, _keyboardProc, hMod, 0);
         }
 
-        _installedKind = kind;
+        _installedMouse = wantsMouse;
 
         _hooksInstalled.Set();
 
@@ -305,7 +331,7 @@ public sealed class HotkeyService : IDisposable
         // is IsBackground so the process can exit regardless.
         thread.Join(TimeSpan.FromSeconds(2));
         _hookThreadId = 0;
-        _installedKind = HotkeyBinding.HotkeyKind.None;
+        _installedMouse = false;
     }
 
     /// <summary>
@@ -365,27 +391,26 @@ public sealed class HotkeyService : IDisposable
 
     private IntPtr MouseHookCallbackCore(int nCode, IntPtr wParam, IntPtr lParam, long startTicks)
     {
-        if (nCode >= 0 && Binding.Kind == HotkeyBinding.HotkeyKind.Mouse)
+        if (nCode >= 0)
         {
             int msg = wParam.ToInt32();
-            if (msg == WM_MBUTTONDOWN && Binding.Mouse == HotkeyBinding.MouseButtonKind.MButton)
-            {
-                FireTriggered();
-                if (ShouldSwallow())
-                {
-                    _swallowMouseUp = WM_MBUTTONUP;
-                    return Swallowed;
-                }
-            }
-            else if (msg == WM_MBUTTONUP && _swallowMouseUp == WM_MBUTTONUP)
+
+            // The release of a press that was swallowed. First, so it is let
+            // out before anything below can claim the message.
+            if ((msg == WM_MBUTTONUP && _swallowMouseUp == WM_MBUTTONUP) ||
+                (msg == WM_XBUTTONUP && _swallowMouseUp == WM_XBUTTONUP))
             {
                 _swallowMouseUp = 0;
                 return Swallowed;
             }
-            else if (msg == WM_XBUTTONUP && _swallowMouseUp == WM_XBUTTONUP)
+
+            HotkeyBinding.MouseButtonKind? pressed = null;
+            int release = 0;
+
+            if (msg == WM_MBUTTONDOWN)
             {
-                _swallowMouseUp = 0;
-                return Swallowed;
+                pressed = HotkeyBinding.MouseButtonKind.MButton;
+                release = unchecked((int)WM_MBUTTONUP);
             }
             else if (msg == WM_XBUTTONDOWN)
             {
@@ -395,16 +420,26 @@ public sealed class HotkeyService : IDisposable
                 //   int mouseData  (contains the X-button number in hi-word)
                 int mouseData = unchecked((int)((long)lParam >> 32));
                 int xButton = (mouseData >> 16) & 0xFFFF;
-                var mine =
-                    (xButton == XBUTTON1 && Binding.Mouse == HotkeyBinding.MouseButtonKind.XButton1) ||
-                    (xButton == XBUTTON2 && Binding.Mouse == HotkeyBinding.MouseButtonKind.XButton2);
+                pressed = xButton == XBUTTON1 ? HotkeyBinding.MouseButtonKind.XButton1
+                        : xButton == XBUTTON2 ? HotkeyBinding.MouseButtonKind.XButton2
+                        : null;
+                release = unchecked((int)WM_XBUTTONUP);
+            }
 
-                if (mine)
+            if (pressed is { } button)
+            {
+                var timestamp = Binding.Kind == HotkeyBinding.HotkeyKind.Mouse &&
+                                Binding.Mouse == button;
+                var action = timestamp ? null : MatchMouseAction(button);
+
+                if (timestamp || action is not null)
                 {
-                    FireTriggered();
+                    if (timestamp) FireTriggered();
+                    else FireAction(action!);
+
                     if (ShouldSwallow())
                     {
-                        _swallowMouseUp = WM_XBUTTONUP;
+                        _swallowMouseUp = release;
                         return Swallowed;
                     }
                 }
@@ -444,7 +479,7 @@ public sealed class HotkeyService : IDisposable
             }
         }
 
-        if (nCode >= 0 && Binding.Kind == HotkeyBinding.HotkeyKind.Keyboard &&
+        if (nCode >= 0 &&
             (wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN))
         {
             int vk = Marshal.ReadInt32(lParam);
@@ -454,17 +489,19 @@ public sealed class HotkeyService : IDisposable
             // key. (Pressing just "Ctrl" by itself shouldn't fire.)
             if (IsModifierKey(key)) return CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
 
-            if (key == Binding.Key)
+            ModifierKeys pressed = ReadCurrentModifiers();
+            var timestamp = key == Binding.Key && pressed == Binding.Modifiers;
+            var action = timestamp ? null : MatchKeyAction(key, pressed);
+
+            if (timestamp || action is not null)
             {
-                ModifierKeys pressed = ReadCurrentModifiers();
-                if (pressed == Binding.Modifiers)
+                if (timestamp) FireTriggered();
+                else FireAction(action!);
+
+                if (ShouldSwallow())
                 {
-                    FireTriggered();
-                    if (ShouldSwallow())
-                    {
-                        _swallowKeyUp = vk;
-                        return Swallowed;
-                    }
+                    _swallowKeyUp = vk;
+                    return Swallowed;
                 }
             }
         }
@@ -514,6 +551,37 @@ public sealed class HotkeyService : IDisposable
     /// </summary>
     private void FireTriggered()
         => _uiDispatcher.BeginInvoke(() => Triggered?.Invoke());
+
+    /// <summary><see cref="FireTriggered"/> for one of <see cref="Actions"/>.</summary>
+    private void FireAction(string id)
+        => _uiDispatcher.BeginInvoke(() => ActionTriggered?.Invoke(id));
+
+    /// <summary>The action on this mouse button, or null. Runs inside the hook.</summary>
+    private string? MatchMouseAction(HotkeyBinding.MouseButtonKind button)
+    {
+        var actions = Volatile.Read(ref _actions);
+        for (var i = 0; i < actions.Count; i++)
+        {
+            var b = actions[i].Binding;
+            if (b.Kind == HotkeyBinding.HotkeyKind.Mouse && b.Mouse == button)
+                return actions[i].Id;
+        }
+        return null;
+    }
+
+    /// <summary>The action on this combination, or null. Runs inside the hook.</summary>
+    private string? MatchKeyAction(Key key, ModifierKeys modifiers)
+    {
+        var actions = Volatile.Read(ref _actions);
+        for (var i = 0; i < actions.Count; i++)
+        {
+            var b = actions[i].Binding;
+            if (b.Kind == HotkeyBinding.HotkeyKind.Keyboard &&
+                b.Key == key && b.Modifiers == modifiers)
+                return actions[i].Id;
+        }
+        return null;
+    }
 
     /// <summary>
     /// Marshals <see cref="RestoreRequested"/> onto the UI thread, same as

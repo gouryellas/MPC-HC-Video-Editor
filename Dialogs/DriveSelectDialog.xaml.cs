@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using Microsoft.Win32;
 
@@ -41,6 +41,7 @@ public partial class DriveSelectDialog : Window
     public DriveSelectDialog(string prompt)
     {
         InitializeComponent();
+        Helpers.SelectionButton.SetFollowsSelection(SearchButton, true);
         Prompt.Text = prompt;
         DriveList.ItemsSource = ReadyDrives();
         DriveList.SelectionChanged += (_, _) =>

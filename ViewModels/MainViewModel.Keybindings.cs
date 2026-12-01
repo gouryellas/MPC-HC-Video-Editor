@@ -1,0 +1,193 @@
+﻿using System.Windows.Input;
+using CommunityToolkit.Mvvm.Input;
+using MpcHcVideoEditor.Models;
+
+namespace MpcHcVideoEditor.ViewModels;
+
+/// <summary>
+/// The keys bound to actions: which command each action is, and the two ways
+/// a press arrives — the system-wide hook for the global ones, the window's
+/// own input bindings for the rest.
+/// </summary>
+public partial class MainViewModel
+{
+    /// <summary>
+    /// Every bindable action's command, by the action's id.
+    /// </summary>
+    /// <remarks>
+    /// Built on demand rather than held, because the commands the source
+    /// generator makes are properties on this object and this runs after
+    /// they exist. An id in the catalogue with no command here is skipped
+    /// rather than bound, so a row that does nothing is the worst a mismatch
+    /// can produce.
+    /// </remarks>
+    public IReadOnlyDictionary<string, ICommand> ActionCommands => new Dictionary<string, ICommand>
+    {
+        // While watching.
+        ["QuickSaveLast"]       = QuickSaveLastBookmarkCommand,
+        ["UndoLastBookmark"]    = UndoLastBookmarkCommand,
+        ["SplitAtPlayhead"]     = SplitAtPlayheadCommand,
+        ["SaveCurrentFrame"]    = SaveCurrentFrameCommand,
+        ["BringEditorToFront"]  = ShowFullViewCommand,
+        ["BringPlayerToFront"]  = BringMpcToFrontCommand,
+        ["TogglePause"]         = TogglePauseCommand,
+
+        // Bookmarks.
+        ["SelectAll"]           = SelectAllCommand,
+        ["SelectNone"]          = SelectNoneCommand,
+        ["ToggleSelectAll"]     = ToggleSelectAllCommand,
+        ["DeleteSelected"]      = DeleteSelectedCommand,
+        ["UndoEdit"]            = UndoEditCommand,
+        ["RedoEdit"]            = RedoEditCommand,
+        ["SaveBookmarks"]       = SaveBookmarksCommand,
+        ["EnterTimeManual"]     = EnterTimeManualCommand,
+        ["EditBookmarks"]       = EditBookmarksCommand,
+        ["PlaySelected"]        = PlaySelectedCommand,
+        ["PlayAll"]             = PlayAllCommand,
+        ["DetectBookmarks"]     = DetectBookmarksCommand,
+        ["ScanEditPoints"]      = ScanEditPointsCommand,
+        ["ExportCutList"]       = ExportCutListCommand,
+        ["ImportCutList"]       = ImportCutListCommand,
+
+        // Operations.
+        ["MergeSelected"]       = MergeSelectedCommand,
+        ["SplitSelected"]       = SplitSelectedCommand,
+        ["ConvertFiles"]        = ConvertFilesCommand,
+        ["StripAudio"]          = StripAudioCommand,
+        ["RemoveSilences"]      = RemoveSilencesCommand,
+        ["CompressToSize"]      = CompressToSizeCommand,
+        ["ExportAnimation"]     = ExportAnimationCommand,
+        ["SaveThumbnails"]      = SaveThumbnailsCommand,
+        ["ExportChapters"]      = ExportChaptersCommand,
+        ["AddWatermark"]        = AddWatermarkCommand,
+        ["StripMetadata"]       = StripMetadataCommand,
+
+        // Clip effects.
+        ["CropSelected"]        = CropSelectedCommand,
+        ["RotateSelected"]      = RotateSelectedCommand,
+        ["ToggleFlip"]          = ToggleFlipCommand,
+        ["FadeIn"]              = FadeInCommand,
+        ["FadeOut"]             = FadeOutCommand,
+        ["ToggleFade"]          = ToggleFadeCommand,
+        ["ToggleMute"]          = ToggleMuteCommand,
+
+        // Files and tools.
+        ["OpenFile"]            = OpenFileCommand,
+        ["OpenBookmarkFile"]    = OpenBookmarkFileCommand,
+        ["RevealVideo"]         = RevealVideoCommand,
+        ["FindDuplicates"]      = FindDuplicatesCommand,
+        ["BulkRename"]          = BulkRenameCommand,
+        ["ConvertImages"]       = ConvertImagesCommand,
+        ["ResizeImages"]        = ResizeImagesCommand,
+        ["OpenSettings"]        = OpenSettingsCommand,
+
+        // View.
+        ["ShowFullView"]        = ShowFullViewCommand,
+        ["ToggleSeekbar"]       = ToggleSeekbarCommand,
+        ["ToggleToolbar"]       = ToggleToolbarCommand,
+
+        // Playlists.
+        ["LoadPlaylistFile"]    = LoadPlaylistFileCommand,
+        ["AddCurrentToPlaylist"] = AddCurrentToPlaylistCommand,
+    };
+
+    /// <summary>
+    /// Raised when the bindings change, for the window to rebuild its own
+    /// input bindings from <see cref="EditorBindings"/>.
+    /// </summary>
+    public event Action? KeybindingsChanged;
+
+    /// <summary>The bindings whose action is an editor one, as key combinations.</summary>
+    public IReadOnlyList<(string Id, HotkeyBinding Binding, ICommand Command)> EditorBindings
+    {
+        get
+        {
+            var commands = ActionCommands;
+            var result = new List<(string, HotkeyBinding, ICommand)>();
+
+            foreach (var (id, binding) in StoredBindings())
+            {
+                if (BindableActions.ById(id) is not { Scope: ActionScope.Editor }) continue;
+                if (binding.Kind != HotkeyBinding.HotkeyKind.Keyboard) continue;
+                if (!commands.TryGetValue(id, out var command)) continue;
+                result.Add((id, binding, command));
+            }
+
+            return result;
+        }
+    }
+
+    /// <summary>What is stored, as bindings, skipping anything unreadable.</summary>
+    private IEnumerable<(string Id, HotkeyBinding Binding)> StoredBindings()
+    {
+        foreach (var pair in _settings.Current.Keybindings)
+        {
+            var binding = HotkeyBinding.Parse(pair.Value);
+            if (binding.Kind == HotkeyBinding.HotkeyKind.None) continue;
+            yield return (pair.Key, binding);
+        }
+    }
+
+    /// <summary>
+    /// Hands the global bindings to the hook and tells the window to rebuild
+    /// its own. Called at startup and whenever Settings is saved.
+    /// </summary>
+    /// <remarks>
+    /// The hook is restarted rather than left alone: a mouse button bound to
+    /// an action needs the mouse hook installed, which it may not be if the
+    /// timestamp hotkey is a key.
+    /// </remarks>
+    public void ApplyKeybindings()
+    {
+        var commands = ActionCommands;
+        var global = new List<(string, HotkeyBinding)>();
+
+        foreach (var (id, binding) in StoredBindings())
+        {
+            if (BindableActions.ById(id) is not { Scope: ActionScope.Global }) continue;
+            if (!commands.ContainsKey(id)) continue;
+            global.Add((id, binding));
+        }
+
+        _hotkeys.Actions = global;
+
+        // Nothing to listen for and no timestamp hotkey either: no reason for
+        // a hook at all. Otherwise make sure the right ones are installed.
+        if (global.Count == 0 && _hotkeys.Binding.Kind == HotkeyBinding.HotkeyKind.None)
+            _hotkeys.Stop();
+        else
+            _hotkeys.Start();
+
+        KeybindingsChanged?.Invoke();
+    }
+
+    /// <summary>Runs the action a global binding fired.</summary>
+    private void OnBoundAction(string id)
+    {
+        if (!ActionCommands.TryGetValue(id, out var command)) return;
+        if (!command.CanExecute(null)) return;
+        command.Execute(null);
+    }
+
+    /// <summary>
+    /// Quick saves the most recent finished bookmark, so a clip can be cut
+    /// and written without leaving the player.
+    /// </summary>
+    /// <remarks>
+    /// The last complete one rather than the selected one: nothing is
+    /// selected while the player is in front, and the one just closed is the
+    /// one the press is about.
+    /// </remarks>
+    [RelayCommand]
+    private async Task QuickSaveLastBookmark()
+    {
+        var last = Session.Bookmarks.LastOrDefault(b => b.IsValid);
+        if (last is null)
+        {
+            _toast.Show("Nothing to save", "No finished bookmark yet", "⚠", force: true);
+            return;
+        }
+
+        await QuickSaveClipAsync(last);
+    }
+}

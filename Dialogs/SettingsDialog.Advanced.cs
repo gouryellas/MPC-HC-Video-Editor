@@ -335,6 +335,8 @@ public partial class SettingsDialog
             }
         }
 
+        _advanced.AddRange(KeybindingSettings());
+
         AdvancedList.ItemsSource = _advanced;
     }
 
@@ -763,6 +765,47 @@ public partial class SettingsDialog
                 return true;
             })
         { Kind = AdvancedKind.Hotkey };
+
+    /// <summary>
+    /// One line per bindable action, reading and writing the row on the
+    /// Keybindings page — the same rule every other Advanced line follows.
+    /// </summary>
+    /// <remarks>
+    /// Named "Key.&lt;action&gt;" so the whole set sorts together and reads as
+    /// what it is. Blank clears the binding, which is what almost every one
+    /// of them holds: nothing is bound until somebody binds it.
+    /// </remarks>
+    private IEnumerable<AdvancedSetting> KeybindingSettings()
+    {
+        foreach (var row in _keybindingRows ?? new List<KeybindingRow>())
+        {
+            var captured = row;
+            yield return new AdvancedSetting(
+                "Key." + captured.Action.Id,
+                "Press Set, then the key or mouse button.",
+                () => captured.HasBinding ? captured.Binding.Display : "",
+                text =>
+                {
+                    var binding = HotkeyBinding.Parse(text);
+
+                    // The page's own rules, so the two cannot disagree: no
+                    // mouse button on an editor action, and nothing taken
+                    // from a row that already has it.
+                    if (binding.Kind == HotkeyBinding.HotkeyKind.Mouse &&
+                        captured.Action.Scope == ActionScope.Editor) return false;
+
+                    if (binding.Kind != HotkeyBinding.HotkeyKind.None &&
+                        (_keybindingRows ?? new List<KeybindingRow>())
+                            .Any(r => r != captured && r.HasBinding &&
+                                      r.Binding.Display == binding.Display)) return false;
+
+                    captured.Binding = binding;
+                    ReadKeybindings();
+                    return true;
+                })
+            { Kind = AdvancedKind.Hotkey };
+        }
+    }
 
     /// <summary>A drop-down list of a setting kept outside these tabs.</summary>
     private static AdvancedSetting Extra(string name, Func<string> get, Action<string> set,

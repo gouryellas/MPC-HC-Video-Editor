@@ -191,11 +191,10 @@
 
         <!-- The footer: what this window commits, on the left. -->
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+            <!-- Coloured by SelectionButton: grey until something is
+                 selected, the theme's action colour once it is. -->
             <Button DockPanel.Dock="Left" x:Name="UseButton" Content="Use selected"
-                    Click="Use_Click" IsEnabled="False" Margin="0"
-                    Background="{DynamicResource PrimaryButton}"
-                    BorderBrush="{DynamicResource PrimaryButtonBorder}"
-                    Foreground="{DynamicResource OnAccent}"/>
+                    Click="Use_Click" IsEnabled="False" Margin="0"/>
 
             <Button DockPanel.Dock="Right" Content="Close" Width="90" IsCancel="True"
                     Style="{StaticResource CloseButton}"/>

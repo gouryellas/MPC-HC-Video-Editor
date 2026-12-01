@@ -829,6 +829,8 @@ public partial class MainWindow : Window
         _wired = true;
 
         _vm.MinimalViewRequested += SetMinimalView;
+        _vm.KeybindingsChanged += ApplyKeybindings;
+        ApplyKeybindings();
         _vm.Job.Finished += PulseJobPanel;
 
         // Seed it, since StateChanged only fires on a change and the window may

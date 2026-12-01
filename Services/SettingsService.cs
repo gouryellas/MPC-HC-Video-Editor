@@ -755,6 +755,18 @@ public class AppSettings
     public string? TimestampHotkey { get; set; }
 
     /// <summary>
+    /// Keys bound to actions, by the action's id. Empty by default — every
+    /// binding is one somebody set on purpose.
+    /// </summary>
+    /// <remarks>
+    /// Stored as the same text the timestamp hotkey uses, so a binding can be
+    /// read and typed by hand. An id no longer in
+    /// <see cref="Models.BindableActions"/> is ignored rather than dropped,
+    /// so a downgrade does not throw away bindings a later version added.
+    /// </remarks>
+    public Dictionary<string, string> Keybindings { get; set; } = new();
+
+    /// <summary>
     /// User-defined folder shortcuts shown in the Shortcuts menu. Clicking
     /// one opens that folder in Explorer. Entirely separate from
     /// <see cref="QuickSaveShortcuts"/> — these never change any output path.

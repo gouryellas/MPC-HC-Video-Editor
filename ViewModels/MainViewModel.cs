@@ -1732,6 +1732,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var binding = _settings.GetTimestampHotkey();
         _hotkeys.Binding = binding;
         _hotkeys.Triggered += OnTimestampHotkey;
+        _hotkeys.ActionTriggered += OnBoundAction;
 
         // X brings the full window back, whatever the timestamp hotkey happens
         // to be bound to. Goes through ShowFullView so the tracked view state
@@ -1740,6 +1741,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _hotkeys.RestoreRequested += ShowFullView;
         if (binding.Kind != HotkeyBinding.HotkeyKind.None)
             _hotkeys.Start();
+
+        // The rest of the bindings, which may need a hook class the timestamp
+        // hotkey alone would not have installed.
+        ApplyKeybindings();
 
         UpdateHotkeyStatus();
         RefreshFolderDisplays();
@@ -9678,6 +9683,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         s.AllowMultipleInstances = dlg.AllowMultipleInstances;
         s.OverlayOpacity = dlg.OverlayOpacity;
         s.UiScale = dlg.UiScale;
+
+        // Replaced whole: a binding cleared on the page has to disappear from
+        // the file, which merging would never do.
+        var bindingsChanged =
+            s.Keybindings.Count != dlg.Keybindings.Count ||
+            dlg.Keybindings.Any(p => !s.Keybindings.TryGetValue(p.Key, out var had) || had != p.Value);
+        s.Keybindings = new Dictionary<string, string>(dlg.Keybindings, StringComparer.Ordinal);
         s.OverlayClickable = dlg.OverlayClickable;
         s.MaxHistory = dlg.MaxHistory;
 
@@ -9701,6 +9713,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             s.PlaylistFolder = extras.PlaylistFolder;
             foldersChanged = true;
         }
+
+        if (bindingsChanged) ApplyKeybindings();
 
         var hotkeyChanged = extras.Hotkey.Display != _hotkeys.Binding.Display;
         if (hotkeyChanged)

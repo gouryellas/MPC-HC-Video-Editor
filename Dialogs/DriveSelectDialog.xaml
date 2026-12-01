@@ -108,10 +108,9 @@
                     Click="Folder_Click"
                     />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="SearchButton" Content="Use this drive" Click="Search_Click" IsEnabled="False"
-                        Background="{DynamicResource PrimaryButton}"
-                        BorderBrush="{DynamicResource PrimaryButtonBorder}"
-                        Foreground="{DynamicResource OnAccent}"/>
+                <!-- Coloured by SelectionButton: grey until a drive is
+                     picked, the theme's action colour once one is. -->
+                <Button x:Name="SearchButton" Content="Use this drive" Click="Search_Click" IsEnabled="False"/>
                 <Button Content="Cancel" IsCancel="True" Width="90"/>
             </StackPanel>
         </Grid>

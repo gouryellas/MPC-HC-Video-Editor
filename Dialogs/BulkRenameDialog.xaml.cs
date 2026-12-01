@@ -194,6 +194,7 @@ public partial class BulkRenameDialog : Window
     public BulkRenameDialog(SettingsService settings, string? startIn = null)
     {
         InitializeComponent();
+        Helpers.SelectionButton.SetFollowsSelection(RenameButton, true);
 
         _settings = settings;
         RowList.ItemsSource = _rows;

@@ -91,6 +91,7 @@ public partial class DetectBookmarksDialog : Window
                                  bool snapToPoints = false)
     {
         InitializeComponent();
+        Helpers.SelectionButton.SetFollowsSelection(UseButton, true);
         _ffmpeg = ffmpeg;
         _videoPath = videoPath;
         SnapCheck.IsChecked = snapToPoints;
