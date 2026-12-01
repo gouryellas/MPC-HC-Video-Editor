@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Windows;
 using MpcHcVideoEditor.Helpers;
 using MpcHcVideoEditor.Services;
@@ -91,6 +91,7 @@ public partial class App : Application
             ThemeService.ApplyFromKey(themeKey);
             ButtonColors.Apply(settings.ButtonColors, ThemeService.Current);
             SeekbarAppearance.Apply(settings, ThemeService.Current);
+            UiScale.Set(settings.UiScale);
         }
         catch
         {
@@ -135,6 +136,10 @@ public partial class App : Application
         {
             // ignore if runtime layout differs
         }
+
+        // Before the first window, so every button in every window is covered.
+        NegativeButtons.Register();
+        UiScale.Register();
 
         base.OnStartup(e);
     }

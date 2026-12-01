@@ -13,7 +13,7 @@ namespace MpcHcVideoEditor.Services;
 /// <summary>
 /// Integration with Media Player Classic - Home Cinema.
 /// </summary>
-public class MpcHcService
+public partial class MpcHcService
 {
     private const string MpcClassName = "MediaPlayerClassicW";
 
@@ -565,9 +565,15 @@ public class MpcHcService
     /// the whole check is what keeps "Media Player Classic" — the title with
     /// nothing loaded — from being returned as a filename.
     /// </remarks>
-    private string? GetFilePathFromTitle()
+    private string? GetFilePathFromTitle() => FilePathFromTitle(GetWindowTitle());
+
+    /// <summary>
+    /// <see cref="GetFilePathFromTitle"/> for any player's title, not only the
+    /// one <see cref="FindMpcWindow"/> settles on.
+    /// </summary>
+    private static string? FilePathFromTitle(string? rawTitle)
     {
-        var title = GetWindowTitle()?.Trim();
+        var title = rawTitle?.Trim();
         if (string.IsNullOrWhiteSpace(title)) return null;
 
         // A full path in the title (MPC-HC's "Show full path" option), with no

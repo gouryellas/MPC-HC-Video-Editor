@@ -2770,6 +2770,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         OnPropertyChanged(nameof(PlaylistFolderPath));
         OnPropertyChanged(nameof(PlaylistFolderExists));
+        OnPropertyChanged(nameof(SaveToFollowsWorkingDirectory));
     }
 
     /// <summary>
@@ -3127,6 +3128,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (IsBusy) return;
         IsMpcRunning = _mpc.IsRunning;
+
+        // Before anything is read from the player: with two open, the clock
+        // and the file come from whichever holds the Web Interface, which is
+        // the first one started and not necessarily the one being watched.
+        if (IsMpcRunning) _mpc.EnforceSingleInstance();
 
         // The player just appeared. Clear the Web Interface backoff, which by
         // now is certainly engaged: while MPC-HC was closed every probe failed
@@ -8828,6 +8834,45 @@ public partial class MainViewModel : ObservableObject, IDisposable
         StatusText = SaveToFolderDisplay;
     }
 
+    /// <summary>
+    /// Whether "Save to" is following the loaded video's own folder rather
+    /// than a folder the user pinned.
+    /// </summary>
+    public bool SaveToFollowsWorkingDirectory => string.IsNullOrWhiteSpace(_pinnedSaveToFolder);
+
+    /// <summary>
+    /// Puts "Save to" back to the working directory — the folder the loaded
+    /// video is in, which is where it writes until a folder is pinned.
+    /// </summary>
+    /// <remarks>
+    /// Until this existed a pin could only be replaced, never lifted: the one
+    /// way back to following the video was to restart, and with "remember the
+    /// Save to folder" set not even that, since the pin was restored at
+    /// startup. So the stored folder is cleared here as well — leaving it
+    /// would put the pin back on the next run and undo what was just asked
+    /// for.
+    /// </remarks>
+    [RelayCommand]
+    private void UseWorkingDirectoryForSaveTo()
+    {
+        _pinnedSaveToFolder = string.Empty;
+
+        Session.OutputDirectory = string.IsNullOrEmpty(Session.VideoPath)
+            ? string.Empty
+            : Path.GetDirectoryName(Session.VideoPath) ?? string.Empty;
+
+        if (!string.IsNullOrWhiteSpace(_settings.Current.SaveToFolder))
+        {
+            _settings.Current.SaveToFolder = string.Empty;
+            _settings.Save();
+        }
+
+        RefreshFolderDisplays();
+        StatusText = string.IsNullOrEmpty(Session.VideoPath)
+            ? "Save to: the folder of whichever video is loaded"
+            : SaveToFolderDisplay;
+    }
+
     // ------------------------------------------------------------------
     // Quick save shortcuts (File menu). Distinct from the Shortcuts menu:
     // these set the quick save folder rather than opening anything.
@@ -9632,6 +9677,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         s.RunMode = dlg.RunMode;
         s.AllowMultipleInstances = dlg.AllowMultipleInstances;
         s.OverlayOpacity = dlg.OverlayOpacity;
+        s.UiScale = dlg.UiScale;
         s.OverlayClickable = dlg.OverlayClickable;
         s.MaxHistory = dlg.MaxHistory;
 

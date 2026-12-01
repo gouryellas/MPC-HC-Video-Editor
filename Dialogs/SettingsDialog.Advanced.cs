@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -239,6 +239,7 @@ public partial class SettingsDialog
             Flag("WindowsLightDarkMode", FollowSystemThemeCheck),
             Flag("SmallButtonIcons", SmallIconsCheck),
             Flag("NoButtonBackground", FlatIconsCheck),
+            Scale("UiScale", UiScaleSlider),
             Flag("ShowSeekbar", ShowSeekbarCheck),
             Flag("ShowSeekbarWaveform", ShowSeekbarWaveformCheck),
             Flag("RunInSystemTray", ModeTray, ModeApplication),
@@ -702,6 +703,25 @@ public partial class SettingsDialog
             },
             allows: text => text.Length == 0 ||
                             (WholeNumber(text, out var n) && n <= slider.Maximum * 100 + 1e-9));
+
+    /// <summary>A slider shown as a drop-down of its steps, as percentages.</summary>
+    private static AdvancedSetting Scale(string name, RangeBase slider)
+    {
+        var steps = new List<AdvancedChoice>();
+        for (var p = (int)Math.Round(slider.Minimum * 100); p <= (int)Math.Round(slider.Maximum * 100); p += 5)
+            steps.Add(new AdvancedChoice(p.ToString(CultureInfo.InvariantCulture), $"{p}%"));
+
+        return new(name, "Pick from the list.",
+            () => ((int)Math.Round(slider.Value * 100)).ToString(CultureInfo.InvariantCulture),
+            text =>
+            {
+                if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var percent)) return false;
+                if (steps.All(s => s.Key != text)) return false;
+                slider.Value = percent / 100.0;
+                return true;
+            },
+            steps);
+    }
 
     /// <summary>The two entries of an on/off line's list.</summary>
     private static readonly AdvancedChoice[] OneAndZero =

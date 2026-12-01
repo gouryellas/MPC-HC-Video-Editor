@@ -170,6 +170,10 @@ public partial class MainWindow : Window
         // clip preview when a row is selected.
         SizeChanged += (_, _) => UpdateMinimumSize();
 
+        // After the new scale has been laid out, so the sizes read are the new ones.
+        Helpers.UiScale.Changed += () =>
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, UpdateMinimumSize);
+
         // And once on the way in. SizeChanged does fire during the first
         // layout, but UpdateMinimumSize returns early until the window is
         // loaded — so with nothing else calling it, the measured minimum did
@@ -338,8 +342,10 @@ public partial class MainWindow : Window
                 menu += child.DesiredSize.Width;
             }
 
-            var chrome = ActualWidth - HeaderMenu.ActualWidth;
-            MinWidth = Math.Min(menu + chrome, work.Width);
+            // Measured unscaled, inside the UI scale; the window is outside it.
+            var scale = Helpers.UiScale.Current;
+            var chrome = ActualWidth - HeaderMenu.ActualWidth * scale;
+            MinWidth = Math.Min(menu * scale + chrome, work.Width);
 
             // What the Customize dialog draws its preview at: build a row that
             // fits the narrowest the window can be, and it fits at every size.
@@ -363,8 +369,9 @@ public partial class MainWindow : Window
             foreach (UIElement child in stack.Children)
                 content += child.DesiredSize.Height;
 
-            var chrome = ActualHeight - SidePanel.ActualHeight;
-            MinHeight = Math.Min(content + chrome, work.Height);
+            var scale = Helpers.UiScale.Current;
+            var chrome = ActualHeight - SidePanel.ActualHeight * scale;
+            MinHeight = Math.Min(content * scale + chrome, work.Height);
         }
     }
 

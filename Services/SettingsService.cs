@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows.Input;
@@ -421,6 +421,13 @@ public class AppSettings
     /// text competed with whatever was playing behind it.
     /// </summary>
     public double OverlayOpacity { get; set; } = 1.0;
+
+    /// <summary>
+    /// How large the whole interface is drawn, 0.75–2.0. Everything scales
+    /// together — text, buttons, icons and panels — on top of whatever scale
+    /// Windows itself applies.
+    /// </summary>
+    public double UiScale { get; set; } = 1.0;
 
     /// <summary>
     /// Lets the overlay's timestamps be clicked to seek the player.
@@ -1383,6 +1390,9 @@ public class SettingsService
 
         // Fully transparent would be an invisible overlay reported as broken.
         Current.OverlayOpacity = Sane(Current.OverlayOpacity, 0.3, 1.0, 1.0);
+
+        // Outside this the interface is either unreadable or will not fit.
+        Current.UiScale = Sane(Current.UiScale, 0.75, 2.0, 1.0);
 
         // Fully transparent here would be a position wash nobody can see —
         // indistinguishable from the bar on/off setting doing the same thing

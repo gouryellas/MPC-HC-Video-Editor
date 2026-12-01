@@ -110,6 +110,12 @@ public partial class SettingsDialog : Window
     public OverlayCorner OverlayCorner { get; private set; }
     public double OverlayOpacity { get; private set; }
 
+    /// <summary>The interface scale, 1 being 100%.</summary>
+    public double UiScale { get; private set; }
+
+    /// <summary>The scale Cancel and closing go back to: the last saved one.</summary>
+    private double _originalUiScale;
+
     /// <summary>Whether the overlay's timestamps seek when clicked.</summary>
     public bool OverlayClickable { get; private set; }
     public int MaxHistory { get; private set; }
@@ -229,6 +235,8 @@ public partial class SettingsDialog : Window
         AllowMultipleInstances = current.AllowMultipleInstances;
         OverlayCorner = current.OverlayCorner;
         OverlayOpacity = current.OverlayOpacity;
+        UiScale = current.UiScale;
+        _originalUiScale = Helpers.UiScale.Current;
         OverlayClickable = current.OverlayClickable;
         MaxHistory = current.MaxHistory;
 
@@ -333,9 +341,35 @@ public partial class SettingsDialog : Window
         OpacitySlider.ValueChanged += (_, _) => ShowOpacity();
         ShowOpacity();
 
+        UiScaleSlider.Value = Math.Clamp(current.UiScale, Helpers.UiScale.Minimum, Helpers.UiScale.Maximum);
+        ShowUiScale();
+        // Applied when the drag ends, not during it: rescaling the window
+        // moves the slider under the pointer, and the thumb would chase it.
+        // A click on the track or an arrow key applies at once.
+        var dragging = false;
+        UiScaleSlider.AddHandler(System.Windows.Controls.Primitives.Thumb.DragStartedEvent,
+            new System.Windows.Controls.Primitives.DragStartedEventHandler((_, _) => dragging = true));
+        UiScaleSlider.AddHandler(System.Windows.Controls.Primitives.Thumb.DragCompletedEvent,
+            new System.Windows.Controls.Primitives.DragCompletedEventHandler((_, _) =>
+            {
+                dragging = false;
+                Helpers.UiScale.Set(UiScaleSlider.Value);
+            }));
+        UiScaleSlider.ValueChanged += (_, _) =>
+        {
+            ShowUiScale();
+            if (!dragging) Helpers.UiScale.Set(UiScaleSlider.Value);
+        };
+
         ShowFfmpegStatus();
         FfmpegBox.TextChanged += (_, _) => ShowFfmpegStatus();
+        TrackSaveState();
     }
+
+    private void ShowUiScale() =>
+        UiScaleValue.Text = $"{UiScaleSlider.Value * 100:0}%";
+
+    private void ResetUiScale_Click(object sender, RoutedEventArgs e) => UiScaleSlider.Value = 1.0;
 
     private void ShowOpacity() =>
         OpacityValue.Text = $"{OpacitySlider.Value * 100:0}%";
@@ -590,6 +624,7 @@ public partial class SettingsDialog : Window
         MaxHistory = history;
         ToastSeconds = toastSeconds;
         OverlayOpacity = OpacitySlider.Value;
+        UiScale = Math.Round(UiScaleSlider.Value, 2);
         OverlayClickable = OverlayClickableCheck.IsChecked == true;
 
         FfmpegFolder = FfmpegBox.Text?.Trim() ?? "";
@@ -603,6 +638,8 @@ public partial class SettingsDialog : Window
         Saved?.Invoke();
         _originalThemeKey = ThemeKey;
         _originalFollowSystemTheme = FollowSystemTheme;
+        _originalUiScale = UiScale;
+        MarkSaved();
         PlaySaveClick((FrameworkElement)sender);
     }
 
@@ -692,6 +729,8 @@ public partial class SettingsDialog : Window
         var revertKey = _originalFollowSystemTheme ? SystemTheme.ResolveThemeKey() : _originalThemeKey;
         if (ThemeService.Current.Key != revertKey)
             ThemeService.ApplyFromKey(revertKey);
+
+        Helpers.UiScale.Set(_originalUiScale);
 
         base.OnClosed(e);
     }
