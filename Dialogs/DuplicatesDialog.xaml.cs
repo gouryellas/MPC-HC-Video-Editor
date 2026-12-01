@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -147,6 +147,11 @@ public partial class DuplicatesDialog : Window
     public DuplicatesDialog(FFmpegService ffmpeg, string? startIn = null, MpcHcService? mpc = null)
     {
         InitializeComponent();
+
+        // Grey until something is checked, red once it is — see ShowDeletable.
+        // The program-wide pass that reddens every delete button is told to
+        // leave this one alone.
+        Helpers.NegativeButtons.SetSelfColoured(DeleteButton, true);
 
         _scanner = new DuplicateScanner(ffmpeg);
         _mpc = mpc;
@@ -504,10 +509,12 @@ public partial class DuplicatesDialog : Window
     {
         if (any)
         {
-            DeleteButton.Background = new SolidColorBrush(Color.FromRgb(0xB3, 0x31, 0x2C));
-            DeleteButton.BorderBrush = new SolidColorBrush(Color.FromRgb(0x8E, 0x26, 0x22));
+            // The one red every button that destroys something wears, rather
+            // than a shade of its own that only looked the same.
+            DeleteButton.Background = Helpers.NegativeButtons.Fill;
+            DeleteButton.BorderBrush = Helpers.NegativeButtons.Edge;
             DeleteButton.Foreground = Brushes.White;
-            DeleteButton.Tag = new SolidColorBrush(Color.FromRgb(0xC9, 0x3A, 0x34));
+            DeleteButton.Tag = Helpers.NegativeButtons.Hover;
             return;
         }
 

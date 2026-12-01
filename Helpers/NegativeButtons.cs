@@ -17,8 +17,32 @@ namespace MpcHcVideoEditor.Helpers;
 /// </remarks>
 public static class NegativeButtons
 {
-    private static readonly Brush Fill = Frozen(0xC6, 0x28, 0x28);
-    private static readonly Brush Edge = Frozen(0x9E, 0x1F, 0x1F);
+    /// <summary>The red every negative button wears.</summary>
+    public static readonly Brush Fill = Frozen(0xC6, 0x28, 0x28);
+
+    /// <summary>Its border.</summary>
+    public static readonly Brush Edge = Frozen(0x9E, 0x1F, 0x1F);
+
+    /// <summary>The same red, lifted, for a button that lightens under the pointer.</summary>
+    public static readonly Brush Hover = Frozen(0xD8, 0x3A, 0x3A);
+
+    /// <summary>
+    /// Set on a button that colours itself, to be left alone here.
+    /// </summary>
+    /// <remarks>
+    /// For a button whose red means more than "this one destroys something" —
+    /// Find Duplicates' delete, which is grey until there is something to
+    /// delete and red once there is. Without this the pass below would paint
+    /// it red on its first layout and the grey would never be seen.
+    /// </remarks>
+    public static readonly DependencyProperty SelfColouredProperty =
+        DependencyProperty.RegisterAttached("SelfColoured", typeof(bool), typeof(NegativeButtons));
+
+    public static void SetSelfColoured(DependencyObject element, bool value) =>
+        element.SetValue(SelfColouredProperty, value);
+
+    public static bool GetSelfColoured(DependencyObject element) =>
+        (bool)element.GetValue(SelfColouredProperty);
 
     /// <summary>Labels that start with one of these are a negative.</summary>
     private static readonly string[] Words =
@@ -54,6 +78,7 @@ public static class NegativeButtons
     private static void OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
         if (sender is not Button button) return;
+        if (GetSelfColoured(button)) return;
         var coloured = (bool)button.GetValue(ColouredProperty);
 
         if (IsNegative(LabelOf(button.Content)))

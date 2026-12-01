@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Net.Http;
 using System.Text;
 using MpcHcVideoEditor.Helpers;
@@ -258,7 +258,11 @@ public static class Translations
                 }
                 if (words.Count != count) continue;
 
-                if (entries.TryGetValue(Key(words), out var english))
+                // The word as written first, so an entry carrying accents is
+                // only matched by text carrying them too; then the folded
+                // form, which is what an accent-free entry is stored under.
+                if (entries.TryGetValue(Lower(words), out var english) ||
+                    entries.TryGetValue(Key(words), out english))
                 {
                     result.Append(MatchCase(tokens[i].Text, english));
                     i += count * 2 - 1;
@@ -335,6 +339,11 @@ public static class Translations
             var entries = new Dictionary<string, string>(StringComparer.Ordinal);
             var longest = 0;
 
+            // The user's own list is the first file, and it is exempt from the
+            // English check below: an entry somebody typed themselves is an
+            // instruction, not a dictionary's guess.
+            var userList = true;
+
             foreach (var file in files)
             {
                 foreach (var raw in File.ReadLines(file, Encoding.UTF8))
@@ -344,11 +353,18 @@ public static class Translations
                     var words = Words(foreign);
                     if (words.Count == 0) continue;
 
+                    // A downloaded list may not rewrite a word that is already
+                    // English. See EnglishWords.
+                    if (!userList && words.Count == 1 && EnglishWords.Contains(Fold(words[0])))
+                        continue;
+
                     // The first entry for a word wins, so a duplicate further
                     // down — or in a later file — does not overrule it.
-                    if (entries.TryAdd(Key(words), english))
+                    if (entries.TryAdd(EntryKey(words), english))
                         longest = Math.Max(longest, words.Count);
                 }
+
+                userList = false;
             }
 
             _entries = entries;
@@ -434,6 +450,34 @@ public static class Translations
     /// </summary>
     private static string Key(IEnumerable<string> words) =>
         string.Join(' ', words.Select(Fold));
+
+    /// <summary>The same, with the accents left on.</summary>
+    private static string Lower(IEnumerable<string> words) =>
+        string.Join(' ', words.Select(w => w.ToLowerInvariant()));
+
+    /// <summary>
+    /// What an entry is filed under: its accents when it has any, its folded
+    /// form when it has none.
+    /// </summary>
+    /// <remarks>
+    /// Matching used to fold both sides, which made every accent optional —
+    /// so the French thé (tea) answered to the English word "the", and
+    /// renée answered to the name Renee. Either way round a perfectly
+    /// ordinary English filename came out in pieces.
+    ///
+    /// Accents are not decoration in the languages these lists are written
+    /// in; a word that has one is a different word without it. An entry that
+    /// has none keeps the old forgiving behaviour, so a filename that lost
+    /// its accents on the way in still matches.
+    ///
+    /// The two live in one dictionary because they cannot collide: a folded
+    /// key never contains an accent, and an accented key always does.
+    /// </remarks>
+    /// <remarks>
+    /// Which is simply the word in lower case: a word with no accents folds
+    /// to itself, so the one expression files both kinds correctly.
+    /// </remarks>
+    private static string EntryKey(IReadOnlyList<string> words) => Lower(words);
 
     private static string Fold(string word)
     {
