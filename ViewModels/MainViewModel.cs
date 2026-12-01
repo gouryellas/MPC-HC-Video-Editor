@@ -8874,7 +8874,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         RefreshFolderDisplays();
         StatusText = string.IsNullOrEmpty(Session.VideoPath)
-            ? "Save to: the folder of whichever video is loaded"
+            ? "Save to: working directory"
             : SaveToFolderDisplay;
     }
 

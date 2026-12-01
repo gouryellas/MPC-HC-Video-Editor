@@ -253,7 +253,7 @@
                                     <Button Grid.Column="2" Content="100%" Click="ResetUiScale_Click"/>
                                 </Grid>
                                 <TextBlock Style="{StaticResource Hint}"
-                                           Text="Makes everything in the program larger or smaller: text, buttons, icons and panels. Changes when you let go of the slider; Cancel restores the saved size."/>
+                                           Text="Makes the whole program larger or smaller."/>
                             </StackPanel>
                         </Border>
 
@@ -777,9 +777,9 @@
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top" Margin="10,10,16,8">
                         <TextBlock Style="{StaticResource Hint}" Margin="0"
-                                   Text="Press Set, then the key or mouse button. Esc backs out; Clear removes the binding. Nothing is bound until you set it."/>
+                                   Text="Press Set, then press a key or mouse button."/>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
-                                   Text="The globe after each action decides where it works. Grey: only while this window has the focus. Click the globe to colour it in and the action becomes global — it then also works while MPC-HC is in front, and can use a middle or side mouse button. Click it again to make it local."/>
+                                   Text="The globe button makes that action global."/>
                     </StackPanel>
 
                     <TextBlock DockPanel.Dock="Bottom" x:Name="KeybindingWarning"

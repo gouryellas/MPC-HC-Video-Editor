@@ -161,9 +161,7 @@ public partial class SettingsDialog
 
         if (row.IsGlobal && row.IsMouse)
         {
-            ShowKeybindingWarning(
-                $"“{row.Name}” uses a mouse button, which only works globally. " +
-                "Clear it or set a key first.");
+            ShowKeybindingWarning("This action uses a mouse button, so it has to stay global.");
             return;
         }
 
@@ -262,17 +260,14 @@ public partial class SettingsDialog
     {
         if (binding.Kind == HotkeyBinding.HotkeyKind.Mouse && !row.IsGlobal)
         {
-            ShowKeybindingWarning(
-                $"A mouse button only works on a global action. Click the globe beside " +
-                $"“{row.Action.Name}” first.");
+            ShowKeybindingWarning("Mouse buttons only work on global actions.");
             return;
         }
 
         if (binding.Display == HotkeyBinding.Parse(TimestampHotkeyDisplay).Display &&
             !string.IsNullOrEmpty(TimestampHotkeyDisplay))
         {
-            ShowKeybindingWarning(
-                $"{binding.Display} is the timestamp hotkey. Change that first if you want it here.");
+            ShowKeybindingWarning($"{binding.Display} is the timestamp hotkey.");
             return;
         }
 
@@ -281,7 +276,7 @@ public partial class SettingsDialog
 
         if (clash is not null)
         {
-            ShowKeybindingWarning($"{binding.Display} is already on “{clash.Name}”.");
+            ShowKeybindingWarning($"{binding.Display} is already used by “{clash.Name}”.");
             return;
         }
 

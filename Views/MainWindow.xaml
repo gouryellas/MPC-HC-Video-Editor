@@ -880,7 +880,7 @@
                                 <ContentControl Style="{StaticResource Qmhp}">
                                     <ContentControl.ToolTip>
                                         <TextBlock MaxWidth="330" TextWrapping="Wrap"
-                                                   Text="Writes beside the video that is loaded, and follows it when another one is opened. This is the default, and choosing it again lifts a folder you have picked."/>
+                                                   Text="Saves next to the loaded video."/>
                                     </ContentControl.ToolTip>
                                 </ContentControl>
                             </StackPanel>
