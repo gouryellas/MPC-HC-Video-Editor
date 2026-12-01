@@ -3,6 +3,26 @@
 Every released version, newest first. Generated from the published
 GitHub releases; Help ▸ About shows this same file.
 
+## 5.8.6 — 2026-12-01
+
+### (New) Keybindings
+
+- Settings > Keybindings. Clicking the globe icon makes that action global.
+
+### (New) UI Scale
+
+- Change the scale of the program from 75% to 200%.
+
+### (New) Save to > Working directory
+
+- You can set the active working directory of the loaded video as the save location for output operations.
+
+### Fixes
+
+- "Don't allow multiple instances" did not work when one was ran as 32bit and another as 64bit.
+- English translations no longer get performed if the word is English to begin with. For example, "vid" became "vine". Now it will stay as "vid".
+- Button color corrections
+
 ## 5.8.5 — 2026-11-24
 
 ### (New) Settings > Advanced
