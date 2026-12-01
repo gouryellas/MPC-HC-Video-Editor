@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -73,6 +73,10 @@ public partial class SettingsDialog
             // key anywhere is a reason to look again too.
             AddHandler(PreviewMouseUpEvent, new MouseButtonEventHandler((_, _) => QueueRecheck()), true);
             AddHandler(PreviewKeyUpEvent, new KeyEventHandler((_, _) => QueueRecheck()), true);
+
+            // The Keybindings rows are data, not controls the walk below can
+            // read, so the page says when they change.
+            KeybindingsEdited += QueueRecheck;
         });
 
         // Green is a confirmation, so it goes of its own accord — or sooner if
@@ -192,13 +196,18 @@ public partial class SettingsDialog
                 sb.Append('|').Append(pair.Key).Append('=').Append(pair.Value);
         }
 
+        foreach (var pair in Keybindings.OrderBy(p => p.Key, StringComparer.Ordinal))
+            sb.Append("|key:").Append(pair.Key).Append('=').Append(pair.Value);
+        foreach (var id in GlobalKeybindings.OrderBy(i => i, StringComparer.Ordinal))
+            sb.Append("|global:").Append(id);
+
         return sb.ToString();
     }
 
     private void Collect(object node, StringBuilder sb)
     {
         if (node is not DependencyObject element) return;
-        if (ReferenceEquals(element, AdvancedTab)) return;
+        if (ReferenceEquals(element, AdvancedTab) || ReferenceEquals(element, KeybindingsTab)) return;
 
         switch (element)
         {

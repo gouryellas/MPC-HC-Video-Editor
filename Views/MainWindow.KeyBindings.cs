@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using MpcHcVideoEditor.Models;
 
@@ -6,42 +7,62 @@ namespace MpcHcVideoEditor.Views;
 
 public partial class MainWindow
 {
-    /// <summary>
-    /// The two key bindings written into the XAML, which are the program's
-    /// own and are never taken away by a user binding.
-    /// </summary>
-    private readonly List<InputBinding> _builtInBindings = new();
+    /// <summary>The user's keys on actions that are not global, read on every key press.</summary>
+    private IReadOnlyList<(Key Key, ModifierKeys Modifiers, ICommand Command)> _userBindings =
+        Array.Empty<(Key, ModifierKeys, ICommand)>();
+
+    private bool _userBindingsHooked;
 
     /// <summary>
-    /// Rebuilds the window's key bindings from the user's list.
+    /// Takes the user's list of keys for actions that only work in this window.
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Editor-scope actions go here rather than on the system-wide hook: the
-    /// window is where the focus is, so WPF can route the press itself, and
-    /// nothing is taken from any other program.
+    /// Matched by hand on PreviewKeyDown rather than added as KeyBindings.
+    /// WPF's KeyGesture refuses a letter or digit with no modifier ("None+Q"
+    /// throws), and a plain letter is a perfectly good key to choose for an
+    /// action in a window that has nothing to type into most of the time.
     /// </para>
     /// <para>
-    /// Rebuilt whole every time rather than patched. Removing one binding and
-    /// adding another is the same work, and starting from the built-in pair
-    /// means a user binding can never be left behind by a change that
-    /// cleared it.
+    /// The two bindings written in the XAML (Ctrl+Z, Ctrl+Y) are left where
+    /// they are. They are the program's own, and nothing here touches them.
     /// </para>
     /// </remarks>
     private void ApplyKeybindings()
     {
         if (_vm is null) return;
 
-        if (_builtInBindings.Count == 0 && InputBindings.Count > 0)
-            foreach (InputBinding existing in InputBindings) _builtInBindings.Add(existing);
-
-        InputBindings.Clear();
-        foreach (var built in _builtInBindings) InputBindings.Add(built);
-
+        var list = new List<(Key, ModifierKeys, ICommand)>();
         foreach (var (_, binding, command) in _vm.EditorBindings)
+            if (binding.Key is { } key) list.Add((key, binding.Modifiers, command));
+
+        _userBindings = list;
+
+        if (!_userBindingsHooked)
         {
-            if (binding.Key is not { } key) continue;
-            InputBindings.Add(new KeyBinding(command, key, binding.Modifiers));
+            _userBindingsHooked = true;
+            PreviewKeyDown += RunUserBinding;
+        }
+    }
+
+    private void RunUserBinding(object sender, KeyEventArgs e)
+    {
+        if (_userBindings.Count == 0 || e.Handled) return;
+
+        // Typing into a box keeps every key it types. A plain letter bound to
+        // an action would otherwise never reach a cut's name.
+        if (Keyboard.FocusedElement is TextBoxBase) return;
+
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var modifiers = Keyboard.Modifiers;
+
+        foreach (var (boundKey, boundModifiers, command) in _userBindings)
+        {
+            if (boundKey != key || boundModifiers != modifiers) continue;
+
+            if (command.CanExecute(null)) command.Execute(null);
+            e.Handled = true;
+            return;
         }
     }
 }

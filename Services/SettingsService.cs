@@ -767,6 +767,17 @@ public class AppSettings
     public Dictionary<string, string> Keybindings { get; set; } = new();
 
     /// <summary>
+    /// The actions made global, by id — heard while MPC-HC is in front as
+    /// well as in this window. Empty by default.
+    /// </summary>
+    /// <remarks>
+    /// Kept apart from <see cref="Keybindings"/> so the choice survives the
+    /// key being cleared: somebody who makes an action global and then
+    /// changes its key should not have to make it global again.
+    /// </remarks>
+    public List<string> GlobalKeybindings { get; set; } = new();
+
+    /// <summary>
     /// User-defined folder shortcuts shown in the Shortcuts menu. Clicking
     /// one opens that folder in Explorer. Entirely separate from
     /// <see cref="QuickSaveShortcuts"/> — these never change any output path.

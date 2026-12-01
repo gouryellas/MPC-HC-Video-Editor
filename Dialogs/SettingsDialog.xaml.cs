@@ -364,7 +364,7 @@ public partial class SettingsDialog : Window
         ShowFfmpegStatus();
         FfmpegBox.TextChanged += (_, _) => ShowFfmpegStatus();
 
-        BuildKeybindingList(current.Keybindings);
+        BuildKeybindingList(current.Keybindings, current.GlobalKeybindings);
         TrackSaveState();
     }
 

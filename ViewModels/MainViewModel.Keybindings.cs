@@ -1,4 +1,5 @@
-﻿using System.Windows.Input;
+﻿using System.Windows;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using MpcHcVideoEditor.Models;
 
@@ -97,7 +98,11 @@ public partial class MainViewModel
     /// </summary>
     public event Action? KeybindingsChanged;
 
-    /// <summary>The bindings whose action is an editor one, as key combinations.</summary>
+    /// <summary>Whether the user has made this action global.</summary>
+    private bool IsGlobal(string id) =>
+        _settings.Current.GlobalKeybindings.Contains(id, StringComparer.Ordinal);
+
+    /// <summary>The bindings on actions that are not global, as key combinations.</summary>
     public IReadOnlyList<(string Id, HotkeyBinding Binding, ICommand Command)> EditorBindings
     {
         get
@@ -107,7 +112,7 @@ public partial class MainViewModel
 
             foreach (var (id, binding) in StoredBindings())
             {
-                if (BindableActions.ById(id) is not { Scope: ActionScope.Editor }) continue;
+                if (BindableActions.ById(id) is null || IsGlobal(id)) continue;
                 if (binding.Kind != HotkeyBinding.HotkeyKind.Keyboard) continue;
                 if (!commands.TryGetValue(id, out var command)) continue;
                 result.Add((id, binding, command));
@@ -144,7 +149,7 @@ public partial class MainViewModel
 
         foreach (var (id, binding) in StoredBindings())
         {
-            if (BindableActions.ById(id) is not { Scope: ActionScope.Global }) continue;
+            if (BindableActions.ById(id) is null || !IsGlobal(id)) continue;
             if (!commands.ContainsKey(id)) continue;
             global.Add((id, binding));
         }
@@ -162,8 +167,24 @@ public partial class MainViewModel
     }
 
     /// <summary>Runs the action a global binding fired.</summary>
+    /// <remarks>
+    /// Only while MPC-HC or this window is in front — the timestamp hotkey's
+    /// own rule. The hook hears every press on the machine, and without this
+    /// a global action went off in whatever program happened to have the
+    /// focus: a key bound to Merge, pressed while typing in a browser, merged.
+    ///
+    /// And not while this window is typing into a box, for the same reason
+    /// the timestamp hotkey stands aside there.
+    /// </remarks>
     private void OnBoundAction(string id)
     {
+        var ownWindowActive = Application.Current?.MainWindow?.IsActive == true;
+        if (!_mpc.IsForeground() && !ownWindowActive) return;
+
+        if (ownWindowActive &&
+            System.Windows.Input.Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase)
+            return;
+
         if (!ActionCommands.TryGetValue(id, out var command)) return;
         if (!command.CanExecute(null)) return;
         command.Execute(null);

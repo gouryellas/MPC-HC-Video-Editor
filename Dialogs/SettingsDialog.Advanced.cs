@@ -170,7 +170,45 @@ public sealed class AdvancedSetting : INotifyPropertyChanged
     public bool CanApply => _pending is not null;
 
     /// <summary>What a hotkey line's box says.</summary>
-    public string Shown => _capturing ? "Press a key or mouse button…" : _pending ?? Value;
+    /// <remarks>
+    /// "(not set)" for an empty one, as on the Keybindings page: an empty box
+    /// in a column of them reads as a line that failed to load.
+    /// </remarks>
+    public string Shown =>
+        _capturing ? "Press a key or mouse button…"
+        : _pending ?? (Kind == AdvancedKind.Hotkey && Value.Length == 0 ? "(not set)" : Value);
+
+    /// <summary>
+    /// For a keybinding line: reads whether its action is global. Null for
+    /// every other line, which then has no globe.
+    /// </summary>
+    public Func<bool>? ReadGlobal { get; init; }
+
+    /// <summary>Sets it. False when refused, in which case nothing changed.</summary>
+    public Func<bool, bool>? WriteGlobal { get; init; }
+
+    /// <summary>Whether the line carries a globe.</summary>
+    public bool HasGlobe => ReadGlobal is not null;
+
+    /// <summary>Whether the action is global.</summary>
+    public bool IsGlobal => ReadGlobal?.Invoke() == true;
+
+    /// <summary>The same, as the drop-down shows it: 1 global, 0 this window only.</summary>
+    public string GlobalValue => IsGlobal ? "1" : "0";
+
+    /// <summary>The two entries of the global drop-down.</summary>
+    public static IReadOnlyList<AdvancedChoice> GlobalChoices { get; } = new[]
+    {
+        new AdvancedChoice("1", "1"),
+        new AdvancedChoice("0", "0"),
+    };
+
+    /// <summary>Rereads it after it, or the page it mirrors, changed.</summary>
+    public void RefreshGlobe()
+    {
+        Notify(nameof(IsGlobal));
+        Notify(nameof(GlobalValue));
+    }
 
     private void Notify(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
@@ -200,7 +238,11 @@ public sealed class AdvancedSetting : INotifyPropertyChanged
     public bool TakesAnyText => _allows is null;
 
     /// <summary>Rereads the value from its control.</summary>
-    public void Refresh() => Value = _read();
+    public void Refresh()
+    {
+        Value = _read();
+        RefreshGlobe();
+    }
 
     /// <summary>
     /// Applies <paramref name="text"/> to the control. False when the setting
@@ -771,9 +813,11 @@ public partial class SettingsDialog
     /// Keybindings page — the same rule every other Advanced line follows.
     /// </summary>
     /// <remarks>
-    /// Named "Key.&lt;action&gt;" so the whole set sorts together and reads as
-    /// what it is. Blank clears the binding, which is what almost every one
-    /// of them holds: nothing is bound until somebody binds it.
+    /// Named the way the rest of the tab is — the action and "Hotkey", as
+    /// <c>TimestampHotkey</c> is — with the global switch on the same line,
+    /// after the buttons, as a 1 or 0 drop-down rather than a second line.
+    /// Blank clears the binding, which is what almost every one of them
+    /// holds: nothing is bound until somebody binds it.
     /// </remarks>
     private IEnumerable<AdvancedSetting> KeybindingSettings()
     {
@@ -781,18 +825,18 @@ public partial class SettingsDialog
         {
             var captured = row;
             yield return new AdvancedSetting(
-                "Key." + captured.Action.Id,
+                captured.Action.Id + "Hotkey",
                 "Press Set, then the key or mouse button.",
                 () => captured.HasBinding ? captured.Binding.Display : "",
                 text =>
                 {
                     var binding = HotkeyBinding.Parse(text);
 
-                    // The page's own rules, so the two cannot disagree: no
-                    // mouse button on an editor action, and nothing taken
+                    // The page's own rules, so the two cannot disagree: a
+                    // mouse button only on a global action, and nothing taken
                     // from a row that already has it.
                     if (binding.Kind == HotkeyBinding.HotkeyKind.Mouse &&
-                        captured.Action.Scope == ActionScope.Editor) return false;
+                        !captured.IsGlobal) return false;
 
                     if (binding.Kind != HotkeyBinding.HotkeyKind.None &&
                         (_keybindingRows ?? new List<KeybindingRow>())
@@ -803,8 +847,38 @@ public partial class SettingsDialog
                     ReadKeybindings();
                     return true;
                 })
-            { Kind = AdvancedKind.Hotkey };
+            {
+                Kind = AdvancedKind.Hotkey,
+                ReadGlobal = () => captured.IsGlobal,
+                WriteGlobal = global =>
+                {
+                    // Refused the same way the globe on the page refuses: not
+                    // local while a mouse button is on it.
+                    if (!global && captured.IsMouse) return false;
+                    captured.IsGlobal = global;
+                    ReadKeybindings();
+                    return true;
+                }
+            };
         }
+    }
+
+    /// <summary>The global drop-down on a keybinding line.</summary>
+    /// <remarks>
+    /// Read back afterwards whatever happened, so a refused change — 0 while a
+    /// mouse button is bound — puts the list back to what is true.
+    /// </remarks>
+    private void AdvancedGlobal_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Kept from bubbling to SettingsTabs_SelectionChanged.
+        e.Handled = true;
+
+        var combo = (ComboBox)sender;
+        if (combo.DataContext is not AdvancedSetting { WriteGlobal: { } write } setting) return;
+        if (combo.SelectedValue is not string key || key == setting.GlobalValue) return;
+
+        write(key == "1");
+        setting.RefreshGlobe();
     }
 
     /// <summary>A drop-down list of a setting kept outside these tabs.</summary>

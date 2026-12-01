@@ -1340,6 +1340,14 @@
                                Source="pack://application:,,,/Assets/icons/icon-menu-hotkey.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
+                <!-- Every other action's key, which lives on its own page in
+                     Settings rather than in this menu. -->
+                <MenuItem Header="Change other keybindings" Command="{Binding OpenKeybindingsCommand}">
+                    <MenuItem.Icon>
+                        <Image Style="{StaticResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-menu-hotkey.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
                 <!-- Only while the player is the window in front. The hook
                      this works through sees every keystroke on the machine,
                      so a key swallowed everywhere would be a cure worse than

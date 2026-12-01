@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -30,10 +30,26 @@ public sealed class KeybindingRow : INotifyPropertyChanged
             Changed(nameof(Binding));
             Changed(nameof(Shown));
             Changed(nameof(HasBinding));
+            Changed(nameof(IsMouse));
         }
     }
 
     public bool HasBinding => _binding.Kind != HotkeyBinding.HotkeyKind.None;
+
+    /// <summary>Whether a mouse button is bound, which only the hook can hear.</summary>
+    public bool IsMouse => _binding.Kind == HotkeyBinding.HotkeyKind.Mouse;
+
+    private bool _isGlobal;
+
+    /// <summary>
+    /// Whether the action is heard while MPC-HC is in front as well as in
+    /// this window. The globe beside the row.
+    /// </summary>
+    public bool IsGlobal
+    {
+        get => _isGlobal;
+        set { _isGlobal = value; Changed(nameof(IsGlobal)); }
+    }
 
     private bool _capturing;
 
@@ -75,7 +91,20 @@ public partial class SettingsDialog
     /// </summary>
     public Dictionary<string, string> Keybindings { get; private set; } = new();
 
-    private void BuildKeybindingList(IReadOnlyDictionary<string, string> current)
+    /// <summary>Opens the dialog on the Keybindings page rather than the first one.</summary>
+    public bool StartOnKeybindings
+    {
+        init
+        {
+            if (value) SettingsTabs.SelectedItem = KeybindingsTab;
+        }
+    }
+
+    /// <summary>The actions made global, read by the caller on Save.</summary>
+    public List<string> GlobalKeybindings { get; private set; } = new();
+
+    private void BuildKeybindingList(IReadOnlyDictionary<string, string> current,
+                                     IReadOnlyCollection<string> global)
     {
         _keybindingRows = new List<KeybindingRow>();
         string? lastGroup = null;
@@ -92,6 +121,8 @@ public partial class SettingsDialog
             if (current.TryGetValue(action.Id, out var stored))
                 row.Binding = HotkeyBinding.Parse(stored);
 
+            row.IsGlobal = global.Contains(action.Id);
+
             _keybindingRows.Add(row);
         }
 
@@ -103,10 +134,42 @@ public partial class SettingsDialog
     private void ReadKeybindings()
     {
         var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        var global = new List<string>();
         foreach (var row in _keybindingRows ?? new List<KeybindingRow>())
+        {
             if (row.HasBinding) map[row.Action.Id] = row.Binding.ToSettingsString();
+            if (row.IsGlobal) global.Add(row.Action.Id);
+        }
 
         Keybindings = map;
+        GlobalKeybindings = global;
+        KeybindingsEdited?.Invoke();
+    }
+
+    /// <summary>Raised when the page's bindings change, for the Save button's colour.</summary>
+    private event Action? KeybindingsEdited;
+
+    /// <summary>Makes an action global, or local again.</summary>
+    /// <remarks>
+    /// Making one local is refused while a mouse button is on it. The
+    /// window's own bindings are keyboard only, so the button would stay
+    /// stored and shown and never fire — the binding has to change first.
+    /// </remarks>
+    private void KeybindingGlobe_Click(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not KeybindingRow row) return;
+
+        if (row.IsGlobal && row.IsMouse)
+        {
+            ShowKeybindingWarning(
+                $"“{row.Name}” uses a mouse button, which only works globally. " +
+                "Clear it or set a key first.");
+            return;
+        }
+
+        row.IsGlobal = !row.IsGlobal;
+        ShowKeybindingWarning(null);
+        ReadKeybindings();
     }
 
     private void KeybindingSet_Click(object sender, RoutedEventArgs e)
@@ -197,12 +260,11 @@ public partial class SettingsDialog
     /// </remarks>
     private void Claim(KeybindingRow row, HotkeyBinding binding)
     {
-        if (binding.Kind == HotkeyBinding.HotkeyKind.Mouse &&
-            row.Action.Scope == ActionScope.Editor)
+        if (binding.Kind == HotkeyBinding.HotkeyKind.Mouse && !row.IsGlobal)
         {
             ShowKeybindingWarning(
-                $"A mouse button cannot be used for “{row.Action.Name}” — only the " +
-                "actions under While watching can take one.");
+                $"A mouse button only works on a global action. Click the globe beside " +
+                $"“{row.Action.Name}” first.");
             return;
         }
 

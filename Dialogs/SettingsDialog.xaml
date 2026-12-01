@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:MpcHcVideoEditor.Dialogs"
         xmlns:helpers="clr-namespace:MpcHcVideoEditor.Helpers"
+        xmlns:sys="clr-namespace:System;assembly=mscorlib"
         Title="Settings"
         Height="600" Width="560"
         MinHeight="500" MinWidth="500"
@@ -12,6 +13,38 @@
         ResizeMode="CanResize">
     <Window.Resources>
         <helpers:BoolToVisibilityConverter x:Key="BoolToVis"/>
+
+        <!-- The globe: icon-global_off when the action works in this window
+             only, icon-global_on when it is global. One drawing for the Keybindings page
+             and the Advanced tab, so the two cannot drift. The state comes in
+             through Tag, bound to the row's IsGlobal. A Button rather than a
+             ToggleButton: a toggle flips itself before the handler can refuse,
+             and refusing is sometimes the answer. -->
+        <Style x:Key="Globe" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Image x:Name="Picture" Width="13" Height="13"
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               Source="pack://application:,,,/Assets/icons/icon-global_off.png"/>
+                        <ControlTemplate.Triggers>
+                            <!-- Typed: Tag is an object, and a plain "True" would be
+                                 compared as text against a real bool and never match. -->
+                            <Trigger Property="Tag">
+                                <Trigger.Value>
+                                    <sys:Boolean>True</sys:Boolean>
+                                </Trigger.Value>
+                                <Setter TargetName="Picture" Property="Source"
+                                        Value="pack://application:,,,/Assets/icons/icon-global_on.png"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
@@ -742,8 +775,12 @@
                  global ones — so each is set on purpose or not at all. -->
             <TabItem Header="Keybindings" x:Name="KeybindingsTab">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="10,10,16,8"
-                               Text="Press Set, then the key or mouse button. Esc backs out; Clear removes the binding. Nothing is bound until you set it. The ones under While watching work while MPC-HC is in front; the rest work while this window has the focus."/>
+                    <StackPanel DockPanel.Dock="Top" Margin="10,10,16,8">
+                        <TextBlock Style="{StaticResource Hint}" Margin="0"
+                                   Text="Press Set, then the key or mouse button. Esc backs out; Clear removes the binding. Nothing is bound until you set it."/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
+                                   Text="The globe after each action decides where it works. Grey: only while this window has the focus. Click the globe to colour it in and the action becomes global — it then also works while MPC-HC is in front, and can use a middle or side mouse button. Click it again to make it local."/>
+                    </StackPanel>
 
                     <TextBlock DockPanel.Dock="Bottom" x:Name="KeybindingWarning"
                                Margin="10,0,16,10" TextWrapping="Wrap"
@@ -775,9 +812,17 @@
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
 
-                                            <TextBlock Grid.Column="0" Text="{Binding Name}"
-                                                       VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource TextBody}"/>
+                                            <!-- The action's name with its globe straight after it. -->
+                                            <StackPanel Grid.Column="0" Orientation="Horizontal"
+                                                        VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextBody}"/>
+                                                <Button Margin="8,0,0,0"
+                                                        Style="{StaticResource Globe}"
+                                                        Tag="{Binding IsGlobal}"
+                                                        Click="KeybindingGlobe_Click"/>
+                                            </StackPanel>
 
                                             <TextBox Grid.Column="1" MinWidth="150" Margin="8,0,0,0"
                                                      IsReadOnly="True" IsReadOnlyCaretVisible="False"
@@ -860,22 +905,33 @@
                                                       SelectionChanged="AdvancedChoice_SelectionChanged"/>
 
                                             <!-- The hotkey: Set, press it, Apply. -->
-                                            <DockPanel x:Name="HotkeyPanel" Visibility="Collapsed">
-                                                <Button DockPanel.Dock="Right" Content="Clear" Margin="6,0,0,0" Padding="10,2"
-                                                        Click="AdvancedHotkeyClear_Click"/>
-                                                <Button DockPanel.Dock="Right" Content="Apply" Margin="6,0,0,0" Padding="10,2"
-                                                        IsEnabled="{Binding CanApply}"
-                                                        Click="AdvancedHotkeyApply_Click"/>
-                                                <Button DockPanel.Dock="Right" Content="Set" Margin="6,0,0,0" Padding="10,2"
-                                                        Tag="{Binding ElementName=HotkeyBox}"
-                                                        Click="AdvancedHotkeySet_Click"/>
-                                                <TextBox x:Name="HotkeyBox" IsReadOnly="True" IsReadOnlyCaretVisible="False"
+                                            <!-- The hotkey: Set, press it, Apply. Laid out from the left,
+                                                 buttons straight after the box. A keybinding line adds
+                                                 its global switch after them, as 1 or 0. -->
+                                            <StackPanel x:Name="HotkeyPanel" Orientation="Horizontal" Visibility="Collapsed">
+                                                <TextBox x:Name="HotkeyBox" Width="130"
+                                                         IsReadOnly="True" IsReadOnlyCaretVisible="False"
                                                          Text="{Binding Shown, Mode=OneWay}"
                                                          FontFamily="Consolas" FontSize="13" Padding="4,2"
                                                          PreviewKeyDown="AdvancedHotkey_KeyDown"
                                                          PreviewMouseDown="AdvancedHotkey_MouseDown"
                                                          LostKeyboardFocus="AdvancedHotkey_LostFocus"/>
-                                            </DockPanel>
+                                                <Button Content="Set" Margin="6,0,0,0" Padding="10,2"
+                                                        Tag="{Binding ElementName=HotkeyBox}"
+                                                        Click="AdvancedHotkeySet_Click"/>
+                                                <Button Content="Apply" Margin="6,0,0,0" Padding="10,2"
+                                                        IsEnabled="{Binding CanApply}"
+                                                        Click="AdvancedHotkeyApply_Click"/>
+                                                <Button Content="Clear" Margin="6,0,0,0" Padding="10,2"
+                                                        Click="AdvancedHotkeyClear_Click"/>
+                                                <ComboBox Margin="8,0,0,0" Width="60"
+                                                          Style="{StaticResource FlagList}"
+                                                          ItemsSource="{x:Static local:AdvancedSetting.GlobalChoices}"
+                                                          DisplayMemberPath="Label" SelectedValuePath="Key"
+                                                          SelectedValue="{Binding GlobalValue, Mode=OneWay}"
+                                                          Visibility="{Binding HasGlobe, Converter={StaticResource BoolToVis}}"
+                                                          SelectionChanged="AdvancedGlobal_SelectionChanged"/>
+                                            </StackPanel>
 
                                             <!-- A colour: follow theme, no colour, or custom; a custom
                                                  one has a swatch to click for the wheel. -->

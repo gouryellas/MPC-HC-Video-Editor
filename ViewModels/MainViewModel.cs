@@ -9573,7 +9573,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void OpenSettings()
+    private void OpenSettings() => ShowSettings(keybindings: false);
+
+    /// <summary>Settings, opened on the Keybindings page.</summary>
+    [RelayCommand]
+    private void OpenKeybindings() => ShowSettings(keybindings: true);
+
+    private void ShowSettings(bool keybindings)
     {
         var current = _settings.Current;
         var extras = new AdvancedExtras
@@ -9601,7 +9607,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             PreviewToolbarIcons = ApplyToolbarIconStyle,
             PreviewChapterNames = PreviewChapterNames,
             Extras = extras,
-            Saved = () => ApplySettings(dlg, extras)
+            Saved = () => ApplySettings(dlg, extras),
+            StartOnKeybindings = keybindings
         };
 
         dlg.ShowDialog();
@@ -9690,6 +9697,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
             s.Keybindings.Count != dlg.Keybindings.Count ||
             dlg.Keybindings.Any(p => !s.Keybindings.TryGetValue(p.Key, out var had) || had != p.Value);
         s.Keybindings = new Dictionary<string, string>(dlg.Keybindings, StringComparer.Ordinal);
+
+        if (!s.GlobalKeybindings.OrderBy(x => x, StringComparer.Ordinal)
+                .SequenceEqual(dlg.GlobalKeybindings.OrderBy(x => x, StringComparer.Ordinal)))
+        {
+            s.GlobalKeybindings = new List<string>(dlg.GlobalKeybindings);
+            bindingsChanged = true;
+        }
         s.OverlayClickable = dlg.OverlayClickable;
         s.MaxHistory = dlg.MaxHistory;
 
