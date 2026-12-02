@@ -1553,7 +1553,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </remarks>
     private string _pinnedSaveToFolder = string.Empty;
 
-    [ObservableProperty] private string _saveToFolderDisplay = "Save to: (not set)";
+    [ObservableProperty] private string _saveToFolderDisplay = "Save to: (working directory)";
 
     /// <summary>Header for Bookmarks ▸ Set timestamp, carrying the live hotkey.</summary>
     [ObservableProperty] private string _setTimestampMenuLabel = "Set bookmark";
@@ -2771,7 +2771,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         PlaylistFolderDisplay = Describe("Playlist folder", _settings.Current.PlaylistFolder);
         QuickSaveFolderDisplay = Describe("Quick save", _settings.Current.QuickSaveFolder);
-        SaveToFolderDisplay = Describe("Save to", ResolveSaveToDirectory());
+        SaveToFolderDisplay = DescribeSaveTo();
 
         OnPropertyChanged(nameof(PlaylistFolderPath));
         OnPropertyChanged(nameof(PlaylistFolderExists));
@@ -2799,6 +2799,27 @@ public partial class MainViewModel : ObservableObject, IDisposable
         return Directory.Exists(folder)
             ? $"{label}: {folder}"
             : $"{label}: {folder}  — not found";
+    }
+
+    /// <summary>
+    /// "Save to" as a label, saying so when it is following the working
+    /// directory rather than a pinned folder.
+    /// </summary>
+    /// <remarks>
+    /// The folder alone cannot be told apart from a pinned one that happens
+    /// to be the same, and with nothing loaded there is no folder at all to
+    /// print — which read as unset when it is a choice that is waiting on a
+    /// video.
+    /// </remarks>
+    private string DescribeSaveTo()
+    {
+        if (!SaveToFollowsWorkingDirectory)
+            return Describe("Save to", _pinnedSaveToFolder);
+
+        var folder = ResolveSaveToDirectory();
+        return string.IsNullOrWhiteSpace(folder)
+            ? "Save to: (working directory)"
+            : $"{Describe("Save to", folder)} (working directory)";
     }
 
     /// <summary>
@@ -3112,6 +3133,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Session.CurrentTimeSeconds = 0;
         Session.VideoDurationSeconds = 0;
         RefreshBookmarksFileDisplay();
+        // "Save to" follows the video while nothing is pinned, so dropping
+        // one changes what the label says.
+        RefreshFolderDisplays();
         OnPropertyChanged(nameof(HasValidBookmarks));
         DurationDisplay = "00:00";
         CurrentTimeDisplay = "00:00";
@@ -3317,6 +3341,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (string.IsNullOrWhiteSpace(Session.OutputDirectory))
             Session.OutputDirectory = Path.GetDirectoryName(path)
                 ?? Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+        RefreshFolderDisplays();
 
         // Always bind this video's place in the bookmarks folder, whether or
         // not the file exists yet. Leaving it empty for a video with no CSV
@@ -5526,8 +5551,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        // The Save to folder, like every other output. Only with nothing
+        // loaded and nothing picked is there no such folder, and then the
+        // first file's own folder stands in.
+        var saveTo = ResolveSaveToDirectory();
         var basePath = GetUniqueOutputPath(ofd.FileNames[0], ".mp4",
-            outputDirectory: Path.GetDirectoryName(ofd.FileNames[0]));
+            outputDirectory: string.IsNullOrWhiteSpace(saveTo)
+                ? Path.GetDirectoryName(ofd.FileNames[0])
+                : saveTo);
         // Single output: reset so a previous batch cannot carry its
         // "apply to all" decision into this prompt.
         BeginNameBatch(1);
@@ -8873,9 +8904,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
 
         RefreshFolderDisplays();
-        StatusText = string.IsNullOrEmpty(Session.VideoPath)
-            ? "Save to: working directory"
-            : SaveToFolderDisplay;
+        StatusText = SaveToFolderDisplay;
     }
 
     // ------------------------------------------------------------------
