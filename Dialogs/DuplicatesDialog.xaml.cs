@@ -468,13 +468,13 @@ public partial class DuplicatesDialog : Window
         var kinds = CheckedKinds();
         var folder = _folder!;
 
-        BuildChecklist(deep, folders);
+        var list = BuildChecklist(deep, folders);
 
         try
         {
-            var walk = _steps[0];
-            var files = await Step(walk, ct, stepCt => Task.Run(
-                () => DuplicateScanner.FindFiles(folder, folders, stepCt, kinds), stepCt));
+            var walk = list[0];
+            var files = await Step(ct, stepCt => Task.Run(
+                () => DuplicateScanner.FindFiles(folder, folders, stepCt, kinds), stepCt), walk);
 
             // Skipping the walk leaves nothing for the passes to look at, so
             // the whole scan is over rather than four empty steps.
@@ -487,25 +487,32 @@ public partial class DuplicatesDialog : Window
 
             // Narrowing, pass by pass. Each one only looks at what the ones
             // before it could not account for — a file already known to be a
-            // copy is not worth probing, let alone decoding.
-            found.AddRange(await Step(_steps[next++], ct,
-                stepCt => _scanner.FindIdenticalAsync(files, progress, stepCt)));
+            // copy is not worth probing, let alone decoding. A pass that
+            // reports under two names owns two lines of the checklist.
+            found.AddRange(await Step(ct,
+                stepCt => _scanner.FindIdenticalAsync(files, progress, stepCt),
+                list[next++]));
 
-            found.AddRange(await Step(_steps[next++], ct,
-                stepCt => _scanner.FindNearIdenticalAsync(Rest(files, found), progress, stepCt)));
+            found.AddRange(await Step(ct,
+                stepCt => _scanner.FindNearIdenticalAsync(Rest(files, found), progress, stepCt),
+                list[next], list[next + 1]));
+            next += 2;
 
             if (deep)
             {
-                found.AddRange(await Step(_steps[next++], ct,
-                    stepCt => _scanner.FindSameFootageAsync(Rest(files, found), progress, stepCt)));
+                found.AddRange(await Step(ct,
+                    stepCt => _scanner.FindSameFootageAsync(Rest(files, found), progress, stepCt),
+                    list[next], list[next + 1]));
+                next += 2;
             }
 
             // Last, and apart: a name match is not a copy, so it goes below
             // the groups that are and is not counted among them.
             if (folders)
             {
-                found.AddRange(await Step(_steps[next++], ct, stepCt => Task.Run(
-                    () => DuplicateScanner.FindFoldersByName(folder, true, stepCt), stepCt)));
+                found.AddRange(await Step(ct, stepCt => Task.Run(
+                    () => DuplicateScanner.FindFoldersByName(folder, true, stepCt), stepCt),
+                    list[next++]));
             }
 
             ClearChecklist();
@@ -622,22 +629,36 @@ public partial class DuplicatesDialog : Window
     /// <summary>
     /// The steps this scan is going to take, in order, from what was ticked.
     /// </summary>
-    private void BuildChecklist(bool deep, bool folders)
+    /// <remarks>
+    /// One line per stage the scan will report, under the name it reports
+    /// it by — so the line that is running and the words in the status bar
+    /// are always the same words. A pass can report under two names, and
+    /// those are two lines here.
+    /// </remarks>
+    private IReadOnlyList<ScanStep> BuildChecklist(bool deep, bool folders)
     {
         _steps.Clear();
 
-        void Add(string text) => _steps.Add(new ScanStep(_steps.Count + 1, text));
+        ScanStep Add(string text)
+        {
+            var step = new ScanStep(_steps.Count + 1, text);
+            _steps.Add(step);
+            return step;
+        }
 
         Add("Finding files");
-        Add("Exact copies");
-        Add("Same size and length");
-        if (deep) Add("Same footage");
+        Add("Comparing files");
+        Add("Reading lengths");
+        Add("Checking frames");
+        if (deep) { Add("Timing the rest"); Add("Comparing footage"); }
         if (folders) Add("Folder names");
 
         _steps[^1].IsLast = true;
 
         StepList.ItemsSource = _steps;
         StepList.Visibility = Visibility.Visible;
+
+        return _steps.ToList();
     }
 
     /// <summary>Takes the checklist down, which is what results replace.</summary>
@@ -659,10 +680,12 @@ public partial class DuplicatesDialog : Window
     /// difference is read afterwards: the scan's token being the one that
     /// fired means Stop, and anything else means Skip.
     /// </remarks>
-    private async Task<IReadOnlyList<T>> Step<T>(ScanStep step, CancellationToken scanCt,
-                                                 Func<CancellationToken, Task<IReadOnlyList<T>>> work)
+    private async Task<IReadOnlyList<T>> Step<T>(CancellationToken scanCt,
+                                                 Func<CancellationToken, Task<IReadOnlyList<T>>> work,
+                                                 params ScanStep[] owned)
     {
-        step.IsRunning = true;
+        _owned = owned;
+        owned[0].IsRunning = true;
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(scanCt);
         _stepRunning = cts;
@@ -673,14 +696,48 @@ public partial class DuplicatesDialog : Window
         }
         catch (OperationCanceledException) when (!scanCt.IsCancellationRequested)
         {
-            step.WasSkipped = true;
+            // Skipping passes over the whole pass, which is every line it
+            // owns — they are stages of one search, not separate searches.
+            foreach (var step in owned.Where(o => !o.IsDone)) step.WasSkipped = true;
             return Array.Empty<T>();
         }
         finally
         {
             _stepRunning = null;
-            step.IsRunning = false;
-            step.IsDone = true;
+            _owned = Array.Empty<ScanStep>();
+
+            foreach (var step in owned)
+            {
+                step.IsRunning = false;
+                step.IsDone = true;
+            }
+        }
+    }
+
+    /// <summary>The lines belonging to the pass under way.</summary>
+    private IReadOnlyList<ScanStep> _owned = Array.Empty<ScanStep>();
+
+    /// <summary>
+    /// Moves the running mark onto the line the scanner is reporting under.
+    /// </summary>
+    /// <remarks>
+    /// Driven from the reported name rather than tracked alongside it, so
+    /// the two cannot disagree: whichever line the status bar is naming is
+    /// the line shown as running, and the ones before it in the same pass
+    /// are finished.
+    /// </remarks>
+    private void FollowStage(string stage)
+    {
+        var at = -1;
+        for (var i = 0; i < _owned.Count; i++)
+            if (_owned[i].Text == stage) { at = i; break; }
+
+        if (at < 0) return;
+
+        for (var i = 0; i < _owned.Count; i++)
+        {
+            _owned[i].IsDone = i < at;
+            _owned[i].IsRunning = i == at;
         }
     }
 
@@ -734,6 +791,8 @@ public partial class DuplicatesDialog : Window
 
         if (_progress is { Total: > 0 } p)
         {
+            FollowStage(p.Stage);
+
             // Off the checklist, which is the one place that knows what this
             // scan is actually going to do. Counting stage names instead
             // gave a number that disagreed with the list on screen.

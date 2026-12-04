@@ -492,7 +492,10 @@ public sealed class DuplicateScanner
         foreach (var path in files)
         {
             ct.ThrowIfCancellationRequested();
-            progress?.Report(new DuplicateProgress("Reading lengths", ++done, files.Count));
+            // Named apart from the near pass's own length-reading: the
+            // checklist lists a line per stage, and two lines reading the
+            // same would be two steps nobody could tell apart.
+            progress?.Report(new DuplicateProgress("Timing the rest", ++done, files.Count));
 
             var info = TryDescribe(path);
             if (info is null) continue;
