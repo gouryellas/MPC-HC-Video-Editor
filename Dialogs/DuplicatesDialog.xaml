@@ -270,13 +270,19 @@
                 <TextBlock Text="Files" Style="{StaticResource RailLabel}"
                            Margin="0,14,0,5"/>
 
-                <CheckBox x:Name="RecurseCheck" IsChecked="True"
-                          Content="Include subfolders"
-                          Style="{StaticResource RailCheck}"/>
+                <!-- First, because it is the whole of the answer: Everything
+                     takes in every kind below it, subfolders and folders
+                     included, so ticking it clears them all and ticking any
+                     of them clears it. See Everything_Changed. -->
+                <CheckBox x:Name="EverythingCheck" Content="Everything"
+                          Click="Everything_Changed" Style="{StaticResource RailCheck}"/>
 
-                <!-- What to look at. Everything is the odd one out: it is no
-                     filter rather than a sixth kind, so it and the rest turn
-                     each other off. See Kind_Changed. -->
+                <!-- Both folder questions under one switch: the scan goes
+                     into subfolders, and folders sharing a name are reported.
+                     Two boxes for the one word read as a puzzle. -->
+                <CheckBox x:Name="FoldersCheck" IsChecked="True" Content="Folders"
+                          Click="Kind_Changed" Style="{StaticResource RailCheck}"/>
+
                 <CheckBox x:Name="ImagesCheck" Content="Images"
                           Click="Kind_Changed" Style="{StaticResource RailCheck}"/>
 
@@ -291,16 +297,6 @@
 
                 <CheckBox x:Name="ExecutablesCheck" Content="Executables"
                           Click="Kind_Changed" Style="{StaticResource RailCheck}"/>
-
-                <CheckBox x:Name="EverythingCheck" Content="Everything"
-                          Click="Everything_Changed" Style="{StaticResource RailCheck}"/>
-
-                <!-- Its own switch rather than one of the kinds above: those
-                     filter the files this looks at, and this adds a pass of
-                     its own. Everything still takes it in, and turning it off
-                     takes Everything off with it. -->
-                <CheckBox x:Name="FoldersCheck" Content="Folders"
-                          Click="Folders_Changed" Style="{StaticResource RailCheck}"/>
 
                 <TextBlock Text="Select" Style="{StaticResource RailLabel}"
                            Margin="0,14,0,5"/>
@@ -323,7 +319,46 @@
 
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="GroupList" Margin="6">
+                  <StackPanel Margin="6">
+                    <!-- What the last delete removed. Above the groups,
+                         because it is what just happened and the groups
+                         below are what is left to do. -->
+                    <Border x:Name="DeletedPanel" Visibility="Collapsed"
+                            Margin="0,0,0,10" Padding="10,8" CornerRadius="4"
+                            Background="{DynamicResource InsetBackground}">
+                        <StackPanel>
+                            <TextBlock x:Name="DeletedHeading"
+                                       FontWeight="SemiBold" FontSize="12"
+                                       Margin="0,0,0,6"
+                                       Foreground="{DynamicResource Accent}"/>
+
+                            <ItemsControl x:Name="DeletedList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,1" LastChildFill="False">
+                                            <TextBlock DockPanel.Dock="Left"
+                                                       Text="{Binding Name}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       MaxWidth="420"
+                                                       Foreground="{DynamicResource TextSecondary}"/>
+                                            <TextBlock DockPanel.Dock="Right"
+                                                       Text="{Binding Size}"
+                                                       FontFamily="Consolas" FontSize="11"
+                                                       Foreground="{DynamicResource TextMuted}"/>
+                                            <TextBlock DockPanel.Dock="Left"
+                                                       Text="{Binding Folder}"
+                                                       Margin="10,0,0,0"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Style="{StaticResource Quiet}"
+                                                       VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <ItemsControl x:Name="GroupList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Border Margin="0,0,0,10" Padding="10,8"
@@ -338,6 +373,17 @@
                                             <TextBlock DockPanel.Dock="Right"
                                                        Text="{Binding Recoverable}"
                                                        Style="{StaticResource Quiet}"
+                                                       VerticalAlignment="Center"/>
+
+                                            <!-- Inside the recoverable size,
+                                                 because it qualifies the
+                                                 heading rather than the
+                                                 saving. -->
+                                            <TextBlock DockPanel.Dock="Right"
+                                                       Text="{Binding Certainty}"
+                                                       Foreground="{Binding CertaintyBrush}"
+                                                       FontSize="11" FontWeight="SemiBold"
+                                                       Margin="0,0,12,0"
                                                        VerticalAlignment="Center"/>
                                         </DockPanel>
 
@@ -383,16 +429,29 @@
                                                                            Foreground="{DynamicResource TextPrimary}"
                                                                            MaxWidth="460"
                                                                            TextTrimming="CharacterEllipsis"/>
-                                                                <Button Content="▶" VerticalAlignment="Center"
-                                                                        Click="Play_Click" Tag="{Binding Path}">
+                                                                <Button ToolTip="{Binding OpenHint}"
+                                                                        VerticalAlignment="Center"
+                                                                        Click="Open_Click">
+                                                                    <!-- The shell's own icon, with the
+                                                                         plain character behind it for the
+                                                                         rare type it has none for. -->
+                                                                    <Grid>
+                                                                        <TextBlock Text="{Binding Glyph}"
+                                                                                   Foreground="{DynamicResource Accent}"
+                                                                                   VerticalAlignment="Center"
+                                                                                   HorizontalAlignment="Center"/>
+                                                                        <Image Source="{Binding Icon}"
+                                                                               Width="16" Height="16"
+                                                                               SnapsToDevicePixels="True"
+                                                                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                                    </Grid>
+                                                                    <!-- Shown on a folder row too, unlike the
+                                                                         checkbox: a folder cannot be deleted
+                                                                         from here, but opening it in Explorer
+                                                                         is the whole point of being told it
+                                                                         shares a name. -->
                                                                     <Button.Style>
-                                                                        <Style TargetType="Button" BasedOn="{StaticResource PlayButton}">
-                                                                            <Style.Triggers>
-                                                                                <DataTrigger Binding="{Binding CanDelete}" Value="False">
-                                                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                                                </DataTrigger>
-                                                                            </Style.Triggers>
-                                                                        </Style>
+                                                                        <Style TargetType="Button" BasedOn="{StaticResource PlayButton}"/>
                                                                     </Button.Style>
                                                                 </Button>
                                                             </StackPanel>
@@ -416,7 +475,57 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                  </StackPanel>
                 </ScrollViewer>
+                <!-- What the scan is going to do, in order, with each one
+                     ruled through as it finishes. A scan can run for minutes
+                     with nothing to show yet; this says how much of it is
+                     behind you. Cleared the moment there are results. -->
+                <ItemsControl x:Name="StepList" Margin="14" VerticalAlignment="Top"
+                              Visibility="Collapsed">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <TextBlock FontSize="13" VerticalAlignment="Center"
+                                           Text="{Binding Shown}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground"
+                                                    Value="{DynamicResource TextPrimary}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                                    <Setter Property="TextDecorations" Value="Strikethrough"/>
+                                                    <Setter Property="Foreground"
+                                                            Value="{DynamicResource TextMuted}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <!-- Only on the step under way. Skipping one
+                                     passes over that search and moves to the
+                                     next; on the last step there is nothing
+                                     to move on to, so it says Stop. -->
+                                <Button Content="{Binding ActionLabel}" Click="Skip_Click"
+                                        Padding="8,1" Margin="10,0,0,0" FontSize="11"
+                                        VerticalAlignment="Center">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
             </Grid>
         </Border>
     </DockPanel>

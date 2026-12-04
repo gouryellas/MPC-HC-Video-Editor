@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Security.Cryptography;
 using MpcHcVideoEditor.Helpers;
 
@@ -84,6 +84,89 @@ public sealed class DuplicateGroup
     public int Confidence { get; }
 
     /// <summary>
+    /// The lowest frame similarity the group was built on, where that is
+    /// what built it. Not the same thing as <see cref="Certainty"/>.
+    /// </summary>
+    internal const int FootageFloor = 92;
+
+    /// <summary>
+    /// How likely it is that these really are copies of each other, as a
+    /// percentage.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Each pass answers a different question, and they are not equally
+    /// worth believing — so this is worked out per kind from what that pass
+    /// actually established, rather than from how sure the pass felt.
+    /// </para>
+    /// <para>
+    /// <b>Byte for byte</b> is 100. The whole file hashed the same; there is
+    /// nothing left to doubt.
+    /// </para>
+    /// <para>
+    /// <b>Same size and length</b> starts at 97 and comes down as the sizes
+    /// and running times spread apart. It never reaches 100 because the
+    /// bytes differ, so something about them differs; and a group whose
+    /// sizes are a few percent apart is a weaker claim than one whose sizes
+    /// differ by a byte of padding.
+    /// </para>
+    /// <para>
+    /// <b>Same footage</b> is a judgement read off sampled frames, and the
+    /// pass starts looking at 92% of bits agreeing — which is nowhere near
+    /// proof, since two dark shots agree on most bits by accident. So the
+    /// range from there to perfect is stretched across the middle of the
+    /// scale: it takes near-perfect frames to reach the eighties.
+    /// </para>
+    /// <para>
+    /// <b>Folders sharing a name</b> is 10. The name matched. Nothing has
+    /// looked inside them, so this is barely a claim at all.
+    /// </para>
+    /// </remarks>
+    public int Certainty
+    {
+        get
+        {
+            if (Files.Count < 2) return 0;
+
+            switch (Kind)
+            {
+                case DuplicateKind.Identical:
+                    return 100;
+
+                case DuplicateKind.SameName:
+                    return 10;
+
+                case DuplicateKind.NearIdentical:
+                {
+                    var biggest = Files.Max(f => f.Bytes);
+                    var sizeGap = biggest <= 0
+                        ? 0
+                        : (double)(biggest - Files.Min(f => f.Bytes)) / biggest;
+
+                    var longest = Files.Max(f => f.Seconds);
+                    var timeGap = longest <= 0
+                        ? 0
+                        : (longest - Files.Min(f => f.Seconds)) / longest;
+
+                    return Pin(97 - (int)Math.Round(sizeGap * 400 + timeGap * 300));
+                }
+
+                default:
+                {
+                    // 92 becomes 0 and 100 becomes 100, then the result is
+                    // laid over the middle of the scale rather than the top.
+                    var room = Math.Max(1, 100 - FootageFloor);
+                    var stretched = (Confidence - FootageFloor) * 100.0 / room;
+
+                    return Pin(35 + (int)Math.Round(Math.Max(0, stretched) * 0.55));
+                }
+            }
+        }
+    }
+
+    private static int Pin(int value) => Math.Clamp(value, 1, 100);
+
+    /// <summary>
     /// What could be freed by keeping one of them — every file but the
     /// largest, which is the one a "keep the best copy" rule would keep.
     /// </summary>
@@ -154,7 +237,7 @@ public sealed class DuplicateScanner
     /// are invited to delete something that is not a copy. Those are not the
     /// same mistake.
     /// </remarks>
-    private const int SimilarityThreshold = 92;
+    private const int SimilarityThreshold = DuplicateGroup.FootageFloor;
 
     /// <summary>
     /// Finds files that are byte for byte the same.

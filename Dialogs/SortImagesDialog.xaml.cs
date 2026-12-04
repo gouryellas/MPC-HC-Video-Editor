@@ -79,6 +79,7 @@ public partial class SortImagesDialog : Window
         var folder = _folder!;
         var recursive = RecurseCheck.IsChecked == true;
         var sensitivity = (int)Sensitivity.Value;
+        var intoFolders = IntoFoldersCheck.IsChecked == true;
 
         ScenePlan plan;
 
@@ -86,7 +87,7 @@ public partial class SortImagesDialog : Window
         {
             // Off the UI thread: a folder of hundreds is a second or two of
             // decoding, and the window should not go white for it.
-            plan = await Task.Run(() => SceneSorter.Plan(folder, recursive, sensitivity));
+            plan = await Task.Run(() => SceneSorter.Plan(folder, recursive, sensitivity, intoFolders));
         }
         catch (Exception ex)
         {
@@ -105,6 +106,11 @@ public partial class SortImagesDialog : Window
 
         SceneList.ItemsSource = plan.Scenes;
         EmptyText.Visibility = Visibility.Collapsed;
+
+        // The button says what the press does. With the scenes split up the
+        // pictures move as well as being renamed, and moving is the part
+        // worth naming.
+        OkButton.Content = plan.IntoFolders ? "Move" : "Rename";
 
         Plan = plan;
         OkButton.IsEnabled = true;

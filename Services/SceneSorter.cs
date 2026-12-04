@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using MpcHcVideoEditor.Helpers;
 
 namespace MpcHcVideoEditor.Services;
@@ -6,10 +6,11 @@ namespace MpcHcVideoEditor.Services;
 /// <summary>One picture in a scene, and what it would be renamed to.</summary>
 public sealed class ScenePhoto
 {
-    public ScenePhoto(string path, string newName)
+    public ScenePhoto(string path, string newName, string shown)
     {
         Path = path;
         NewName = newName;
+        Shown = shown;
     }
 
     public string Path { get; }
@@ -17,6 +18,12 @@ public sealed class ScenePhoto
 
     /// <summary>The name it would take, extension included.</summary>
     public string NewName { get; set; }
+
+    /// <summary>
+    /// Where it would end up, as the preview puts it — the name on its own,
+    /// or the scene's folder and the name when the scenes are being split up.
+    /// </summary>
+    public string Shown { get; }
 }
 
 /// <summary>A run of pictures the sorter judged to be one scene.</summary>
@@ -36,17 +43,21 @@ public sealed class Scene
     /// <summary>Whether this scene is included in the rename.</summary>
     public bool IsChecked { get; set; } = true;
 
+    /// <summary>The folder it would be put in, when that was asked for.</summary>
+    public string FolderName => $"Scene {Number:00}";
+
     public string Heading => $"Scene {Number:00}  ·  {Photos.Count} picture(s)";
 }
 
 /// <summary>What sorting a folder would do, worked out before anything moves.</summary>
 public sealed class ScenePlan
 {
-    public ScenePlan(string folder, IReadOnlyList<Scene> scenes, int skipped)
+    public ScenePlan(string folder, IReadOnlyList<Scene> scenes, int skipped, bool intoFolders)
     {
         Folder = folder;
         Scenes = scenes;
         Skipped = skipped;
+        IntoFolders = intoFolders;
     }
 
     public string Folder { get; }
@@ -54,6 +65,12 @@ public sealed class ScenePlan
 
     /// <summary>Pictures that could not be read, and so were left alone.</summary>
     public int Skipped { get; }
+
+    /// <summary>
+    /// Whether each scene is moved into a folder of its own, inside the one
+    /// that was picked.
+    /// </summary>
+    public bool IntoFolders { get; }
 }
 
 /// <summary>What the rename actually did.</summary>
@@ -74,11 +91,17 @@ public sealed record SceneResult(int Renamed, IReadOnlyList<string> Failures);
 /// without the grouping being shown first.
 /// </para>
 /// <para>
-/// Pictures are compared in name order and each one is measured against the
-/// scene it would join rather than against every other picture. Photographs
-/// come off a camera in the order they were taken, so a scene is a run; this
-/// keeps the runs linear instead of pulling a shot from the start of a
-/// folder into a scene at the end of it.
+/// Pictures are put in the order they were taken first, and each one is then
+/// measured against the one before it rather than against every other
+/// picture. A scene is a run in time, so the order has to be the true one:
+/// read in filename order, a picture renamed or re-copied at some point
+/// lands in the middle of a scene it was never part of.
+/// </para>
+/// <para>
+/// The order comes from the picture's own EXIF capture time, falling back to
+/// the file's time on disk and then to its name. That is also what makes the
+/// numbering worth doing — <c>scene-01_003</c> means the third shot of that
+/// scene, not the third filename that happened to sort there.
 /// </para>
 /// </remarks>
 public static class SceneSorter
@@ -93,11 +116,12 @@ public static class SceneSorter
     /// Higher splits more readily; lower gathers more into one scene.
     /// </param>
     public static ScenePlan Plan(string folder, bool recursive, int sensitivity,
+                                 bool intoFolders = false,
                                  IProgress<(int Done, int Total)>? progress = null,
                                  CancellationToken ct = default)
     {
         var files = Pictures(folder, recursive, ct);
-        var prints = new List<(string Path, ulong Print)>();
+        var probed = new List<(string Path, ulong Print, DateTime When)>();
         var skipped = 0;
 
         for (var i = 0; i < files.Count; i++)
@@ -106,7 +130,14 @@ public static class SceneSorter
 
             try
             {
-                prints.Add((files[i], DuplicateScanner.AverageHash(ImageConversionService.GreyGrid(files[i]))));
+                var probe = ImageConversionService.Probe(files[i]);
+
+                // The shutter time when the picture carries one, the file's
+                // own stamp when it does not. A screenshot or an export has
+                // no EXIF, and its time on disk is the best there is.
+                probed.Add((files[i],
+                            DuplicateScanner.AverageHash(probe.Grey),
+                            probe.TakenAt ?? File.GetLastWriteTime(files[i])));
             }
             catch (Exception ex)
             {
@@ -119,6 +150,14 @@ public static class SceneSorter
             progress?.Report((i + 1, files.Count));
         }
 
+        // In the order they were taken. The name breaks a tie, which is the
+        // ordinary case for a burst: several shots inside one second.
+        var prints = probed
+            .OrderBy(p => p.When)
+            .ThenBy(p => p.Path, StringComparer.OrdinalIgnoreCase)
+            .Select(p => (p.Path, p.Print))
+            .ToList();
+
         var scenes = new List<Scene>();
         var current = new List<string>();
         ulong previous = 0;
@@ -130,7 +169,7 @@ public static class SceneSorter
             // the first would break a scene in the middle of a slow pan.
             if (current.Count > 0 && Alike(previous, print) < sensitivity)
             {
-                scenes.Add(Build(scenes.Count + 1, current));
+                scenes.Add(Build(scenes.Count + 1, current, intoFolders));
                 current = new List<string>();
             }
 
@@ -138,9 +177,9 @@ public static class SceneSorter
             previous = print;
         }
 
-        if (current.Count > 0) scenes.Add(Build(scenes.Count + 1, current));
+        if (current.Count > 0) scenes.Add(Build(scenes.Count + 1, current, intoFolders));
 
-        return new ScenePlan(folder, scenes, skipped);
+        return new ScenePlan(folder, scenes, skipped, intoFolders);
     }
 
     /// <summary>Carries out a plan, skipping the scenes that were unticked.</summary>
@@ -154,22 +193,37 @@ public static class SceneSorter
                                     IProgress<(int Done, string Name)>? progress = null,
                                     CancellationToken ct = default)
     {
-        var wanted = plan.Scenes.Where(s => s.IsChecked).SelectMany(s => s.Photos).ToList();
+        var wanted = plan.Scenes
+                         .Where(s => s.IsChecked)
+                         .SelectMany(s => s.Photos.Select(p => (Scene: s, Photo: p)))
+                         .ToList();
+
         var staged = new List<(string Temporary, string Target)>();
         var failures = new List<string>();
         var done = 0;
 
-        foreach (var photo in wanted)
+        foreach (var (scene, photo) in wanted)
         {
             ct.ThrowIfCancellationRequested();
 
             try
             {
                 var dir = Path.GetDirectoryName(photo.Path) ?? plan.Folder;
+
+                var target = plan.IntoFolders
+                    ? Path.Combine(plan.Folder, scene.FolderName)
+                    : dir;
+
+                if (plan.IntoFolders) Directory.CreateDirectory(target);
+
+                // Staged beside the picture rather than in the destination:
+                // a move across to another drive is a copy, and doing that
+                // twice for one picture is twice the work and twice the time
+                // a half-finished run can be interrupted in.
                 var temporary = Path.Combine(dir, Guid.NewGuid().ToString("N") + ".sorting");
 
                 File.Move(photo.Path, temporary);
-                staged.Add((temporary, Path.Combine(dir, photo.NewName)));
+                staged.Add((temporary, Path.Combine(target, photo.NewName)));
             }
             catch (Exception ex)
             {
@@ -197,14 +251,19 @@ public static class SceneSorter
         return new SceneResult(renamed, failures);
     }
 
-    private static Scene Build(int number, IReadOnlyList<string> paths)
+    private static Scene Build(int number, IReadOnlyList<string> paths, bool intoFolders)
     {
         var photos = new List<ScenePhoto>();
 
         for (var i = 0; i < paths.Count; i++)
+        {
+            var name = $"scene-{number:00}_{i + 1:000}{Path.GetExtension(paths[i])}";
+
             photos.Add(new ScenePhoto(
                 paths[i],
-                $"scene-{number:00}_{i + 1:000}{Path.GetExtension(paths[i])}"));
+                name,
+                intoFolders ? Path.Combine($"Scene {number:00}", name) : name));
+        }
 
         return new Scene(number, photos);
     }

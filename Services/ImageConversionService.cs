@@ -273,6 +273,74 @@ public class ImageConversionService
         encoder.Save(stream);
     }
 
+    /// <summary>What a picture looks like and when it was taken.</summary>
+    /// <param name="Grey">An 8 × 8 grid of grey levels. See <see cref="GreyGrid"/>.</param>
+    /// <param name="TakenAt">
+    /// When the shutter fired, from the picture's own EXIF, or null when it
+    /// carries none.
+    /// </param>
+    public sealed record PictureProbe(byte[] Grey, DateTime? TakenAt);
+
+    /// <summary>
+    /// Both of the things a sort needs, from one decode.
+    /// </summary>
+    /// <remarks>
+    /// Together rather than separately because decoding is the expensive part
+    /// and both answers come out of the same pass. A folder of a thousand
+    /// pictures is a thousand decodes, not two thousand.
+    /// </remarks>
+    public static PictureProbe Probe(string path, int side = 8)
+    {
+        var frame = LoadFirstFrame(path);
+        return new PictureProbe(GreyGrid(frame, path, side), TakenAt(frame));
+    }
+
+    /// <summary>
+    /// When the picture was taken, from its EXIF.
+    /// </summary>
+    /// <remarks>
+    /// Three tags, in the order they are worth trusting: when the shutter
+    /// fired, when the camera wrote the file, and the file's own stamp. A
+    /// format that carries no EXIF at all — a PNG, a screenshot — gives
+    /// nothing, and the caller falls back to the file's time on disk.
+    /// </remarks>
+    private static DateTime? TakenAt(BitmapFrame frame)
+    {
+        if (frame.Metadata is not BitmapMetadata metadata) return null;
+
+        string[] queries =
+        {
+            "/app1/ifd/exif/subifd:{uint=36867}",   // DateTimeOriginal
+            "/app1/ifd/exif/subifd:{uint=36868}",   // DateTimeDigitized
+            "/app1/ifd/{uint=306}"                  // DateTime
+        };
+
+        foreach (var query in queries)
+        {
+            string? text;
+
+            // A query a format does not understand throws rather than
+            // returning null, and an unreadable tag is not a failure — it is
+            // a picture with no time on it.
+            try { text = metadata.GetQuery(query) as string; }
+            catch { continue; }
+
+            if (string.IsNullOrWhiteSpace(text)) continue;
+
+            // EXIF writes "2026:04:17 08:31:02", which no standard parse
+            // takes, so the date's colons become dashes first.
+            var normalised = text.Length >= 10
+                ? text[..10].Replace(':', '-') + text[10..]
+                : text;
+
+            if (DateTime.TryParse(normalised, System.Globalization.CultureInfo.InvariantCulture,
+                                  System.Globalization.DateTimeStyles.None, out var taken))
+                return taken;
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// The picture reduced to 64 grey levels on an 8 × 8 grid, for comparing
     /// one picture with another.
@@ -285,10 +353,12 @@ public class ImageConversionService
     /// dark is left — which is what makes two shots of one scene look alike
     /// to it.
     /// </remarks>
-    public static byte[] GreyGrid(string path, int side = 8)
-    {
-        var frame = LoadFirstFrame(path);
+    public static byte[] GreyGrid(string path, int side = 8) =>
+        GreyGrid(LoadFirstFrame(path), path, side);
 
+    /// <inheritdoc cref="GreyGrid(string, int)"/>
+    private static byte[] GreyGrid(BitmapFrame frame, string path, int side)
+    {
         var scaled = new TransformedBitmap(frame, new System.Windows.Media.ScaleTransform(
             (double)side / frame.PixelWidth, (double)side / frame.PixelHeight));
         scaled.Freeze();

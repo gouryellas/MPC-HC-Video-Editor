@@ -63,7 +63,13 @@
         </DockPanel>
 
         <CheckBox x:Name="RecurseCheck" DockPanel.Dock="Top"
-                  Content="Include subfolders" Margin="0,0,0,12"
+                  Content="Include subfolders" Margin="0,0,0,8"
+                  Click="Options_Changed"/>
+
+        <!-- The scenes are numbered either way; this only decides whether
+             they also move apart. -->
+        <CheckBox x:Name="IntoFoldersCheck" DockPanel.Dock="Top"
+                  Content="Put each scene in its own folder" Margin="0,0,0,12"
                   Click="Options_Changed"/>
 
         <TextBlock DockPanel.Dock="Top" Text="HOW ALIKE" Style="{StaticResource Heading}"/>
@@ -127,7 +133,7 @@
                                                                    Foreground="{DynamicResource TextMuted}"/>
 
                                                         <TextBlock Grid.Column="2"
-                                                                   Text="{Binding NewName}"
+                                                                   Text="{Binding Shown}"
                                                                    TextTrimming="CharacterEllipsis"/>
                                                     </Grid>
                                                 </DataTemplate>

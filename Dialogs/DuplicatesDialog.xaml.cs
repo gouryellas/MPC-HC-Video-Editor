@@ -44,6 +44,44 @@ public sealed class DuplicateRow : INotifyPropertyChanged
     /// </summary>
     public bool CanDelete => !File.IsFolder;
 
+    /// <summary>What sort of thing this row is, which decides both the
+    /// glyph beside it and what clicking that glyph does.</summary>
+    public FileCategory Category =>
+        File.IsFolder ? FileCategory.Other : FileCategories.Of(File.Path);
+
+    /// <summary>
+    /// The icon beside the name: the one Windows itself shows for the file.
+    /// </summary>
+    /// <remarks>
+    /// The shell's own answer, so a JPEG looks like whatever opens JPEGs on
+    /// this machine and a program shows its own icon. Null when the shell
+    /// has none, and the glyph below stands in.
+    /// </remarks>
+    public ImageSource? Icon => ShellIcons.For(File.Path, File.IsFolder);
+
+    /// <summary>
+    /// A plain character for the row, used only where the shell gave no
+    /// icon. Video keeps the play triangle that was always here.
+    /// </summary>
+    public string Glyph => File.IsFolder ? "▬" : Category switch
+    {
+        FileCategory.Videos => "▶",
+        FileCategory.Images => "◧",
+        FileCategory.Audio => "♪",
+        FileCategory.Documents => "▤",
+        FileCategory.Executables => "◆",
+        FileCategory.Archives => "▦",
+        _ => "●"
+    };
+
+    /// <summary>What clicking the glyph would do, said on hover.</summary>
+    public string OpenHint => File.IsFolder ? "Open in Explorer" : Category switch
+    {
+        FileCategory.Videos or FileCategory.Audio => "Play",
+        FileCategory.Executables => "Run, or show its folder",
+        _ => "Open"
+    };
+
     private bool _isChecked;
 
     /// <summary>
@@ -76,62 +114,167 @@ public sealed class DuplicateRow : INotifyPropertyChanged
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
-/// <summary>A group of matching files, as the list shows it.</summary>
-public sealed class DuplicateGroupRow
+/// <summary>One step of a scan, as the checklist shows it.</summary>
+public sealed class ScanStep : INotifyPropertyChanged
 {
+    public ScanStep(int number, string text)
+    {
+        Number = number;
+        Text = text;
+    }
+
+    public int Number { get; }
+    public string Text { get; }
+
+    /// <summary>
+    /// Whether it is the last step of the scan. Passing over the last one
+    /// has nothing left to move on to, so its button stops instead.
+    /// </summary>
+    public bool IsLast { get; set; }
+
+    /// <summary>What the button on this step does, as the button says it.</summary>
+    public string ActionLabel => IsLast ? "Stop" : "Skip";
+
+    public string Shown => $"{Number}. {Text}" + (_wasSkipped ? "  — skipped" : "");
+
+    private bool _isDone;
+
+    /// <summary>Whether it is finished, which is what rules the line through.</summary>
+    public bool IsDone
+    {
+        get => _isDone;
+        set { _isDone = value; Changed(nameof(IsDone)); }
+    }
+
+    private bool _isRunning;
+
+    /// <summary>Whether it is the step under way, which is the one that can be skipped.</summary>
+    public bool IsRunning
+    {
+        get => _isRunning;
+        set { _isRunning = value; Changed(nameof(IsRunning)); }
+    }
+
+    private bool _wasSkipped;
+
+    /// <summary>Whether the user passed over it rather than letting it run.</summary>
+    public bool WasSkipped
+    {
+        get => _wasSkipped;
+        set { _wasSkipped = value; Changed(nameof(WasSkipped)); Changed(nameof(Shown)); }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void Changed(string name)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+/// <summary>A group of matching files, as the list shows it.</summary>
+/// <remarks>
+/// Everything it shows is worked out from the rows it still holds, not from
+/// the group as it was found. Rows disappear as they are deleted, and a
+/// heading that still said "3 identical files" over one surviving row was
+/// describing a scan that no longer matched what was on screen.
+/// </remarks>
+public sealed class DuplicateGroupRow : INotifyPropertyChanged
+{
+    private readonly DuplicateGroup _group;
+
     public DuplicateGroupRow(DuplicateGroup group)
     {
+        _group = group;
+
         // The scanner hands them over largest first, which is what makes the
         // default — keep the first, check the rest — keep the best copy
         // without having to say so on every row.
         Files = new ObservableCollection<DuplicateRow>(
             group.Files.Select(f => new DuplicateRow(f)));
 
-        // Three headings and only three, keyed to the two outside facts:
-        // size on disk and running time. Both agreeing — the exact pass's
-        // byte-equal groups among them, since equal bytes cannot differ
-        // in either — is "identical"; otherwise the heading names the one
-        // that agrees. A group the exact pass made was never timed, and
-        // equal bytes answer for the length by themselves.
-        var count = group.Files.Count;
-
-        // A name match is its own thing: it says what the group has in
-        // common, which is the name and nothing more, and has no size to
-        // recover because nothing here is proposed for deletion.
-        if (group.Kind == DuplicateKind.SameName)
+        Files.CollectionChanged += (_, _) =>
         {
-            Heading = $"{count} folders named “{group.Files[0].Name}”";
-            HeadingBrush = Brush("ValueYellow");
-            Recoverable = "Names only";
-            return;
-        }
+            Changed(nameof(Heading));
+            Changed(nameof(Recoverable));
+        };
 
-        var sizes = group.Files.Max(f => f.Bytes) - group.Files.Min(f => f.Bytes)
-                    <= Math.Max(4096, group.Files.Max(f => f.Bytes) / 1000);
-        var timed = group.Files.All(f => f.Seconds > 0);
-        var lengths = timed
-                      && group.Files.Max(f => f.Seconds) - group.Files.Min(f => f.Seconds) <= 2.0;
+        // How much the group is worth believing, said plainly rather than
+        // left to be inferred from which heading it got. See
+        // DuplicateGroup.Certainty for how each kind arrives at its number.
+        CertaintyValue = group.Certainty;
+        Certainty = $"{group.Certainty}% sure";
+        CertaintyBrush = group.Certainty >= 90 ? Brush("ValueGreen")
+                       : group.Certainty >= 60 ? Brush("ValueYellow")
+                       : Brush("TextMuted");
 
-        Heading = sizes && (lengths || !timed)
-            ? $"{count} identical files"
-            : sizes
-                ? $"{count} files size-matched, but the length differs"
-                : $"{count} files length-matched, but size differs";
-
-        // Certainty and likelihood should not look the same. The first two
-        // are facts about the files; a footage match is a judgement from
-        // sampled frames, and is coloured as the caution it is.
-        HeadingBrush = group.Kind == DuplicateKind.SameFootage
+        HeadingBrush = group.Kind is DuplicateKind.SameFootage or DuplicateKind.SameName
             ? Brush("ValueYellow")
             : Brush("ValueGreen");
-
-        Recoverable = $"{group.RecoverableBytes / 1024.0 / 1024:0.#} MB recoverable";
     }
 
     public ObservableCollection<DuplicateRow> Files { get; }
-    public string Heading { get; } = "";
-    public Brush HeadingBrush { get; } = Brushes.Gray;
-    public string Recoverable { get; } = "";
+
+    /// <summary>
+    /// What the rows still here have in common.
+    /// </summary>
+    /// <remarks>
+    /// Three headings and only three, keyed to the two outside facts: size
+    /// on disk and running time. Both agreeing — the exact pass's byte-equal
+    /// groups among them, since equal bytes cannot differ in either — is
+    /// "identical"; otherwise the heading names the one that agrees. A group
+    /// the exact pass made was never timed, and equal bytes answer for the
+    /// length by themselves.
+    /// </remarks>
+    public string Heading
+    {
+        get
+        {
+            var count = Files.Count;
+            if (count == 0) return "All gone";
+
+            if (_group.Kind == DuplicateKind.SameName)
+                return $"{count} folders named “{Files[0].Name}”";
+
+            var files = Files.Select(r => r.File).ToList();
+
+            var biggest = files.Max(f => f.Bytes);
+            var sizes = biggest - files.Min(f => f.Bytes) <= Math.Max(4096, biggest / 1000);
+            var timed = files.All(f => f.Seconds > 0);
+            var lengths = timed && files.Max(f => f.Seconds) - files.Min(f => f.Seconds) <= 2.0;
+
+            return sizes && (lengths || !timed)
+                ? $"{count} identical files"
+                : sizes
+                    ? $"{count} files size-matched, but the length differs"
+                    : $"{count} files length-matched, but size differs";
+        }
+    }
+
+    public Brush HeadingBrush { get; }
+
+    /// <summary>What keeping one of the rows still here would free.</summary>
+    public string Recoverable
+    {
+        get
+        {
+            if (_group.Kind == DuplicateKind.SameName) return "Names only";
+            if (Files.Count < 2) return "Nothing left to free";
+
+            var bytes = Files.Sum(r => r.File.Bytes) - Files.Max(r => r.File.Bytes);
+            return $"{bytes / 1024.0 / 1024:0.#} MB recoverable";
+        }
+    }
+
+    /// <summary>How sure the scan is about this group, as a percentage.</summary>
+    public string Certainty { get; } = "";
+    public Brush CertaintyBrush { get; } = Brushes.Gray;
+
+    /// <summary>The same figure, for the overall one to be worked out from.</summary>
+    public int CertaintyValue { get; }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void Changed(string name)
+        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
     private static Brush Brush(string key) =>
         Application.Current?.TryFindResource(key) as Brush ?? Brushes.Gray;
@@ -225,16 +368,15 @@ public partial class DuplicatesDialog : Window
     }
 
     /// <summary>
-    /// Everything and the named kinds cannot both be on: Everything is no
-    /// filter, so a kind beside it would say nothing. Folders are part of
-    /// everything, so they come on with it.
+    /// Everything and the boxes below it cannot both be on: Everything takes
+    /// them all in, folders included, so one ticked beside it would say
+    /// nothing.
     /// </summary>
     private void Everything_Changed(object sender, RoutedEventArgs e)
     {
         if (EverythingCheck.IsChecked != true) return;
 
         foreach (var box in NamedKinds) box.IsChecked = false;
-        FoldersCheck.IsChecked = true;
     }
 
     /// <inheritdoc cref="Everything_Changed"/>
@@ -246,16 +388,9 @@ public partial class DuplicatesDialog : Window
     }
 
     /// <summary>
-    /// Turning folders off takes them out of the scan, so "everything" is no
-    /// longer what is being asked for.
+    /// Every box that narrows the scan — the kinds, and folders. Each is
+    /// something Everything already takes in.
     /// </summary>
-    private void Folders_Changed(object sender, RoutedEventArgs e)
-    {
-        if (FoldersCheck.IsChecked == true) return;
-
-        EverythingCheck.IsChecked = false;
-    }
-
     private IEnumerable<System.Windows.Controls.CheckBox> NamedKinds
     {
         get
@@ -265,6 +400,7 @@ public partial class DuplicatesDialog : Window
             yield return AudioCheck;
             yield return DocumentsCheck;
             yield return ExecutablesCheck;
+            yield return FoldersCheck;
         }
     }
 
@@ -296,6 +432,12 @@ public partial class DuplicatesDialog : Window
         var ct = _running.Token;
 
         _groups.Clear();
+
+        // A new scan is a new question, so last time's deletions stop being
+        // the answer to it.
+        _deleted.Clear();
+        DeletedPanel.Visibility = Visibility.Collapsed;
+
         _finished = false;
         Refresh();
 
@@ -306,7 +448,6 @@ public partial class DuplicatesDialog : Window
         _progress = null;
         _fileTotal = 0;
         _dots = 0;
-        StartPass(1);
         _clock.Restart();
         _tick.Start();
         ShowWorking();
@@ -315,57 +456,59 @@ public partial class DuplicatesDialog : Window
         // report: the scanner reports once per file, and a label that
         // rewrites itself hundreds of times a second is unreadable where
         // one that ticks twice a second is a count going up.
-        //
-        // A pass can report under more than one stage name, and a change
-        // of name is a step of its own — so the step number is the pass's
-        // base plus however many names have gone by inside it.
-        var progress = new Progress<DuplicateProgress>(p =>
-        {
-            if (_lastStage is not null && p.Stage != _lastStage) _passOffset++;
-            _lastStage = p.Stage;
-            _progress = p;
-        });
+        var progress = new Progress<DuplicateProgress>(p => _progress = p);
+
+        // Everything clears the boxes below it rather than ticking them, so
+        // what it takes in is read from Everything itself. Folders answers
+        // both of its own questions: how deep the walk goes, and whether
+        // folder names are reported.
+        var all = EverythingCheck.IsChecked == true;
+        var folders = all || FoldersCheck.IsChecked == true;
+        var deep = FootageCheck.IsChecked == true;
+        var kinds = CheckedKinds();
+        var folder = _folder!;
+
+        BuildChecklist(deep, folders);
 
         try
         {
-            var recursive = RecurseCheck.IsChecked == true;
-            var kinds = CheckedKinds();
-            var folder = _folder!;
+            var walk = _steps[0];
+            var files = await Step(walk, ct, stepCt => Task.Run(
+                () => DuplicateScanner.FindFiles(folder, folders, stepCt, kinds), stepCt));
 
-            var files = await Task.Run(
-                () => DuplicateScanner.FindFiles(folder, recursive, ct, kinds), ct);
+            // Skipping the walk leaves nothing for the passes to look at, so
+            // the whole scan is over rather than four empty steps.
+            if (walk.WasSkipped) files = Array.Empty<string>();
 
             _fileTotal = files.Count;
 
             var found = new List<DuplicateGroup>();
+            var next = 1;
 
             // Narrowing, pass by pass. Each one only looks at what the ones
             // before it could not account for — a file already known to be a
             // copy is not worth probing, let alone decoding.
-            // Each pass's first step number. The exact pass reports under
-            // one name, the near pass under two, the deep pass under two
-            // — five in all, three when the deep one is not asked for.
-            StartPass(1);
-            found.AddRange(await _scanner.FindIdenticalAsync(files, progress, ct));
+            found.AddRange(await Step(_steps[next++], ct,
+                stepCt => _scanner.FindIdenticalAsync(files, progress, stepCt)));
 
-            StartPass(2);
-            found.AddRange(await _scanner.FindNearIdenticalAsync(Rest(files, found), progress, ct));
+            found.AddRange(await Step(_steps[next++], ct,
+                stepCt => _scanner.FindNearIdenticalAsync(Rest(files, found), progress, stepCt)));
 
-            if (FootageCheck.IsChecked == true)
+            if (deep)
             {
-                StartPass(4);
-                found.AddRange(await _scanner.FindSameFootageAsync(Rest(files, found), progress, ct));
+                found.AddRange(await Step(_steps[next++], ct,
+                    stepCt => _scanner.FindSameFootageAsync(Rest(files, found), progress, stepCt)));
             }
 
             // Last, and apart: a name match is not a copy, so it goes below
             // the groups that are and is not counted among them.
-            if (FoldersCheck.IsChecked == true)
+            if (folders)
             {
-                var folders = await Task.Run(
-                    () => DuplicateScanner.FindFoldersByName(folder, recursive, ct), ct);
-
-                found.AddRange(folders);
+                found.AddRange(await Step(_steps[next++], ct, stepCt => Task.Run(
+                    () => DuplicateScanner.FindFoldersByName(folder, true, stepCt), stepCt)));
             }
+
+            ClearChecklist();
 
             foreach (var group in found) Add(group);
 
@@ -407,6 +550,11 @@ public partial class DuplicatesDialog : Window
         }
         finally
         {
+            // Whatever ended the scan — finished, stopped or broken — the
+            // checklist has done its job and the panel belongs to the
+            // results.
+            ClearChecklist();
+
             _tick.Stop();
             _clock.Stop();
             ShowScanning(false);
@@ -466,26 +614,102 @@ public partial class DuplicatesDialog : Window
     /// <summary>How many files the walk found.</summary>
     private int _fileTotal;
 
-    /// <summary>Where the pass under way starts counting its steps.</summary>
-    private int _stepBase;
+    private readonly ObservableCollection<ScanStep> _steps = new();
 
-    /// <summary>How many stage names have gone by inside this pass.</summary>
-    private int _passOffset;
+    /// <summary>The step under way, so Skip knows what to cut short.</summary>
+    private CancellationTokenSource? _stepRunning;
 
-    private string? _lastStage;
-
-    /// <summary>Opens a pass at its own step number.</summary>
-    private void StartPass(int step)
+    /// <summary>
+    /// The steps this scan is going to take, in order, from what was ticked.
+    /// </summary>
+    private void BuildChecklist(bool deep, bool folders)
     {
-        _stepBase = step;
-        _passOffset = 0;
-        _lastStage = null;
+        _steps.Clear();
+
+        void Add(string text) => _steps.Add(new ScanStep(_steps.Count + 1, text));
+
+        Add("Finding files");
+        Add("Exact copies");
+        Add("Same size and length");
+        if (deep) Add("Same footage");
+        if (folders) Add("Folder names");
+
+        _steps[^1].IsLast = true;
+
+        StepList.ItemsSource = _steps;
+        StepList.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Takes the checklist down, which is what results replace.</summary>
+    private void ClearChecklist()
+    {
+        foreach (var step in _steps) step.IsRunning = false;
+
+        StepList.Visibility = Visibility.Collapsed;
+        StepList.ItemsSource = null;
+        _steps.Clear();
     }
 
     /// <summary>
-    /// How many steps a scan has, which is what the deep pass adds to.
+    /// Runs one step of the scan, with its own token so it can be passed
+    /// over without the rest of the scan stopping.
     /// </summary>
-    private int Steps => FootageCheck.IsChecked == true ? 5 : 3;
+    /// <remarks>
+    /// The token is linked to the scan's, so Stop still ends everything. The
+    /// difference is read afterwards: the scan's token being the one that
+    /// fired means Stop, and anything else means Skip.
+    /// </remarks>
+    private async Task<IReadOnlyList<T>> Step<T>(ScanStep step, CancellationToken scanCt,
+                                                 Func<CancellationToken, Task<IReadOnlyList<T>>> work)
+    {
+        step.IsRunning = true;
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(scanCt);
+        _stepRunning = cts;
+
+        try
+        {
+            return await work(cts.Token);
+        }
+        catch (OperationCanceledException) when (!scanCt.IsCancellationRequested)
+        {
+            step.WasSkipped = true;
+            return Array.Empty<T>();
+        }
+        finally
+        {
+            _stepRunning = null;
+            step.IsRunning = false;
+            step.IsDone = true;
+        }
+    }
+
+    private readonly ObservableCollection<DuplicateRow> _deleted = new();
+
+    /// <summary>
+    /// Lists what the delete removed, above whatever is left.
+    /// </summary>
+    /// <remarks>
+    /// Added to rather than replaced, so a second delete reads as everything
+    /// gone this session rather than only the last handful. Cleared when a
+    /// new scan starts, which is a new question.
+    /// </remarks>
+    private void ShowDeleted(IEnumerable<DuplicateRow> rows)
+    {
+        foreach (var row in rows) _deleted.Add(row);
+
+        if (_deleted.Count == 0) return;
+
+        var bytes = _deleted.Sum(r => r.File.Bytes);
+
+        DeletedList.ItemsSource = _deleted;
+        DeletedHeading.Text = $"Deleted {_deleted.Count:N0} file(s)  ·  "
+                            + $"{bytes / 1024.0 / 1024:0.#} MB freed";
+        DeletedPanel.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Passes over the step under way and moves on to the next.</summary>
+    private void Skip_Click(object sender, RoutedEventArgs e) => _stepRunning?.Cancel();
 
     /// <summary>
     /// What the scan has to say for itself right now: the step under way
@@ -510,10 +734,16 @@ public partial class DuplicatesDialog : Window
 
         if (_progress is { Total: > 0 } p)
         {
-            var step = Math.Min(_stepBase + _passOffset, Steps);
+            // Off the checklist, which is the one place that knows what this
+            // scan is actually going to do. Counting stage names instead
+            // gave a number that disagreed with the list on screen.
+            var running = _steps.FirstOrDefault(step => step.IsRunning);
 
-            Say($"{p.Stage}{dots}",
-                $"Step {step}/{Steps} - {p.Done:N0} of {p.Total:N0}", Elapsed);
+            var where = running is null || _steps.Count == 0
+                ? ""
+                : $"Step {running.Number}/{_steps.Count} - ";
+
+            Say($"{p.Stage}{dots}", $"{where}{p.Done:N0} of {p.Total:N0}", Elapsed);
             return;
         }
 
@@ -589,9 +819,32 @@ public partial class DuplicatesDialog : Window
         {
             Say("",
                 $"Finished! Found {_foundCopies} item(s) separated into " +
-                $"{_groups.Count} group(s).   {selected.Count} selected" +
+                $"{_groups.Count} group(s).{OverallCertainty}   {selected.Count} selected" +
                 (selected.Count > 0 ? $" - {bytes / 1024.0 / 1024:0.#} MB" : ""),
                 _tookTime);
+        }
+    }
+
+    /// <summary>
+    /// How sure the whole set of results is, as one figure.
+    /// </summary>
+    /// <remarks>
+    /// Weighted by how many rows each group covers, so one shaky group of
+    /// two does not drag down twenty certain ones — and so that it moves as
+    /// rows are deleted. A group left holding fewer than two rows is no
+    /// longer a claim about anything and counts for nothing.
+    /// </remarks>
+    private string OverallCertainty
+    {
+        get
+        {
+            var claims = _groups.Where(g => g.Files.Count > 1).ToList();
+            if (claims.Count == 0) return "";
+
+            var rows = claims.Sum(g => g.Files.Count);
+            var weighted = claims.Sum(g => (long)g.CertaintyValue * g.Files.Count);
+
+            return $"   {weighted / rows}% sure overall.";
         }
     }
 
@@ -664,13 +917,26 @@ public partial class DuplicatesDialog : Window
 
         DeleteButton.IsEnabled = false;
         var failures = new List<string>();
+        var gone = new List<DuplicateRow>();
+        var freed = 0L;
+        var done = 0;
+
+        // Said while it happens. A batch of large files can take a minute,
+        // and the window used to sit there saying nothing at all.
+        ProgressPanel.Visibility = Visibility.Visible;
+        Say("Deleting…", $"0 of {rows.Count:N0}");
 
         foreach (var row in rows)
         {
-            var (ok, error) = await RecycleBin.TryDeleteAsync(row.Path);
+            // Off the UI thread. The shell's own delete is synchronous, and
+            // awaiting it here is what locked the window up: the await
+            // yielded between files and never during one.
+            var (ok, error) = await Task.Run(() => RecycleBin.TryDeleteAsync(row.Path));
 
             if (ok)
             {
+                freed += row.File.Bytes;
+                gone.Add(row);
                 foreach (var group in _groups) group.Files.Remove(row);
             }
             else
@@ -678,9 +944,29 @@ public partial class DuplicatesDialog : Window
                 row.IsChecked = false;
                 failures.Add($"{row.Name} — {error}");
             }
+
+            Say("Deleting…", $"{++done:N0} of {rows.Count:N0}");
         }
 
+        var deleted = rows.Count - failures.Count;
+
+        // A group that has lost all but one of its copies is no longer a
+        // group: there is nothing left in it to compare, and leaving it on
+        // screen under its old heading is what made the list disagree with
+        // itself after a delete.
+        foreach (var spent in _groups.Where(g => g.Files.Count < 2).ToList())
+            _groups.Remove(spent);
+
+        ShowDeleted(gone);
+
+        // Before the summary, because Refresh writes the status line itself
+        // when a finished scan is on screen.
+        _finished = false;
         Refresh();
+
+        Say("", failures.Count == 0
+            ? $"Deleted {deleted:N0} file(s), freeing {freed / 1024.0 / 1024:0.#} MB."
+            : $"Deleted {deleted:N0} of {rows.Count:N0} — {failures.Count:N0} could not be.");
 
         if (failures.Count > 0)
             MessageBox.Show(this,
@@ -705,27 +991,85 @@ public partial class DuplicatesDialog : Window
     /// executable throws — and the throw went to the log, leaving a
     /// button that did nothing at all.
     /// </remarks>
-    private void Play_Click(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// Opens the row with whatever suits what it is.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Video and audio go to MPC-HC, which is the player this program is
+    /// built around. Everything else goes to the shell, so a picture opens
+    /// in whichever viewer Windows is set to use and a document in whichever
+    /// reader — this window has no business overriding that choice.
+    /// </para>
+    /// <para>
+    /// A program is asked about rather than started. Every other row here
+    /// opens something to look at; this one would run code, and that is not
+    /// a thing to do because somebody clicked the icon beside a filename.
+    /// </para>
+    /// </remarks>
+    private void Open_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as Button)?.Tag is not string path || string.IsNullOrWhiteSpace(path))
-            return;
+        if ((sender as Button)?.DataContext is not DuplicateRow row) return;
+
+        var path = row.Path;
+        if (string.IsNullOrWhiteSpace(path)) return;
 
         try
         {
-            if (_mpc is not null) { _mpc.LaunchVideo(path); return; }
-
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            switch (row.Category)
             {
-                FileName = path,
-                UseShellExecute = true
-            });
+                case FileCategory.Videos or FileCategory.Audio when _mpc is not null:
+                    _mpc.LaunchVideo(path);
+                    return;
+
+                case FileCategory.Executables when !row.File.IsFolder:
+                    AskAboutProgram(path);
+                    return;
+
+                default:
+                    if (row.File.IsFolder) Reveal(path, itself: true);
+                    else Shell(path);
+                    return;
+            }
         }
         catch (Exception ex)
         {
-            Diagnostics.Swallowed("DuplicatesDialog.Play", ex);
-            Helpers.Toast.Show(this, "That file could not be opened.");
+            Diagnostics.Swallowed("DuplicatesDialog.Open", ex);
+            Helpers.Toast.Show(this, "That could not be opened.");
         }
     }
+
+    /// <summary>Run it, show where it lives, or neither.</summary>
+    private void AskAboutProgram(string path)
+    {
+        var answer = MessageBox.Show(this,
+            $"Run {System.IO.Path.GetFileName(path)}?\n\nNo opens its folder instead.",
+            "Program", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning,
+            MessageBoxResult.Cancel);
+
+        if (answer == MessageBoxResult.Yes) Shell(path);
+        else if (answer == MessageBoxResult.No) Reveal(path, itself: false);
+    }
+
+    /// <summary>Hands a path to whatever Windows opens it with.</summary>
+    private static void Shell(string path) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = path,
+            UseShellExecute = true
+        });
+
+    /// <summary>
+    /// Opens Explorer on a path — showing the folder itself, or the folder
+    /// holding a file with that file picked out.
+    /// </summary>
+    private static void Reveal(string path, bool itself) =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = "explorer.exe",
+            Arguments = itself ? $"\"{path}\"" : $"/select,\"{path}\"",
+            UseShellExecute = true
+        });
 
     protected override void OnClosed(EventArgs e)
     {
