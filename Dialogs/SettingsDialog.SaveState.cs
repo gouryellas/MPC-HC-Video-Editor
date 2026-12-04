@@ -185,6 +185,7 @@ public partial class SettingsDialog
               .Append('|').Append(x.QuickSaveFolder)
               .Append('|').Append(x.PlaylistFolder)
               .Append('|').Append(x.Hotkey)
+              .Append('|').Append(x.BlockHotkeyInPlayer)
               .Append('|').Append(x.View)
               .Append('|').Append(x.SeekbarColor)
               .Append('|').Append(x.SeekbarBorderColor)

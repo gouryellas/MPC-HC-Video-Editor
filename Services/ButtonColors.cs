@@ -91,6 +91,8 @@ public static class ButtonColors
         ["thumbnails"] = ButtonFamily.Image,
         ["convert-images"] = ButtonFamily.Image,
         ["resize-images"] = ButtonFamily.Image,
+        ["rotate-images"] = ButtonFamily.Image,
+        ["sort-images"] = ButtonFamily.Image,
 
         ["image-info"] = ButtonFamily.Image,
     };
@@ -110,7 +112,7 @@ public static class ButtonColors
     {
         ButtonFamily.Video => "Merge · Split · Convert video · Crop · Chapters",
         ButtonFamily.Audio => "Strip audio",
-        ButtonFamily.Image => "GIF / WebP · Save frame · Thumbnails · Convert images · Resize images · Image info",
+        ButtonFamily.Image => "GIF / WebP · Save frame · Thumbnails · Convert images · Resize images · Rotate images · Sort images · Image info",
         ButtonFamily.Other => "Every other button on the toolbar — timestamps, the modifiers, select all, the naming tags",
         _ => string.Empty
     };

@@ -78,14 +78,22 @@ public partial class MainViewModel
         ["RevealVideo"]         = RevealVideoCommand,
         ["FindDuplicates"]      = FindDuplicatesCommand,
         ["BulkRename"]          = BulkRenameCommand,
+        ["OrganizeFiles"]       = OrganizeFilesCommand,
         ["ConvertImages"]       = ConvertImagesCommand,
         ["ResizeImages"]        = ResizeImagesCommand,
+        ["RotateImages"]        = RotateImagesCommand,
+        ["SortImages"]          = SortImagesCommand,
         ["OpenSettings"]        = OpenSettingsCommand,
 
         // View.
         ["ShowFullView"]        = ShowFullViewCommand,
         ["ToggleSeekbar"]       = ToggleSeekbarCommand,
         ["ToggleToolbar"]       = ToggleToolbarCommand,
+        ["ShowListView"]        = ShowListViewCommand,
+        ["ShowSlidesView"]      = ShowSlidesViewCommand,
+        ["ShowCompactView"]     = ShowCompactViewCommand,
+        ["ShowFilmView"]        = ShowFilmViewCommand,
+        ["ShowDetailedView"]    = ShowDetailedViewCommand,
 
         // Playlists.
         ["LoadPlaylistFile"]    = LoadPlaylistFileCommand,
@@ -134,37 +142,56 @@ public partial class MainViewModel
     }
 
     /// <summary>
-    /// Hands the global bindings to the hook and tells the window to rebuild
-    /// its own. Called at startup and whenever Settings is saved.
+    /// Hands the bindings to the hook and tells the window to rebuild its
+    /// own. Called at startup and whenever Settings is saved.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// Every binding goes to the hook, window-only ones included, each marked
+    /// with which it is. The hook runs the global ones; for the rest it is
+    /// only there to keep the key from the player, which "prevent duplicate
+    /// MPC-HC keybind" asks for whatever kind of action the key is on — MPC-HC
+    /// hears its own global keys from behind this window too. The window still
+    /// matches those itself whenever the key is not being swallowed.
+    /// </para>
+    /// <para>
     /// The hook is restarted rather than left alone: a mouse button bound to
     /// an action needs the mouse hook installed, which it may not be if the
     /// timestamp hotkey is a key.
+    /// </para>
     /// </remarks>
     public void ApplyKeybindings()
     {
         var commands = ActionCommands;
-        var global = new List<(string, HotkeyBinding)>();
+        var actions = new List<(string, HotkeyBinding, bool)>();
 
         foreach (var (id, binding) in StoredBindings())
         {
-            if (BindableActions.ById(id) is null || !IsGlobal(id)) continue;
+            if (BindableActions.ById(id) is null) continue;
             if (!commands.ContainsKey(id)) continue;
-            global.Add((id, binding));
+            actions.Add((id, binding, IsGlobal(id)));
         }
 
-        _hotkeys.Actions = global;
+        _hotkeys.Actions = actions;
 
         // Nothing to listen for and no timestamp hotkey either: no reason for
         // a hook at all. Otherwise make sure the right ones are installed.
-        if (global.Count == 0 && _hotkeys.Binding.Kind == HotkeyBinding.HotkeyKind.None)
+        if (actions.Count == 0 && _hotkeys.Binding.Kind == HotkeyBinding.HotkeyKind.None)
             _hotkeys.Stop();
         else
             _hotkeys.Start();
 
         KeybindingsChanged?.Invoke();
     }
+
+    /// <summary>
+    /// Tells the hook which window is ours and whether a box in it has the
+    /// focus, both of which it needs to decide whether to swallow a press.
+    /// </summary>
+    public void SetEditorWindow(IntPtr handle) => _hotkeys.EditorWindow = handle;
+
+    /// <inheritdoc cref="SetEditorWindow"/>
+    public void SetTyping(bool typing) => _hotkeys.Typing = typing;
 
     /// <summary>Runs the action a global binding fired.</summary>
     /// <remarks>

@@ -140,12 +140,47 @@ public class DuplicateScannerTests
             Directory.CreateDirectory(nested);
             Write(nested, "deep.mkv", Filler(10, 1));
 
-            var all = DuplicateScanner.FindVideos(dir, recursive: true);
+            var all = DuplicateScanner.FindFiles(dir, recursive: true);
             Assert.Equal(new[] { "clip.mp4", "deep.mkv" },
                          all.Select(Path.GetFileName).OrderBy(n => n));
 
-            var shallow = DuplicateScanner.FindVideos(dir, recursive: false);
+            var shallow = DuplicateScanner.FindFiles(dir, recursive: false);
             Assert.Equal(new[] { "clip.mp4" }, shallow.Select(Path.GetFileName));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void Walking_a_folder_takes_every_kind_asked_for_and_no_other()
+    {
+        var dir = Scratch();
+        try
+        {
+            Write(dir, "clip.mp4", Filler(10, 1));
+            Write(dir, "notes.csv", Filler(10, 1));
+            Write(dir, "picture.png", Filler(10, 1));
+            Write(dir, "song.flac", Filler(10, 1));
+            Write(dir, "setup.exe", Filler(10, 1));
+            Write(dir, "save.dat", Filler(10, 1));
+
+            string[] Named(DuplicateScanner.FileKinds kinds) =>
+                DuplicateScanner.FindFiles(dir, recursive: false, default, kinds)
+                                .Select(Path.GetFileName).OrderBy(n => n).ToArray()!;
+
+            Assert.Equal(new[] { "picture.png" }, Named(DuplicateScanner.FileKinds.Images));
+            Assert.Equal(new[] { "song.flac" }, Named(DuplicateScanner.FileKinds.Audio));
+            Assert.Equal(new[] { "notes.csv" }, Named(DuplicateScanner.FileKinds.Documents));
+            Assert.Equal(new[] { "setup.exe" }, Named(DuplicateScanner.FileKinds.Executables));
+
+            // Two kinds together are the two, not one or all.
+            Assert.Equal(new[] { "clip.mp4", "song.flac" },
+                         Named(DuplicateScanner.FileKinds.Videos | DuplicateScanner.FileKinds.Audio));
+
+            // Everything takes the kinds with no name of their own too.
+            Assert.Contains("save.dat", Named(DuplicateScanner.FileKinds.Everything));
+            Assert.Equal(6, Named(DuplicateScanner.FileKinds.Everything).Length);
+
+            Assert.Empty(Named(DuplicateScanner.FileKinds.None));
         }
         finally { Directory.Delete(dir, true); }
     }

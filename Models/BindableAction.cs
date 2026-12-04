@@ -88,13 +88,23 @@ public static class BindableActions
         new("RevealVideo",        "Show the video in Explorer",   "Files and tools"),
         new("FindDuplicates",     "Find duplicates",              "Files and tools"),
         new("BulkRename",         "Rename files",                 "Files and tools"),
+        new("OrganizeFiles",      "Organize files",               "Files and tools"),
         new("ConvertImages",      "Convert images",               "Files and tools"),
         new("ResizeImages",       "Resize images",                "Files and tools"),
+        new("RotateImages",       "Rotate images",                "Files and tools"),
+        new("SortImages",         "Sort images",                  "Files and tools"),
         new("OpenSettings",       "Settings",                     "Files and tools"),
 
         new("ShowFullView",       "Show the full view",           "View"),
         new("ToggleSeekbar",      "Show or hide the seekbar",     "View"),
         new("ToggleToolbar",      "Show or hide the toolbar",     "View"),
+
+        // The View menu's layouts, under the names it gives them.
+        new("ShowListView",       "List",                         "View"),
+        new("ShowSlidesView",     "Slides",                       "View"),
+        new("ShowCompactView",    "Compact",                      "View"),
+        new("ShowFilmView",       "Film",                         "View"),
+        new("ShowDetailedView",   "Detailed",                     "View"),
 
         new("LoadPlaylistFile",   "Load a playlist",              "Playlists"),
         new("AddCurrentToPlaylist","Add the current video",       "Playlists"),

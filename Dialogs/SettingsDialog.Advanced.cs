@@ -49,6 +49,12 @@ public sealed class AdvancedExtras
     public string PlaylistFolder { get; set; } = "";
     public HotkeyBinding Hotkey { get; set; } = HotkeyBinding.None;
 
+    /// <summary>
+    /// "Prevent duplicate MPC-HC keybind" — whether a key this program uses
+    /// is passed on to MPC-HC.
+    /// </summary>
+    public bool BlockHotkeyInPlayer { get; set; }
+
     /// <summary>"list", or a <see cref="StoryboardLayout"/> name for the storyboard.</summary>
     public string View { get; set; } = "list";
 
@@ -340,6 +346,8 @@ public partial class SettingsDialog
                 Folder("PlaylistFolder", () => x.PlaylistFolder, v => x.PlaylistFolder = v),
 
                 Hotkey("TimestampHotkey", x),
+                Flag("BlockDuplicateMpcKeybind",
+                     () => x.BlockHotkeyInPlayer, v => x.BlockHotkeyInPlayer = v),
 
                 // The View menu's layouts, under the names it gives them.
                 Extra("View", () => x.View, v => x.View = v,
@@ -638,6 +646,22 @@ public partial class SettingsDialog
             OneAndZero)
         { Kind = AdvancedKind.Flag };
 
+    /// <summary>
+    /// On or off for a setting with no control on any tab, as 1 or 0. Its
+    /// home is a menu item in the main window.
+    /// </summary>
+    private static AdvancedSetting Flag(string name, Func<bool> read, Action<bool> write) =>
+        new(name, "1 for on, 0 for off.",
+            () => read() ? "1" : "0",
+            text =>
+            {
+                if (text is not ("0" or "1")) return false;
+                write(text == "1");
+                return true;
+            },
+            OneAndZero)
+        { Kind = AdvancedKind.Flag };
+
     /// <summary>A pair of radio buttons that amounts to on or off, as 1 or 0.</summary>
     private static AdvancedSetting Flag(string name, RadioButton on, RadioButton off) =>
         new(name, $"1 for “{Caption(on)}”, 0 for “{Caption(off)}”.",
@@ -798,15 +822,41 @@ public partial class SettingsDialog
         { Kind = AdvancedKind.Folder };
 
     /// <summary>The timestamp hotkey, by its name: F8, Ctrl+Shift+T, MButton.</summary>
-    private static AdvancedSetting Hotkey(string name, AdvancedExtras extras) =>
+    /// <remarks>
+    /// Refused when an action already holds the key, which this line used to
+    /// take without a word — leaving the key on both, with whichever fired
+    /// first winning.
+    /// </remarks>
+    private AdvancedSetting Hotkey(string name, AdvancedExtras extras) =>
         new(name, "Press Set, then the key or mouse button.",
             () => extras.Hotkey.Display,
             text =>
             {
-                extras.Hotkey = HotkeyBinding.Parse(text);
+                var binding = HotkeyBinding.Parse(text);
+                if (RefuseHotkey(null, binding)) return false;
+
+                extras.Hotkey = binding;
                 return true;
             })
         { Kind = AdvancedKind.Hotkey };
+
+    /// <summary>
+    /// Says why a hotkey line cannot take a binding, and whether it was
+    /// refused.
+    /// </summary>
+    /// <remarks>
+    /// A box on this tab reverts in silence when its setting will not take
+    /// what was typed, which is right for a number out of range and wrong for
+    /// a key: nothing on the line can show what already has it.
+    /// </remarks>
+    private bool RefuseHotkey(KeybindingRow? row, HotkeyBinding binding)
+    {
+        if (ClashMessage(row, binding) is not { } refusal) return false;
+
+        MessageBox.Show(this, refusal, "Keybindings",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+        return true;
+    }
 
     /// <summary>
     /// One line per bindable action, reading and writing the row on the
@@ -832,16 +882,11 @@ public partial class SettingsDialog
                 {
                     var binding = HotkeyBinding.Parse(text);
 
-                    // The page's own rules, so the two cannot disagree: a
-                    // mouse button only on a global action, and nothing taken
-                    // from a row that already has it.
-                    if (binding.Kind == HotkeyBinding.HotkeyKind.Mouse &&
-                        !captured.IsGlobal) return false;
-
-                    if (binding.Kind != HotkeyBinding.HotkeyKind.None &&
-                        (_keybindingRows ?? new List<KeybindingRow>())
-                            .Any(r => r != captured && r.HasBinding &&
-                                      r.Binding.Display == binding.Display)) return false;
+                    // The page's own check, so the two cannot disagree: a
+                    // mouse button only on a global action, nothing the
+                    // program itself has, and nothing already taken by
+                    // another action or by the timestamp hotkey.
+                    if (RefuseHotkey(captured, binding)) return false;
 
                     captured.Binding = binding;
                     ReadKeybindings();

@@ -56,10 +56,10 @@ public sealed class HotkeyService : IDisposable
     /// without passing it on ends it there — so the key that marks a bookmark
     /// need not also do whatever MPC-HC has bound to it.
     ///
-    /// Only while the player is in front. The hook is global, so swallowing
-    /// unconditionally would take the key out of every program on the machine
-    /// — an editor, a browser, a text box — to solve a problem that only
-    /// exists in one of them.
+    /// Only while the player or this program is in front. The hook is global,
+    /// so swallowing unconditionally would take the key out of every program
+    /// on the machine — an editor, a browser, a text box — to solve a problem
+    /// that only exists in two of them.
     /// </remarks>
     public bool BlockInPlayer { get; set; }
 
@@ -73,6 +73,29 @@ public sealed class HotkeyService : IDisposable
     /// Zero — the player is not running — simply means nothing is swallowed.
     /// </remarks>
     public IntPtr PlayerWindow { get; set; }
+
+    /// <summary>
+    /// This program's own window, for the same decision.
+    /// </summary>
+    /// <remarks>
+    /// Needed because MPC-HC's own keys can be made global in MPC-HC, and a
+    /// global key is heard whatever is in front. So a key this program claims
+    /// while its own window has the focus still has to stop here, or the
+    /// player acts on it from behind.
+    /// </remarks>
+    public IntPtr EditorWindow { get; set; }
+
+    /// <summary>
+    /// Whether a box in this program's window has the keyboard focus.
+    /// </summary>
+    /// <remarks>
+    /// Set by the window as the focus moves, not read here: the focus lives on
+    /// the UI thread and this is read on the hook thread, which the whole
+    /// machine's input waits behind. Nothing is claimed or swallowed while a
+    /// box is being typed into, which is the rule the timestamp hotkey already
+    /// follows.
+    /// </remarks>
+    public bool Typing { get; set; }
 
     /// <summary>
     /// The press whose release still has to be swallowed, or zero.
@@ -131,19 +154,26 @@ public sealed class HotkeyService : IDisposable
     public HotkeyBinding Binding { get; set; } = HotkeyBinding.DefaultMouse;
 
     /// <summary>
-    /// The other actions with a global key on them, by action id. Replaced
-    /// whole rather than edited: the hook thread reads this on every press,
-    /// and a dictionary being written as it is read is a crash in the one
-    /// callback the whole machine's input waits behind.
+    /// The other actions with a key on them, by action id, and whether each
+    /// one is global. Replaced whole rather than edited: the hook thread reads
+    /// this on every press, and a dictionary being written as it is read is a
+    /// crash in the one callback the whole machine's input waits behind.
     /// </summary>
-    public IReadOnlyList<(string Id, HotkeyBinding Binding)> Actions
+    /// <remarks>
+    /// The window-only ones are in here as well as the global ones, though
+    /// the window matches them itself. The hook is the only place that can
+    /// stop a key reaching the player, and a key the player holds globally
+    /// needs stopping whichever kind of action it is on. See
+    /// <see cref="ShouldSwallow"/> for what each kind does with it.
+    /// </remarks>
+    public IReadOnlyList<(string Id, HotkeyBinding Binding, bool Global)> Actions
     {
         get => _actions;
-        set => Volatile.Write(ref _actions, value ?? Array.Empty<(string, HotkeyBinding)>());
+        set => Volatile.Write(ref _actions, value ?? Array.Empty<(string, HotkeyBinding, bool)>());
     }
 
-    private IReadOnlyList<(string Id, HotkeyBinding Binding)> _actions =
-        Array.Empty<(string, HotkeyBinding)>();
+    private IReadOnlyList<(string Id, HotkeyBinding Binding, bool Global)> _actions =
+        Array.Empty<(string, HotkeyBinding, bool)>();
 
     /// <summary>Fires with the action's id when one of <see cref="Actions"/> is pressed.</summary>
     public event Action<string>? ActionTriggered;
@@ -339,14 +369,51 @@ public sealed class HotkeyService : IDisposable
     /// the player.
     /// </summary>
     /// <remarks>
-    /// Two cheap reads and a comparison. This runs inside the hook, where the
-    /// whole callback is budgeted in microseconds — which is why the player's
-    /// window is a field set by the poll rather than a lookup made here.
+    /// <para>
+    /// A few cheap reads and comparisons. This runs inside the hook, where the
+    /// whole callback is budgeted in microseconds — which is why both windows
+    /// are fields set from outside rather than lookups made here.
+    /// </para>
+    /// <para>
+    /// Our own window counts as well as the player's. MPC-HC's keys can be
+    /// made global in MPC-HC, and those are heard whatever is in front — so
+    /// the player acts on a key pressed over this window too, which is the
+    /// collision this setting exists to stop. Not while a box here is being
+    /// typed into: the character belongs to the box.
+    /// </para>
     /// </remarks>
-    private bool ShouldSwallow() =>
-        BlockInPlayer
-        && PlayerWindow != IntPtr.Zero
-        && Helpers.ForegroundWindow.Handle() == PlayerWindow;
+    private Verdict Judge(bool timestamp, (string Id, bool Global)? action)
+    {
+        var front = Helpers.ForegroundWindow.Handle();
+
+        var player = PlayerWindow != IntPtr.Zero && front == PlayerWindow;
+
+        // "Mine" needs the box test as well: a character typed into a box
+        // here belongs to the box, so nothing is claimed or swallowed.
+        var mine = EditorWindow != IntPtr.Zero && front == EditorWindow && !Typing;
+
+        var blocking = BlockInPlayer && (player || mine);
+
+        // The timestamp hotkey and the global actions are the hook's own. A
+        // window-only action is the window's — it is matched there, on the
+        // press arriving in the ordinary way — unless this hook is about to
+        // take the press away from the window, in which case the hook has to
+        // fire it or it is lost.
+        var claimed = timestamp
+                   || action is { Global: true }
+                   || (action is not null && mine && blocking);
+
+        // Only a press something actually ran is kept from the player.
+        // Swallowing one nothing wanted would take MPC-HC's own key away for
+        // nothing.
+        return new Verdict(claimed, claimed && blocking);
+    }
+
+    /// <summary>
+    /// What is to be done with a press: whether it is run here, and whether
+    /// it stops here.
+    /// </summary>
+    private readonly record struct Verdict(bool Claimed, bool Swallow);
 
     /// <summary>What a hook returns to end an event rather than pass it on.</summary>
     private static readonly IntPtr Swallowed = (IntPtr)1;
@@ -434,10 +501,15 @@ public sealed class HotkeyService : IDisposable
 
                 if (timestamp || action is not null)
                 {
-                    if (timestamp) FireTriggered();
-                    else FireAction(action!);
+                    var verdict = Judge(timestamp, action);
 
-                    if (ShouldSwallow())
+                    if (verdict.Claimed)
+                    {
+                        if (timestamp) FireTriggered();
+                        else FireAction(action!.Value.Id);
+                    }
+
+                    if (verdict.Swallow)
                     {
                         _swallowMouseUp = release;
                         return Swallowed;
@@ -495,10 +567,15 @@ public sealed class HotkeyService : IDisposable
 
             if (timestamp || action is not null)
             {
-                if (timestamp) FireTriggered();
-                else FireAction(action!);
+                var verdict = Judge(timestamp, action);
 
-                if (ShouldSwallow())
+                if (verdict.Claimed)
+                {
+                    if (timestamp) FireTriggered();
+                    else FireAction(action!.Value.Id);
+                }
+
+                if (verdict.Swallow)
                 {
                     _swallowKeyUp = vk;
                     return Swallowed;
@@ -557,20 +634,20 @@ public sealed class HotkeyService : IDisposable
         => _uiDispatcher.BeginInvoke(() => ActionTriggered?.Invoke(id));
 
     /// <summary>The action on this mouse button, or null. Runs inside the hook.</summary>
-    private string? MatchMouseAction(HotkeyBinding.MouseButtonKind button)
+    private (string Id, bool Global)? MatchMouseAction(HotkeyBinding.MouseButtonKind button)
     {
         var actions = Volatile.Read(ref _actions);
         for (var i = 0; i < actions.Count; i++)
         {
             var b = actions[i].Binding;
             if (b.Kind == HotkeyBinding.HotkeyKind.Mouse && b.Mouse == button)
-                return actions[i].Id;
+                return (actions[i].Id, actions[i].Global);
         }
         return null;
     }
 
     /// <summary>The action on this combination, or null. Runs inside the hook.</summary>
-    private string? MatchKeyAction(Key key, ModifierKeys modifiers)
+    private (string Id, bool Global)? MatchKeyAction(Key key, ModifierKeys modifiers)
     {
         var actions = Volatile.Read(ref _actions);
         for (var i = 0; i < actions.Count; i++)
@@ -578,7 +655,7 @@ public sealed class HotkeyService : IDisposable
             var b = actions[i].Binding;
             if (b.Kind == HotkeyBinding.HotkeyKind.Keyboard &&
                 b.Key == key && b.Modifiers == modifiers)
-                return actions[i].Id;
+                return (actions[i].Id, actions[i].Global);
         }
         return null;
     }

@@ -32,9 +32,17 @@ public sealed class DuplicateRow : INotifyPropertyChanged
     /// what makes the grouping obvious rather than mysterious. Blank for the
     /// exact pass, which never needs to ask.
     /// </remarks>
-    public string Size => File.Seconds > 0
-        ? $"{Models.Bookmark.FormatTime(File.Seconds)}   {File.SizeDisplay}"
-        : File.SizeDisplay;
+    public string Size => File.IsFolder
+        ? ""
+        : File.Seconds > 0
+            ? $"{Models.Bookmark.FormatTime(File.Seconds)}   {File.SizeDisplay}"
+            : File.SizeDisplay;
+
+    /// <summary>
+    /// Whether the row can be marked for deletion — a file can, a folder
+    /// cannot. See <see cref="DuplicateFile.IsFolder"/>.
+    /// </summary>
+    public bool CanDelete => !File.IsFolder;
 
     private bool _isChecked;
 
@@ -49,6 +57,9 @@ public sealed class DuplicateRow : INotifyPropertyChanged
         get => _isChecked;
         set
         {
+            // A folder row cannot be checked at all, so neither a click nor
+            // the rail's "All" can arm a delete this scan has no grounds for.
+            if (value && !CanDelete) return;
             if (_isChecked == value) return;
             _isChecked = value;
             OnPropertyChanged();
@@ -83,6 +94,18 @@ public sealed class DuplicateGroupRow
         // that agrees. A group the exact pass made was never timed, and
         // equal bytes answer for the length by themselves.
         var count = group.Files.Count;
+
+        // A name match is its own thing: it says what the group has in
+        // common, which is the name and nothing more, and has no size to
+        // recover because nothing here is proposed for deletion.
+        if (group.Kind == DuplicateKind.SameName)
+        {
+            Heading = $"{count} folders named “{group.Files[0].Name}”";
+            HeadingBrush = Brush("ValueYellow");
+            Recoverable = "Names only";
+            return;
+        }
+
         var sizes = group.Files.Max(f => f.Bytes) - group.Files.Min(f => f.Bytes)
                     <= Math.Max(4096, group.Files.Max(f => f.Bytes) / 1000);
         var timed = group.Files.All(f => f.Seconds > 0);
@@ -106,9 +129,9 @@ public sealed class DuplicateGroupRow
     }
 
     public ObservableCollection<DuplicateRow> Files { get; }
-    public string Heading { get; }
-    public Brush HeadingBrush { get; }
-    public string Recoverable { get; }
+    public string Heading { get; } = "";
+    public Brush HeadingBrush { get; } = Brushes.Gray;
+    public string Recoverable { get; } = "";
 
     private static Brush Brush(string key) =>
         Application.Current?.TryFindResource(key) as Brush ?? Brushes.Gray;
@@ -185,6 +208,66 @@ public partial class DuplicatesDialog : Window
     private string _tookTime = "";
     private bool _finished;
 
+    /// <summary>The kinds the rail's boxes add up to.</summary>
+    private DuplicateScanner.FileKinds CheckedKinds()
+    {
+        if (EverythingCheck.IsChecked == true) return DuplicateScanner.FileKinds.Everything;
+
+        var kinds = DuplicateScanner.FileKinds.None;
+
+        if (ImagesCheck.IsChecked == true) kinds |= DuplicateScanner.FileKinds.Images;
+        if (VideosCheck.IsChecked == true) kinds |= DuplicateScanner.FileKinds.Videos;
+        if (AudioCheck.IsChecked == true) kinds |= DuplicateScanner.FileKinds.Audio;
+        if (DocumentsCheck.IsChecked == true) kinds |= DuplicateScanner.FileKinds.Documents;
+        if (ExecutablesCheck.IsChecked == true) kinds |= DuplicateScanner.FileKinds.Executables;
+
+        return kinds;
+    }
+
+    /// <summary>
+    /// Everything and the named kinds cannot both be on: Everything is no
+    /// filter, so a kind beside it would say nothing. Folders are part of
+    /// everything, so they come on with it.
+    /// </summary>
+    private void Everything_Changed(object sender, RoutedEventArgs e)
+    {
+        if (EverythingCheck.IsChecked != true) return;
+
+        foreach (var box in NamedKinds) box.IsChecked = false;
+        FoldersCheck.IsChecked = true;
+    }
+
+    /// <inheritdoc cref="Everything_Changed"/>
+    private void Kind_Changed(object sender, RoutedEventArgs e)
+    {
+        if (((System.Windows.Controls.CheckBox)sender).IsChecked != true) return;
+
+        EverythingCheck.IsChecked = false;
+    }
+
+    /// <summary>
+    /// Turning folders off takes them out of the scan, so "everything" is no
+    /// longer what is being asked for.
+    /// </summary>
+    private void Folders_Changed(object sender, RoutedEventArgs e)
+    {
+        if (FoldersCheck.IsChecked == true) return;
+
+        EverythingCheck.IsChecked = false;
+    }
+
+    private IEnumerable<System.Windows.Controls.CheckBox> NamedKinds
+    {
+        get
+        {
+            yield return ImagesCheck;
+            yield return VideosCheck;
+            yield return AudioCheck;
+            yield return DocumentsCheck;
+            yield return ExecutablesCheck;
+        }
+    }
+
     private async void Scan_Click(object sender, RoutedEventArgs e)
     {
         // The same button, mid-scan, is the stop button.
@@ -197,6 +280,13 @@ public partial class DuplicatesDialog : Window
         if (string.IsNullOrWhiteSpace(_folder) || !Directory.Exists(_folder))
         {
             EmptyText.Text = "Choose a folder first.";
+            EmptyText.Visibility = Visibility.Visible;
+            return;
+        }
+
+        if (CheckedKinds() == DuplicateScanner.FileKinds.None && FoldersCheck.IsChecked != true)
+        {
+            EmptyText.Text = "Pick what to scan for.";
             EmptyText.Visibility = Visibility.Visible;
             return;
         }
@@ -239,11 +329,11 @@ public partial class DuplicatesDialog : Window
         try
         {
             var recursive = RecurseCheck.IsChecked == true;
-            var videosOnly = VideosCheck.IsChecked == true;
+            var kinds = CheckedKinds();
             var folder = _folder!;
 
             var files = await Task.Run(
-                () => DuplicateScanner.FindVideos(folder, recursive, ct, videosOnly), ct);
+                () => DuplicateScanner.FindFiles(folder, recursive, ct, kinds), ct);
 
             _fileTotal = files.Count;
 
@@ -265,6 +355,16 @@ public partial class DuplicatesDialog : Window
             {
                 StartPass(4);
                 found.AddRange(await _scanner.FindSameFootageAsync(Rest(files, found), progress, ct));
+            }
+
+            // Last, and apart: a name match is not a copy, so it goes below
+            // the groups that are and is not counted among them.
+            if (FoldersCheck.IsChecked == true)
+            {
+                var folders = await Task.Run(
+                    () => DuplicateScanner.FindFoldersByName(folder, recursive, ct), ct);
+
+                found.AddRange(folders);
             }
 
             foreach (var group in found) Add(group);
@@ -488,7 +588,7 @@ public partial class DuplicatesDialog : Window
         if (_finished)
         {
             Say("",
-                $"Finished! Found {_foundCopies} file(s) separated into " +
+                $"Finished! Found {_foundCopies} item(s) separated into " +
                 $"{_groups.Count} group(s).   {selected.Count} selected" +
                 (selected.Count > 0 ? $" - {bytes / 1024.0 / 1024:0.#} MB" : ""),
                 _tookTime);

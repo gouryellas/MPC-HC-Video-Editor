@@ -1149,6 +1149,23 @@
                                Source="pack://application:,,,/Assets/icons/icon-find_duplicates.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Command="{Binding OrganizeFilesCommand}">
+                    <MenuItem.Header>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Organize files…" VerticalAlignment="Center"/>
+                            <ContentControl Style="{StaticResource Qmhp}">
+                                <ContentControl.ToolTip>
+                                    <TextBlock MaxWidth="330" TextWrapping="Wrap"
+                                               Text="Sorts a folder's files into one folder per kind. Shows what would move before anything does."/>
+                                </ContentControl.ToolTip>
+                            </ContentControl>
+                        </StackPanel>
+                    </MenuItem.Header>
+                    <MenuItem.Icon>
+                        <Image Style="{StaticResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-menu-folder.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Command="{Binding BulkRenameCommand}">
                     <MenuItem.Header>
                         <StackPanel Orientation="Horizontal">
@@ -1268,6 +1285,32 @@
                                Source="pack://application:,,,/Assets/icons/icon-resize_images.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
+                <!-- No submenu of angles, for the reason Resize gives: the
+                     turn is asked beside the destination rather than carried
+                     in the menu. -->
+                <MenuItem Header="Rotate images…" Command="{Binding RotateImagesCommand}">
+                    <MenuItem.Icon>
+                        <Image Style="{StaticResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-rotate.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Command="{Binding SortImagesCommand}">
+                    <MenuItem.Header>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Sort images…" VerticalAlignment="Center"/>
+                            <ContentControl Style="{StaticResource Qmhp}">
+                                <ContentControl.ToolTip>
+                                    <TextBlock MaxWidth="330" TextWrapping="Wrap"
+                                               Text="Groups a folder's pictures into scenes and renames them so each scene stays together. Shows the grouping before anything is renamed."/>
+                                </ContentControl.ToolTip>
+                            </ContentControl>
+                        </StackPanel>
+                    </MenuItem.Header>
+                    <MenuItem.Icon>
+                        <Image Style="{StaticResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-resize_images.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="Image info…" Command="{Binding ShowImageInfoCommand}">
                     <MenuItem.Icon>
                         <Image Style="{StaticResource MenuIcon}"
@@ -1348,10 +1391,12 @@
                                Source="pack://application:,,,/Assets/icons/icon-menu-hotkey.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
-                <!-- Only while the player is the window in front. The hook
-                     this works through sees every keystroke on the machine,
-                     so a key swallowed everywhere would be a cure worse than
-                     the collision.
+                <!-- Only while the player or this program is the window in
+                     front. The hook this works through sees every keystroke
+                     on the machine, so a key swallowed everywhere would be a
+                     cure worse than the collision. This program counts
+                     because MPC-HC's own keys can be made global in MPC-HC,
+                     and those are heard from behind this window too.
 
                      The explanation hangs off a question mark rather than the
                      item, so it appears on being asked for rather than on the
@@ -1369,12 +1414,11 @@
                                        VerticalAlignment="Center"/>
                             <!-- A wrapping block rather than a bare string:
                                  a string tooltip is laid out on one line
-                                 however long it is, and this one is three
-                                 sentences. -->
+                                 however long it is. -->
                             <ContentControl Style="{StaticResource Qmhp}">
                                 <ContentControl.ToolTip>
                                     <TextBlock MaxWidth="330" TextWrapping="Wrap"
-                                               Text="If the same keybind exists for an action in MPC-HC, then checking this will cause that keybind to be ignored so that only the bookmark keybind is sent."/>
+                                               Text="A key this program uses is not passed on to MPC-HC."/>
                                 </ContentControl.ToolTip>
                             </ContentControl>
                         </StackPanel>

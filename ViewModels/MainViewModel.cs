@@ -331,6 +331,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         new() { Key = "export-animation", Group = "Actions", Label = "🎞 GIF / WebP", Icon = "🎞", IconFile = "icon-gif_webp", Command = ExportAnimationCommand },
         new() { Key = "convert-images", Group = "Actions", Label = "🖼 Convert images", Icon = "🖼", IconFile = "icon-convert_images", Command = ConvertImagesCommand },
         new() { Key = "resize-images", Group = "Actions", Label = "📐 Resize images", Icon = "📐", IconFile = "icon-resize_images", Command = ResizeImagesCommand },
+        new() { Key = "rotate-images", Group = "Actions", Label = "↻ Rotate images", Icon = "↻", IconFile = "icon-rotate", Command = RotateImagesCommand },
         new() { Key = "image-info", Group = "Actions", Label = "ℹ Image info", Icon = "ℹ", IconFile = "icon-image_info", Command = ShowImageInfoCommand },
         new() { Key = "thumbnails", Group = "Actions", Label = "▦ Save thumbnails", Icon = "▦", IconFile = "icon-save_thumbnails", Command = SaveThumbnailsCommand },
         new() { Key = "export-chapters", Group = "Actions", Label = "🔖 Chapters", Icon = "🔖", IconFile = "icon-chapters", Command = ExportChaptersCommand },
@@ -340,6 +341,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         new() { Key = "compress", Group = "Actions", Label = "Compress to size", IconFile = "icon-compression", Command = CompressToSizeCommand },
         new() { Key = "watermark", Group = "Actions", Label = "Add watermark", IconFile = "icon-water_mark", Command = AddWatermarkCommand },
         new() { Key = "find-duplicates", Group = "Actions", Label = "Find duplicates", IconFile = "icon-find_duplicates", Command = FindDuplicatesCommand },
+        new() { Key = "organize-files", Group = "Actions", Label = "Organize files", IconFile = "icon-menu-folder", Command = OrganizeFilesCommand },
+        new() { Key = "sort-images", Group = "Actions", Label = "Sort images", IconFile = "icon-resize_images", Command = SortImagesCommand },
         new() { Key = "rename-files", Group = "Actions", Label = "Rename files", IconFile = "icon-rename", Command = BulkRenameCommand },
         new() { Key = "strip-metadata", Group = "Actions", Label = "Strip metadata", IconFile = "icon-strip_metadata", Command = StripMetadataCommand },
         new() { Key = "processing-order", Group = "Bookmarks", Label = "Processing order", IconFile = "icon-menu-re_order", Command = SetProcessingOrderManualCommand },
@@ -1080,7 +1083,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// Whether the hotkey stops here rather than also reaching MPC-HC.
     /// </summary>
     /// <remarks>
-    /// Only while the player is the window in front — see
+    /// Only while the player or this program is the window in front — see
     /// <see cref="HotkeyService.BlockInPlayer"/>. The hook is global, and a
     /// key taken out of every program on the machine would be a cure worse
     /// than the collision.
@@ -1249,6 +1252,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
         StoryboardLayout = layout;
         StoryboardView = true;
     }
+
+    // The View menu's layouts as commands, so a key can be put on one. Each
+    // sets the menu's own property, so a key and a click do the same thing —
+    // including leaving the list view, which picking a layout implies.
+    [RelayCommand] private void ShowListView() => CutsAsList = true;
+
+    [RelayCommand] private void ShowSlidesView() => LayoutIsCards = true;
+
+    [RelayCommand] private void ShowCompactView() => LayoutIsContactSheet = true;
+
+    [RelayCommand] private void ShowFilmView() => LayoutIsDetail = true;
+
+    [RelayCommand] private void ShowDetailedView() => LayoutIsFilmstrip = true;
 
     /// <summary>Whether the seekbar — timeline, position and length — is shown at all.</summary>
     public bool ShowSeekbar => _settings.Current.ShowSeekbar;
@@ -6537,6 +6553,270 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OfferToDeleteSources(resizedSources);
     }
 
+    /// <summary>
+    /// The turn the last rotate ran with, so a second run is one click. Per
+    /// session, like the resize size above it.
+    /// </summary>
+    private ImageConversionService.RotateBy _rotateBy = ImageConversionService.RotateBy.Right;
+
+    /// <summary>
+    /// Writes picked images out turned, following the same naming tag,
+    /// filename policy and collision handling as every other action.
+    /// </summary>
+    /// <remarks>
+    /// Files first, then the turn — the order Convert and Resize use, so the
+    /// three image operations are the same steps in the same sequence. The
+    /// turn is asked once for the batch: a folder of photos off a camera held
+    /// sideways is all the same way up.
+    ///
+    /// Each picture keeps its own format, with WebP coming back as PNG, for
+    /// the reason Resize gives.
+    /// </remarks>
+    [RelayCommand]
+    private async Task RotateImages()
+    {
+        var ofd = new OpenFileDialog
+        {
+            Filter = $"Image Files|{ImageFilePattern()}|All Files|*.*",
+            Multiselect = true,
+            Title = "Select images to rotate"
+        };
+        // A cancel says so rather than leaving the bar reporting whatever the
+        // previous operation finished with.
+        if (ofd.ShowDialog() != true)
+        {
+            StatusText = "Image rotation cancelled.";
+            return;
+        }
+
+        var dlg = new RotateImagesDialog(_rotateBy, ResolveSaveToDirectory(), _lastImageFolder)
+        {
+            Owner = DialogOwner
+        };
+        if (dlg.ShowDialog() != true)
+        {
+            StatusText = "Image rotation cancelled.";
+            return;
+        }
+
+        _rotateBy = dlg.By;
+        _lastImageFolder = dlg.OutputDirectory;
+
+        var turn = _rotateBy switch
+        {
+            ImageConversionService.RotateBy.Left => "left",
+            ImageConversionService.RotateBy.Half => "upside down",
+            _ => "right"
+        };
+
+        IsBusy = true;
+        int done = 0;
+        var errors = new List<string>();
+
+        // Only the files that came through cleanly, so a failure can never
+        // cost the original.
+        var rotatedSources = new List<string>();
+
+        // What was written, so the summary can name the folder even when the
+        // destination was "beside each picture".
+        var written = new List<string>();
+
+        // Files that could be read but not written back in their own format.
+        var reformatted = 0;
+
+        Job.Begin($"Rotating images {turn}", ofd.FileNames.Length);
+        BeginNameBatch(ofd.FileNames.Length);
+
+        foreach (var file in ofd.FileNames)
+        {
+            _batchRemaining = ofd.FileNames.Length - done;
+            Job.SetFile(done, Path.GetFileName(file));
+            Job.Report("Writing", (double)done / ofd.FileNames.Length * 100);
+            StatusText = $"Rotating…   {done + 1:N0} of {ofd.FileNames.Length:N0}";
+
+            var format = ImageConversionService.FormatForFile(file);
+            if (!string.Equals(format.Extension, Path.GetExtension(file), StringComparison.OrdinalIgnoreCase))
+                reformatted++;
+
+            var outPath = await ResolveOutputPathAsync(
+                GetSuffixedOutputPath(file, format.Extension, _lastImageFolder));
+            if (outPath == null) { done++; continue; }
+
+            try
+            {
+                // Off the UI thread: decoding and turning a large batch would
+                // otherwise freeze the window for the length of the run.
+                await Task.Run(() => _images.Rotate(file, outPath!, _rotateBy));
+                written.Add(outPath);
+
+                if (!string.Equals(file, outPath, StringComparison.OrdinalIgnoreCase))
+                    rotatedSources.Add(file);
+            }
+            catch (Exception ex)
+            {
+                errors.Add($"{Path.GetFileName(file)}: {ex.Message}");
+            }
+
+            done++;
+            ProgressPercent = (double)done / ofd.FileNames.Length * 100;
+            Job.Report("Writing", ProgressPercent);
+        }
+
+        IsBusy = false; ProgressPercent = 0;
+
+        Job.Complete(errors.Count == 0
+            ? $"Rotated {done} image(s) {turn} in"
+            : $"Rotated with {errors.Count} error(s) — output in",
+            OutputFolderPicker.Describe(_lastImageFolder, written));
+
+        StatusText = errors.Count == 0
+            ? $"Rotated {done} image(s) {turn}"
+              + (reformatted > 0 ? $" — {reformatted} written as PNG" : "")
+            : $"Finished with {errors.Count} error(s)";
+
+        if (errors.Count > 0)
+            MessageBox.Show(string.Join("\n", errors), "Rotate images",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+
+        OfferToDeleteSources(rotatedSources);
+    }
+
+    /// <summary>The folder the last organize ran on, so a second one starts there.</summary>
+    private string _lastOrganizeFolder = string.Empty;
+
+    /// <summary>
+    /// Sorts a folder's files into one folder per kind.
+    /// </summary>
+    /// <remarks>
+    /// The dialog works the plan out and shows it; this only carries out what
+    /// was agreed to. Nothing is overwritten and nothing is deleted — every
+    /// file ends up somewhere, which is what makes this safe enough to offer
+    /// on a folder somebody has not looked through.
+    /// </remarks>
+    [RelayCommand]
+    private async Task OrganizeFiles()
+    {
+        var startIn = !string.IsNullOrWhiteSpace(_lastOrganizeFolder)
+            ? _lastOrganizeFolder
+            : ResolveSaveToDirectory();
+
+        var dlg = new OrganizeFilesDialog(startIn) { Owner = DialogOwner };
+        if (dlg.ShowDialog() != true || dlg.Plan is not { } plan)
+        {
+            StatusText = "Organize cancelled.";
+            return;
+        }
+
+        _lastOrganizeFolder = plan.Folder;
+
+        IsBusy = true; ProgressPercent = 0;
+        Job.Begin("Organizing files", plan.Moves.Count);
+
+        var progress = new Progress<(int Done, string Name)>(p =>
+        {
+            ProgressPercent = (double)p.Done / plan.Moves.Count * 100;
+            Job.SetFile(p.Done, p.Name);
+            Job.Report("Moving", ProgressPercent);
+            StatusText = $"Organizing…   {p.Done:N0} of {plan.Moves.Count:N0}";
+        });
+
+        OrganizeResult result;
+
+        try
+        {
+            // Off the UI thread: a folder of thousands would otherwise freeze
+            // the window for the length of the run.
+            result = await Task.Run(() => FileOrganizer.Apply(plan, progress));
+        }
+        finally
+        {
+            IsBusy = false; ProgressPercent = 0;
+        }
+
+        Job.Complete(result.Failures.Count == 0
+            ? $"Organized {result.Moved} file(s) in"
+            : $"Organized with {result.Failures.Count} error(s) — files in",
+            plan.Folder);
+
+        StatusText = result.Failures.Count == 0
+            ? $"Organized {result.Moved} file(s)"
+            : $"Finished with {result.Failures.Count} error(s)";
+
+        if (result.Failures.Count > 0)
+            MessageBox.Show(string.Join("\n", result.Failures.Take(10)), "Organize files",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    /// <summary>The folder and sensitivity the last sort ran with, per session.</summary>
+    private string _lastSortFolder = string.Empty;
+    private int _sortSensitivity = SceneSorter.DefaultSensitivity;
+
+    /// <summary>
+    /// Renames a folder's pictures so that sorting by name puts each scene
+    /// together, in order.
+    /// </summary>
+    /// <remarks>
+    /// The dialog groups and shows; this carries out what was ticked. A scene
+    /// is a judgement made from how a picture looks at 8 × 8, which is why
+    /// nothing here runs without the grouping having been agreed to first.
+    /// </remarks>
+    [RelayCommand]
+    private async Task SortImages()
+    {
+        var startIn = !string.IsNullOrWhiteSpace(_lastSortFolder)
+            ? _lastSortFolder
+            : ResolveSaveToDirectory();
+
+        var dlg = new SortImagesDialog(_sortSensitivity, startIn) { Owner = DialogOwner };
+        if (dlg.ShowDialog() != true || dlg.Plan is not { } plan)
+        {
+            StatusText = "Sort images cancelled.";
+            return;
+        }
+
+        _lastSortFolder = plan.Folder;
+        _sortSensitivity = dlg.ChosenSensitivity;
+
+        var scenes = plan.Scenes.Count(s => s.IsChecked);
+        var total = plan.Scenes.Where(s => s.IsChecked).Sum(s => s.Photos.Count);
+
+        IsBusy = true; ProgressPercent = 0;
+        Job.Begin($"Sorting {scenes} scene(s)", total);
+
+        var progress = new Progress<(int Done, string Name)>(p =>
+        {
+            ProgressPercent = total == 0 ? 0 : (double)p.Done / total * 100;
+            Job.SetFile(p.Done, p.Name);
+            Job.Report("Renaming", ProgressPercent);
+            StatusText = $"Sorting…   {p.Done:N0} of {total:N0}";
+        });
+
+        SceneResult result;
+
+        try
+        {
+            result = await Task.Run(() => SceneSorter.Apply(plan, progress));
+        }
+        finally
+        {
+            IsBusy = false; ProgressPercent = 0;
+        }
+
+        Job.Complete(result.Failures.Count == 0
+            ? $"Sorted {result.Renamed} picture(s) into {scenes} scene(s) in"
+            : $"Sorted with {result.Failures.Count} error(s) — pictures in",
+            plan.Folder);
+
+        StatusText = result.Failures.Count == 0
+            ? $"Sorted {result.Renamed} picture(s) into {scenes} scene(s)"
+              + (plan.Skipped > 0 ? $" — {plan.Skipped} could not be read" : "")
+            : $"Finished with {result.Failures.Count} error(s)";
+
+        if (result.Failures.Count > 0)
+            MessageBox.Show(string.Join("\n", result.Failures.Take(10)), "Sort images",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
     // ------------------------------------------------------------------
     // Post-operation cleanup
     // ------------------------------------------------------------------
@@ -8990,6 +9270,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (dlg.Result == null) return;
 
         var newBinding = dlg.Result;
+
+        // The same refusals the Keybindings page makes, so the two cannot
+        // disagree. Set from here the key used to land on the timestamp as
+        // well as on the action that already had it.
+        var refusal = Helpers.BindingClash.Owner(newBinding)
+                   ?? Helpers.BindingClash.UsedBy(newBinding, _settings.Current.Keybindings);
+        if (refusal is not null)
+        {
+            Notify(refusal, "Timestamp hotkey", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
         _settings.SetTimestampHotkey(newBinding);
         _hotkeys.Binding = newBinding;
 
@@ -9617,6 +9909,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             QuickSaveFolder = current.QuickSaveFolder ?? "",
             PlaylistFolder = current.PlaylistFolder ?? "",
             Hotkey = _hotkeys.Binding,
+            BlockHotkeyInPlayer = current.BlockHotkeyInPlayer,
             View = StoryboardView ? StoryboardLayout.ToString() : "list",
             SeekbarColor = current.SeekbarColor,
             SeekbarBorderColor = current.SeekbarBorderColor,
@@ -9767,6 +10060,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (extras.Hotkey.Kind == HotkeyBinding.HotkeyKind.None) _hotkeys.Stop();
             else _hotkeys.Start();
         }
+
+        // Through the property, so the menu's tick and the live hook follow
+        // the Advanced line the same way they follow the menu item.
+        if (extras.BlockHotkeyInPlayer != s.BlockHotkeyInPlayer)
+            BlockHotkeyInPlayer = extras.BlockHotkeyInPlayer;
 
         var seekbarColorsChanged = s.SeekbarColor != extras.SeekbarColor
                                    || s.SeekbarBorderColor != extras.SeekbarBorderColor

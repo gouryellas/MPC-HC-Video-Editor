@@ -274,8 +274,33 @@
                           Content="Include subfolders"
                           Style="{StaticResource RailCheck}"/>
 
-                <CheckBox x:Name="VideosCheck" IsChecked="True" Content="Videos only"
-                          Style="{StaticResource RailCheck}"/>
+                <!-- What to look at. Everything is the odd one out: it is no
+                     filter rather than a sixth kind, so it and the rest turn
+                     each other off. See Kind_Changed. -->
+                <CheckBox x:Name="ImagesCheck" Content="Images"
+                          Click="Kind_Changed" Style="{StaticResource RailCheck}"/>
+
+                <CheckBox x:Name="VideosCheck" IsChecked="True" Content="Videos"
+                          Click="Kind_Changed" Style="{StaticResource RailCheck}"/>
+
+                <CheckBox x:Name="AudioCheck" Content="Audio"
+                          Click="Kind_Changed" Style="{StaticResource RailCheck}"/>
+
+                <CheckBox x:Name="DocumentsCheck" Content="Documents"
+                          Click="Kind_Changed" Style="{StaticResource RailCheck}"/>
+
+                <CheckBox x:Name="ExecutablesCheck" Content="Executables"
+                          Click="Kind_Changed" Style="{StaticResource RailCheck}"/>
+
+                <CheckBox x:Name="EverythingCheck" Content="Everything"
+                          Click="Everything_Changed" Style="{StaticResource RailCheck}"/>
+
+                <!-- Its own switch rather than one of the kinds above: those
+                     filter the files this looks at, and this adds a pass of
+                     its own. Everything still takes it in, and turning it off
+                     takes Everything off with it. -->
+                <CheckBox x:Name="FoldersCheck" Content="Folders"
+                          Click="Folders_Changed" Style="{StaticResource RailCheck}"/>
 
                 <TextBlock Text="Select" Style="{StaticResource RailLabel}"
                            Margin="0,14,0,5"/>
@@ -328,9 +353,22 @@
                                                             <ColumnDefinition Width="Auto"/>
                                                         </Grid.ColumnDefinitions>
 
+                                                        <!-- Gone on a folder row, which is reported
+                                                             and not offered for deletion: a box that
+                                                             cannot be ticked is worse than no box. -->
                                                         <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}"
                                                                   VerticalAlignment="Center"
-                                                                  Margin="0,0,8,0"/>
+                                                                  Margin="0,0,8,0">
+                                                            <CheckBox.Style>
+                                                                <Style TargetType="CheckBox">
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding CanDelete}" Value="False">
+                                                                            <Setter Property="Visibility" Value="Hidden"/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </CheckBox.Style>
+                                                        </CheckBox>
 
                                                         <StackPanel Grid.Column="1">
                                                             <!-- The glyph sits with the name rather than
@@ -346,8 +384,17 @@
                                                                            MaxWidth="460"
                                                                            TextTrimming="CharacterEllipsis"/>
                                                                 <Button Content="▶" VerticalAlignment="Center"
-                                                                        Click="Play_Click" Tag="{Binding Path}"
-                                                                        Style="{StaticResource PlayButton}"/>
+                                                                        Click="Play_Click" Tag="{Binding Path}">
+                                                                    <Button.Style>
+                                                                        <Style TargetType="Button" BasedOn="{StaticResource PlayButton}">
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding CanDelete}" Value="False">
+                                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Button.Style>
+                                                                </Button>
                                                             </StackPanel>
 
                                                             <TextBlock Text="{Binding Folder}"

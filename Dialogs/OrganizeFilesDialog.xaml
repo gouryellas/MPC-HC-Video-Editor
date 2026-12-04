@@ -1,0 +1,98 @@
+﻿<Window x:Class="MpcHcVideoEditor.Dialogs.OrganizeFilesDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Organize files" Height="470" Width="560"
+        MinHeight="380" MinWidth="460"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackground}"
+        ShowInTaskbar="False">
+    <Window.Resources>
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+        </Style>
+
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+
+        <Style x:Key="Quiet" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal"
+                    HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button x:Name="OkButton" Content="Organize" Width="100" IsDefault="True"
+                    Click="Ok_Click" IsEnabled="False"
+                    Background="{DynamicResource PrimaryButton}"
+                    BorderBrush="{DynamicResource PrimaryButtonBorder}"
+                    Foreground="{DynamicResource OnAccent}"/>
+            <Button Content="Cancel" Width="80" IsCancel="True" Click="Cancel_Click"/>
+        </StackPanel>
+
+        <TextBlock DockPanel.Dock="Top" Text="FOLDER" Style="{StaticResource Heading}"/>
+
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Button DockPanel.Dock="Right" Content="Choose…" Width="90"
+                    Click="ChooseFolder_Click"/>
+            <Border Background="{DynamicResource InsetBackground}" CornerRadius="4"
+                    Padding="8,6" Margin="0,0,6,0">
+                <TextBlock x:Name="FolderText" Text="No folder chosen"
+                           TextTrimming="CharacterEllipsis"/>
+            </Border>
+        </DockPanel>
+
+        <CheckBox x:Name="RecurseCheck" DockPanel.Dock="Top"
+                  Content="Include subfolders" Margin="0,0,0,12"
+                  Click="Options_Changed"/>
+
+        <TextBlock DockPanel.Dock="Top" Text="WHAT WOULD MOVE" Style="{StaticResource Heading}"/>
+
+        <Border Background="{DynamicResource PanelBackground}" CornerRadius="6" Padding="12,10">
+            <Grid>
+                <TextBlock x:Name="EmptyText" VerticalAlignment="Top"
+                           TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"
+                           Text="Choose a folder."/>
+
+                <StackPanel x:Name="Summary" Visibility="Collapsed">
+                    <ItemsControl x:Name="TotalsList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,0,0,6" LastChildFill="False">
+                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Folder}"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Count}"
+                                               Style="{StaticResource Quiet}"
+                                               VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock x:Name="NoteText" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Style="{StaticResource Quiet}"
+                               Text="Files are moved, not copied. A name already taken gets a number."/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </DockPanel>
+</Window>

@@ -258,31 +258,45 @@ public partial class SettingsDialog
     /// </remarks>
     private void Claim(KeybindingRow row, HotkeyBinding binding)
     {
-        if (binding.Kind == HotkeyBinding.HotkeyKind.Mouse && !row.IsGlobal)
+        if (ClashMessage(row, binding) is { } refusal)
         {
-            ShowKeybindingWarning("Mouse buttons only work on global actions.");
-            return;
-        }
-
-        if (binding.Display == HotkeyBinding.Parse(TimestampHotkeyDisplay).Display &&
-            !string.IsNullOrEmpty(TimestampHotkeyDisplay))
-        {
-            ShowKeybindingWarning($"{binding.Display} is the timestamp hotkey.");
-            return;
-        }
-
-        var clash = (_keybindingRows ?? new List<KeybindingRow>())
-            .FirstOrDefault(r => r != row && r.HasBinding && r.Binding.Display == binding.Display);
-
-        if (clash is not null)
-        {
-            ShowKeybindingWarning($"{binding.Display} is already used by “{clash.Name}”.");
+            ShowKeybindingWarning(refusal);
             return;
         }
 
         row.Binding = binding;
         ShowKeybindingWarning(null);
         ReadKeybindings();
+    }
+
+    /// <summary>
+    /// Why <paramref name="binding"/> cannot go on <paramref name="row"/>, or
+    /// null if it can. Pass a null row for the timestamp hotkey, which is
+    /// checked against the actions the same way they are checked against it.
+    /// </summary>
+    /// <remarks>
+    /// One method for every place a binding is set — this page and both kinds
+    /// of hotkey line on the Advanced tab — so none of them can allow what
+    /// another refuses.
+    /// </remarks>
+    private string? ClashMessage(KeybindingRow? row, HotkeyBinding binding)
+    {
+        if (binding.Kind == HotkeyBinding.HotkeyKind.None) return null;
+
+        if (binding.Kind == HotkeyBinding.HotkeyKind.Mouse && row is { IsGlobal: false })
+            return "Mouse buttons only work on global actions.";
+
+        if (Helpers.BindingClash.Owner(binding) is { } reserved) return reserved;
+
+        if (row is not null &&
+            !string.IsNullOrEmpty(TimestampHotkeyDisplay) &&
+            binding.Display == HotkeyBinding.Parse(TimestampHotkeyDisplay).Display)
+            return $"{binding.Display} is the timestamp hotkey.";
+
+        var clash = (_keybindingRows ?? new List<KeybindingRow>())
+            .FirstOrDefault(r => r != row && r.HasBinding && r.Binding.Display == binding.Display);
+
+        return clash is null ? null : $"{binding.Display} is already used by “{clash.Name}”.";
     }
 
     /// <summary>

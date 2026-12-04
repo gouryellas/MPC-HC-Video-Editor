@@ -22,18 +22,34 @@ public enum DuplicateKind
     /// container. Judged from sampled frames, so it is a strong suggestion
     /// rather than a certainty.
     /// </summary>
-    SameFootage
+    SameFootage,
+
+    /// <summary>
+    /// The same name in more than one place. Folders only, and about the name
+    /// alone — nothing has looked inside them, so it reports a collision
+    /// rather than a copy.
+    /// </summary>
+    SameName
 }
 
 /// <summary>One file a scan found.</summary>
 public sealed class DuplicateFile
 {
-    public DuplicateFile(string path, long bytes, double seconds)
+    public DuplicateFile(string path, long bytes, double seconds, bool isFolder = false)
     {
         Path = path;
         Bytes = bytes;
         Seconds = seconds;
+        IsFolder = isFolder;
     }
+
+    /// <summary>Whether this is a folder rather than a file.</summary>
+    /// <remarks>
+    /// A folder is reported, never offered for deletion: the scan matched its
+    /// name and has not looked inside, so there is nothing here to justify
+    /// removing whatever it holds.
+    /// </remarks>
+    public bool IsFolder { get; }
 
     public string Path { get; }
     public string Name => System.IO.Path.GetFileName(Path);
@@ -594,19 +610,45 @@ public sealed class DuplicateScanner
     }
 
     /// <summary>
-    /// Every video under a folder, in a stable order — or every file,
-    /// when asked to look past the videos.
+    /// The kinds of file a scan looks at. Combined, so a scan can take more
+    /// than one.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Everything"/> is not the other four together: it is no
+    /// filter at all, which also takes the kinds with no name here — an
+    /// archive, a font, a save file. That is why the dialog treats it as the
+    /// odd one out rather than as a fifth box.
+    /// </remarks>
+    [Flags]
+    public enum FileKinds
+    {
+        None = 0,
+        Images = 1,
+        Videos = 2,
+        Documents = 4,
+        Audio = 8,
+        Executables = 16,
+
+        /// <summary>Every file, whatever it is.</summary>
+        Everything = 32
+    }
+
+    /// <summary>
+    /// Every file of the wanted kinds under a folder, in a stable order.
     /// </summary>
     /// <remarks>
     /// Folders that cannot be read are stepped over rather than ending the
     /// walk — one permission-denied directory should not cost the scan the
     /// rest of the tree.
     /// </remarks>
-    public static IReadOnlyList<string> FindVideos(string folder, bool recursive,
-                                                   CancellationToken ct = default,
-                                                   bool videosOnly = true)
+    public static IReadOnlyList<string> FindFiles(string folder, bool recursive,
+                                                  CancellationToken ct = default,
+                                                  FileKinds kinds = FileKinds.Videos)
     {
         var found = new List<string>();
+
+        if (kinds == FileKinds.None) return found;
+
         var pending = new Stack<string>();
         pending.Push(folder);
 
@@ -618,7 +660,7 @@ public sealed class DuplicateScanner
             try
             {
                 foreach (var file in Directory.EnumerateFiles(dir))
-                    if (!videosOnly || IsVideo(file)) found.Add(file);
+                    if (Wanted(file, kinds)) found.Add(file);
 
                 if (recursive)
                     foreach (var sub in Directory.EnumerateDirectories(dir))
@@ -634,9 +676,84 @@ public sealed class DuplicateScanner
         return found;
     }
 
-    private static readonly string[] VideoExtensions =
-        { ".mp4", ".mkv", ".avi", ".mov", ".wmv", ".webm", ".mpeg", ".mpg", ".ts", ".m4v", ".flv", ".m2ts" };
+    /// <summary>
+    /// Folders under <paramref name="folder"/> that share a name with another
+    /// one, grouped by that name.
+    /// </summary>
+    /// <remarks>
+    /// About the name and nothing else. Two folders called "Holiday" in
+    /// different places are worth seeing — it is usually where one lot of
+    /// files was copied and then added to — but whether they hold the same
+    /// thing is a question this does not ask, so the group is reported and
+    /// never offered for deletion.
+    /// </remarks>
+    public static IReadOnlyList<DuplicateGroup> FindFoldersByName(string folder, bool recursive,
+                                                                  CancellationToken ct = default)
+    {
+        var byName = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var pending = new Stack<string>();
+        pending.Push(folder);
 
-    private static bool IsVideo(string path) =>
-        VideoExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+        while (pending.Count > 0)
+        {
+            ct.ThrowIfCancellationRequested();
+            var dir = pending.Pop();
+
+            try
+            {
+                foreach (var sub in Directory.EnumerateDirectories(dir))
+                {
+                    var name = Path.GetFileName(sub);
+
+                    if (!byName.TryGetValue(name, out var places))
+                        byName[name] = places = new List<string>();
+
+                    places.Add(sub);
+
+                    if (recursive) pending.Push(sub);
+                }
+            }
+            catch (Exception ex)
+            {
+                Diagnostics.Swallowed("DuplicateScan.Folders", ex);
+            }
+        }
+
+        var groups = new List<DuplicateGroup>();
+
+        foreach (var pair in byName.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            if (pair.Value.Count < 2) continue;
+
+            pair.Value.Sort(StringComparer.OrdinalIgnoreCase);
+
+            groups.Add(new DuplicateGroup(
+                DuplicateKind.SameName,
+                pair.Value.Select(p => new DuplicateFile(p, 0, 0, isFolder: true)).ToList(),
+                100));
+        }
+
+        return groups;
+    }
+
+    /// <summary>Whether a file is one of the kinds asked for.</summary>
+    /// <remarks>
+    /// The extension lists live in <see cref="FileCategories"/>, which
+    /// Organize files sorts by — one list, so the scan and the sort can never
+    /// disagree about what an .flac is.
+    /// </remarks>
+    private static bool Wanted(string path, FileKinds kinds)
+    {
+        if (kinds.HasFlag(FileKinds.Everything)) return true;
+
+        return FileCategories.Of(path) switch
+        {
+            FileCategory.Videos => kinds.HasFlag(FileKinds.Videos),
+            FileCategory.Images => kinds.HasFlag(FileKinds.Images),
+            FileCategory.Audio => kinds.HasFlag(FileKinds.Audio),
+            FileCategory.Documents => kinds.HasFlag(FileKinds.Documents),
+            FileCategory.Executables => kinds.HasFlag(FileKinds.Executables),
+            _ => false
+        };
+    }
 }

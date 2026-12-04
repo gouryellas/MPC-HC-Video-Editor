@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using MpcHcVideoEditor.Models;
 
 namespace MpcHcVideoEditor.Views;
@@ -42,6 +43,19 @@ public partial class MainWindow
         {
             _userBindingsHooked = true;
             PreviewKeyDown += RunUserBinding;
+
+            // Both are for the hook's benefit: which window is ours, and
+            // whether a box in it is being typed into. It cannot read either
+            // for itself — the focus lives on this thread, and the hook runs
+            // on its own, ahead of every keystroke on the machine.
+            Keyboard.AddGotKeyboardFocusHandler(this, (_, e) =>
+                _vm?.SetTyping(e.NewFocus is TextBoxBase));
+
+            if (new WindowInteropHelper(this).Handle is var handle && handle != IntPtr.Zero)
+                _vm.SetEditorWindow(handle);
+            else
+                SourceInitialized += (_, _) =>
+                    _vm?.SetEditorWindow(new WindowInteropHelper(this).Handle);
         }
     }
 

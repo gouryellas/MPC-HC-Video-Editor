@@ -177,6 +177,58 @@ public class ImageConversionService
         return (source.PixelWidth, source.PixelHeight);
     }
 
+    /// <summary>How far a picture is turned, clockwise.</summary>
+    public enum RotateBy
+    {
+        /// <summary>A quarter turn clockwise.</summary>
+        Right = 90,
+
+        /// <summary>Upside down. The same turn either way round.</summary>
+        Half = 180,
+
+        /// <summary>A quarter turn anticlockwise.</summary>
+        Left = 270
+    }
+
+    /// <summary>
+    /// Writes <paramref name="inputPath"/> to <paramref name="outputPath"/>
+    /// turned, in the format the output extension names.
+    /// </summary>
+    /// <returns>
+    /// The size written, which is the original with its sides swapped for a
+    /// quarter turn.
+    /// </returns>
+    /// <remarks>
+    /// Re-encoded rather than rewritten in place, as every other operation
+    /// here is: the picked files are never touched. A JPEG can be turned
+    /// losslessly by moving its blocks around, but only at the exact angles
+    /// and only for sizes that divide evenly, and the rest of this class has
+    /// no such path — one that works for every format and every size is worth
+    /// more here than the quality that round trip costs.
+    /// </remarks>
+    public (int Width, int Height) Rotate(string inputPath, string outputPath, RotateBy by)
+    {
+        if (by is not (RotateBy.Right or RotateBy.Half or RotateBy.Left))
+            throw new ArgumentOutOfRangeException(nameof(by), "A turn must be a quarter, a half, or a quarter back.");
+
+        var frame = LoadFirstFrame(inputPath);
+
+        var turned = new TransformedBitmap(frame, new System.Windows.Media.RotateTransform((double)(int)by));
+        turned.Freeze();
+
+        var written = BitmapFrame.Create(turned);
+        written.Freeze();
+
+        var format = FormatForFile(outputPath);
+
+        if (string.Equals(format.Key, "ico", StringComparison.OrdinalIgnoreCase))
+            WriteIcon(written, outputPath);
+        else
+            Encode(written, outputPath, format);
+
+        return (turned.PixelWidth, turned.PixelHeight);
+    }
+
     /// <summary>Scales a frame, rounded to whole pixels by WPF.</summary>
     private static BitmapSource Scale(BitmapSource source, double x, double y)
     {
@@ -219,6 +271,43 @@ public class ImageConversionService
 
         using var stream = File.Create(outputPath);
         encoder.Save(stream);
+    }
+
+    /// <summary>
+    /// The picture reduced to 64 grey levels on an 8 × 8 grid, for comparing
+    /// one picture with another.
+    /// </summary>
+    /// <remarks>
+    /// The same shape of data <c>FFmpegService.GreyThumbnailAsync</c> hands
+    /// back for a video frame, so <c>DuplicateScanner.AverageHash</c> reads
+    /// both. Eight by eight is small enough that detail, grain and a change
+    /// of exposure all disappear and only the broad arrangement of light and
+    /// dark is left — which is what makes two shots of one scene look alike
+    /// to it.
+    /// </remarks>
+    public static byte[] GreyGrid(string path, int side = 8)
+    {
+        var frame = LoadFirstFrame(path);
+
+        var scaled = new TransformedBitmap(frame, new System.Windows.Media.ScaleTransform(
+            (double)side / frame.PixelWidth, (double)side / frame.PixelHeight));
+        scaled.Freeze();
+
+        var grey = new FormatConvertedBitmap(scaled, System.Windows.Media.PixelFormats.Gray8, null, 0);
+        grey.Freeze();
+
+        // From the bitmap's own size rather than the one asked for: the
+        // scale is rounded to whole pixels, and a stride that disagrees with
+        // the width by one throws rather than returning a wrong answer.
+        var width = grey.PixelWidth;
+        var height = grey.PixelHeight;
+
+        if (width < 1 || height < 1)
+            throw new InvalidDataException($"'{Path.GetFileName(path)}' is too small to compare.");
+
+        var pixels = new byte[width * height];
+        grey.CopyPixels(pixels, width, 0);
+        return pixels;
     }
 
     /// <summary>
