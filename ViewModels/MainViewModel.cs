@@ -342,7 +342,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         new() { Key = "watermark", Group = "Actions", Label = "Add watermark", IconFile = "icon-water_mark", Command = AddWatermarkCommand },
         new() { Key = "find-duplicates", Group = "Actions", Label = "Find duplicates", IconFile = "icon-find_duplicates", Command = FindDuplicatesCommand },
         new() { Key = "organize-files", Group = "Actions", Label = "Organize files", IconFile = "icon-menu-folder", Command = OrganizeFilesCommand },
-        new() { Key = "sort-images", Group = "Actions", Label = "Sort images", IconFile = "icon-resize_images", Command = SortImagesCommand },
+        new() { Key = "sort-images", Group = "Actions", Label = "Sort images", IconFile = "icon-sort_images", Command = SortImagesCommand },
         new() { Key = "rename-files", Group = "Actions", Label = "Rename files", IconFile = "icon-rename", Command = BulkRenameCommand },
         new() { Key = "strip-metadata", Group = "Actions", Label = "Strip metadata", IconFile = "icon-strip_metadata", Command = StripMetadataCommand },
         new() { Key = "processing-order", Group = "Bookmarks", Label = "Processing order", IconFile = "icon-menu-re_order", Command = SetProcessingOrderManualCommand },
@@ -6749,7 +6749,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>The folder and sensitivity the last sort ran with, per session.</summary>
     private string _lastSortFolder = string.Empty;
-    private int _sortSensitivity = SceneSorter.DefaultSensitivity;
+    private double _sortSensitivity = SceneSorter.DefaultSensitivity;
 
     /// <summary>
     /// Renames a folder's pictures so that sorting by name puts each scene

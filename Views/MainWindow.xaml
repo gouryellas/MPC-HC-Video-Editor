@@ -1301,14 +1301,14 @@
                             <ContentControl Style="{StaticResource Qmhp}">
                                 <ContentControl.ToolTip>
                                     <TextBlock MaxWidth="330" TextWrapping="Wrap"
-                                               Text="Groups a folder's pictures into scenes and renames them so each scene stays together. Shows the grouping before anything is renamed."/>
+                                               Text="Groups a folder's pictures into sets and renames them so each set stays together. Shows the grouping before anything is renamed."/>
                                 </ContentControl.ToolTip>
                             </ContentControl>
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
                         <Image Style="{StaticResource MenuIcon}"
-                               Source="pack://application:,,,/Assets/icons/icon-resize_images.png"/>
+                               Source="pack://application:,,,/Assets/icons/icon-sort_images.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Image info…" Command="{Binding ShowImageInfoCommand}">
@@ -2155,7 +2155,12 @@
                  user has put in, and each row lays itself out with
                  ToolbarRowPanel — which is what gives an expander its width and
                  wraps a row the window is too narrow to hold. -->
+            <!-- Transparent, not unset. A null Background is not a hit-test
+                 target, so every gap between the buttons swallowed the right
+                 click and the menu below never opened. The seekbar's menu
+                 always worked because its Border paints a real brush. -->
             <ItemsControl x:Name="ActionToolbar" Grid.Row="0" Margin="0,0,0,10"
+                          Background="Transparent"
                           ItemsSource="{Binding ToolbarRows}"
                           Visibility="{Binding ShowToolbar, Converter={StaticResource BoolToVis}}"
                           PreviewMouseLeftButtonDown="Toolbar_MouseDown"

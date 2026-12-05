@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows.Media.Imaging;
 
 namespace MpcHcVideoEditor.Services;
@@ -282,17 +282,36 @@ public class ImageConversionService
     public sealed record PictureProbe(byte[] Grey, DateTime? TakenAt);
 
     /// <summary>
-    /// Both of the things a sort needs, from one decode.
+    /// Both of the things a sort needs.
     /// </summary>
     /// <remarks>
-    /// Together rather than separately because decoding is the expensive part
-    /// and both answers come out of the same pass. A folder of a thousand
-    /// pictures is a thousand decodes, not two thousand.
+    /// The metadata is read without decoding the picture, and the grid is
+    /// built from a decode the codec itself scales down — so neither pass
+    /// has to unpack a forty-megapixel photograph into memory.
     /// </remarks>
     public static PictureProbe Probe(string path, int side = 8)
     {
-        var frame = LoadFirstFrame(path);
-        return new PictureProbe(GreyGrid(frame, path, side), TakenAt(frame));
+        DateTime? taken = null;
+
+        try
+        {
+            using var stream = File.OpenRead(path);
+
+            // DelayCreation and no cache: the frame is opened for its tags
+            // and the pixels are never asked for, so nothing is decoded.
+            var decoder = BitmapDecoder.Create(
+                stream, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None);
+
+            if (decoder.Frames.Count > 0) taken = TakenAt(decoder.Frames[0]);
+        }
+        catch (Exception ex)
+        {
+            // No readable tags is not a failure — plenty of pictures carry
+            // none — and the caller falls back to the file's own time.
+            Helpers.Diagnostics.Swallowed("Image.Metadata", ex);
+        }
+
+        return new PictureProbe(GreyGrid(path, side), taken);
     }
 
     /// <summary>
@@ -342,33 +361,55 @@ public class ImageConversionService
     }
 
     /// <summary>
-    /// The picture reduced to 64 grey levels on an 8 × 8 grid, for comparing
-    /// one picture with another.
+    /// The picture reduced to grey levels on a small square grid, for
+    /// comparing one picture with another.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// The same shape of data <c>FFmpegService.GreyThumbnailAsync</c> hands
     /// back for a video frame, so <c>DuplicateScanner.AverageHash</c> reads
     /// both. Eight by eight is small enough that detail, grain and a change
     /// of exposure all disappear and only the broad arrangement of light and
     /// dark is left — which is what makes two shots of one scene look alike
     /// to it.
+    /// </para>
+    /// <para>
+    /// Got at in two stages, and this matters. Scaling a four-thousand-pixel
+    /// photograph straight to eight pixels samples it rather than averaging
+    /// it: the eight values land wherever they land, two frames of one
+    /// subject come out with quite different grids, and the grouping splits
+    /// a run that any person would call one scene. So the codec is asked for
+    /// a small decode — codecs average properly — and the grid is then the
+    /// mean of each block of that, which is exact.
+    /// </para>
     /// </remarks>
-    public static byte[] GreyGrid(string path, int side = 8) =>
-        GreyGrid(LoadFirstFrame(path), path, side);
-
-    /// <inheritdoc cref="GreyGrid(string, int)"/>
-    private static byte[] GreyGrid(BitmapFrame frame, string path, int side)
+    public static byte[] GreyGrid(string path, int side = 8)
     {
-        var scaled = new TransformedBitmap(frame, new System.Windows.Media.ScaleTransform(
-            (double)side / frame.PixelWidth, (double)side / frame.PixelHeight));
-        scaled.Freeze();
+        // Eight times the grid, so every cell averages sixty-four samples.
+        var sample = side * 8;
 
-        var grey = new FormatConvertedBitmap(scaled, System.Windows.Media.PixelFormats.Gray8, null, 0);
+        BitmapSource decoded;
+
+        using (var stream = File.OpenRead(path))
+        {
+            var image = new BitmapImage();
+            image.BeginInit();
+            image.StreamSource = stream;
+
+            // Both axes, so a tall picture and a wide one of the same scene
+            // still line up cell for cell.
+            image.DecodePixelWidth = sample;
+            image.DecodePixelHeight = sample;
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.EndInit();
+            image.Freeze();
+
+            decoded = image;
+        }
+
+        var grey = new FormatConvertedBitmap(decoded, System.Windows.Media.PixelFormats.Gray8, null, 0);
         grey.Freeze();
 
-        // From the bitmap's own size rather than the one asked for: the
-        // scale is rounded to whole pixels, and a stride that disagrees with
-        // the width by one throws rather than returning a wrong answer.
         var width = grey.PixelWidth;
         var height = grey.PixelHeight;
 
@@ -377,7 +418,40 @@ public class ImageConversionService
 
         var pixels = new byte[width * height];
         grey.CopyPixels(pixels, width, 0);
-        return pixels;
+
+        return Blocks(pixels, width, height, side);
+    }
+
+    /// <summary>The mean of each block of the picture, one per grid cell.</summary>
+    private static byte[] Blocks(byte[] pixels, int width, int height, int side)
+    {
+        var grid = new byte[side * side];
+
+        for (var row = 0; row < side; row++)
+        {
+            var top = row * height / side;
+            var bottom = Math.Max(top + 1, (row + 1) * height / side);
+
+            for (var column = 0; column < side; column++)
+            {
+                var left = column * width / side;
+                var right = Math.Max(left + 1, (column + 1) * width / side);
+
+                long total = 0;
+                var counted = 0;
+
+                for (var y = top; y < bottom && y < height; y++)
+                    for (var x = left; x < right && x < width; x++)
+                    {
+                        total += pixels[y * width + x];
+                        counted++;
+                    }
+
+                grid[row * side + column] = counted == 0 ? (byte)0 : (byte)(total / counted);
+            }
+        }
+
+        return grid;
     }
 
     /// <summary>

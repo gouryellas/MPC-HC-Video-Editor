@@ -1,6 +1,7 @@
 ﻿<Window x:Class="MpcHcVideoEditor.Dialogs.SortImagesDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:services="clr-namespace:MpcHcVideoEditor.Services"
         Title="Sort images" Height="620" Width="700"
         MinHeight="440" MinWidth="520"
         WindowStartupLocation="CenterOwner"
@@ -8,21 +9,18 @@
         ShowInTaskbar="False">
     <Window.Resources>
         <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontSize" Value="13"/>
         </Style>
 
-        <Style TargetType="Button">
-            <Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="12,6"/>
+        <!-- Templated through DialogButton, so a disabled button stays
+             readable instead of going near-white. -->
+        <Style TargetType="Button" BasedOn="{StaticResource DialogButton}">
             <Setter Property="Margin" Value="6,0,0,0"/>
-            <Setter Property="Cursor" Value="Hand"/>
         </Style>
 
         <Style TargetType="CheckBox">
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
 
@@ -33,22 +31,75 @@
             <Setter Property="Margin" Value="0,0,0,8"/>
         </Style>
 
+        <!-- Every piece of text in this window is the brightest the palette
+             has, at one size. The dim tiers were unreadable against the
+             panel and nothing here is worth hiding. -->
         <Style x:Key="Quiet" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
-            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontSize" Value="13"/>
         </Style>
     </Window.Resources>
 
     <DockPanel Margin="16">
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal"
-                    HorizontalAlignment="Right" Margin="0,14,0,0">
-            <Button x:Name="OkButton" Content="Rename" Width="100" IsDefault="True"
+        <!-- What acts on the whole list at the left, what closes the window
+             at the right, on the one line. -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0" LastChildFill="False">
+            <Button DockPanel.Dock="Left" Content="All" Width="56"
+                    Margin="0" ToolTip="Tick every set"
+                    Click="SelectAll_Click"/>
+
+            <Button DockPanel.Dock="Left" Content="None" Width="56"
+                    ToolTip="Untick every set"
+                    Click="SelectNone_Click"/>
+
+            <Button DockPanel.Dock="Left" Content="Collapse" Width="76"
+                    Margin="16,0,0,0" ToolTip="Fold every set shut"
+                    Click="CollapseAll_Click"/>
+
+            <Button DockPanel.Dock="Left" Content="Expand" Width="76"
+                    ToolTip="Open every set"
+                    Click="ExpandAll_Click"/>
+
+            <Button DockPanel.Dock="Right" Content="Cancel" Width="80"
+                    IsCancel="True" Click="Cancel_Click"/>
+
+            <Button x:Name="OkButton" DockPanel.Dock="Right"
+                    Content="Rename" Width="100" IsDefault="True"
                     Click="Ok_Click" IsEnabled="False"
                     Background="{DynamicResource PrimaryButton}"
                     BorderBrush="{DynamicResource PrimaryButtonBorder}"
                     Foreground="{DynamicResource OnAccent}"/>
-            <Button Content="Cancel" Width="80" IsCancel="True" Click="Cancel_Click"/>
-        </StackPanel>
+        </DockPanel>
+
+        <!-- First, because none of it is discoverable: nothing on screen
+             looks draggable and nothing advertises a context menu. -->
+        <Border DockPanel.Dock="Top" Margin="0,0,0,14"
+                Background="{DynamicResource InsetBackground}"
+                BorderBrush="{DynamicResource Accent}" BorderThickness="0,0,0,2"
+                CornerRadius="4" Padding="12,9">
+            <StackPanel>
+                <TextBlock Text="CORRECTING THE GROUPING"
+                           Foreground="{DynamicResource Accent}"
+                           FontWeight="SemiBold" FontSize="12"
+                           Margin="0,0,0,6"/>
+
+                <TextBlock TextWrapping="Wrap" FontSize="12"
+                           Foreground="#FFFFFF">
+                    <Run Text="Drag"/>
+                    <Run Text="a set onto another" Foreground="#FFFFFF"/>
+                    <Run Text="to join them, or a picture onto a set to move it there."/>
+                    <LineBreak/>
+                    <Run Text="Right-click"/>
+                    <Run Text="a picture" Foreground="#FFFFFF"/>
+                    <Run Text="to start a new set at it, or"/>
+                    <Run Text="a set" Foreground="#FFFFFF"/>
+                    <Run Text="to join it to the one above."/>
+                    <LineBreak/>
+                    <Run Text="&#9654;"  Foreground="{DynamicResource Accent}"/>
+                    <Run Text="on a set runs that one on its own."/>
+                </TextBlock>
+            </StackPanel>
+        </Border>
 
         <TextBlock DockPanel.Dock="Top" Text="FOLDER" Style="{StaticResource Heading}"/>
 
@@ -58,6 +109,7 @@
             <Border Background="{DynamicResource InsetBackground}" CornerRadius="4"
                     Padding="8,6" Margin="0,0,6,0">
                 <TextBlock x:Name="FolderText" Text="No folder chosen"
+                           Foreground="#FFFFFF" FontSize="13"
                            TextTrimming="CharacterEllipsis"/>
             </Border>
         </DockPanel>
@@ -69,82 +121,332 @@
         <!-- The scenes are numbered either way; this only decides whether
              they also move apart. -->
         <CheckBox x:Name="IntoFoldersCheck" DockPanel.Dock="Top"
-                  Content="Put each scene in its own folder" Margin="0,0,0,12"
-                  Click="Options_Changed"/>
+                  Content="Put each set in its own folder" Margin="0,0,0,8"
+                  Click="Folders_Changed"/>
 
-        <TextBlock DockPanel.Dock="Top" Text="HOW ALIKE" Style="{StaticResource Heading}"/>
+        <!-- The scenes still decide the order; this only stops the names
+             mentioning them. The two cannot both apply, so each turns the
+             other off. -->
+        <CheckBox x:Name="SequentialCheck" DockPanel.Dock="Top"
+                  Content="No sets, number them all in order" Margin="0,0,0,12"
+                  Click="Sequential_Changed"/>
+
+        <!-- The offset sits with the setting it corrects: the slider puts
+             the boundaries roughly right, this walks them all along by a
+             number of pictures. -->
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="False">
+            <TextBlock DockPanel.Dock="Left" Text="MATCH SENSITIVITY"
+                       Style="{StaticResource Heading}" Margin="0"
+                       VerticalAlignment="Center"/>
+
+            <TextBlock DockPanel.Dock="Left" Text="OFFSET"
+                       Style="{StaticResource Heading}" Margin="28,0,10,0"
+                       VerticalAlignment="Center"/>
+
+            <Button DockPanel.Dock="Left" Content="&#8211;" Width="26"
+                    Padding="0,2" Margin="0"
+                    ToolTip="One picture fewer in each set"
+                    Click="OffsetDown_Click"/>
+
+            <TextBox x:Name="OffsetBox" DockPanel.Dock="Left" Text="0"
+                     Width="56" Margin="6,0,0,0" Padding="4,2"
+                     TextAlignment="Center" VerticalAlignment="Center"
+                     Background="{DynamicResource InsetBackground}"
+                     Foreground="#FFFFFF"
+                     BorderBrush="{DynamicResource BorderBrush}"
+                     KeyDown="Offset_KeyDown" LostFocus="Offset_Settled"/>
+
+            <Button DockPanel.Dock="Left" Content="+" Width="26"
+                    Padding="0,2" Margin="6,0,0,0"
+                    ToolTip="One picture more in each set"
+                    Click="OffsetUp_Click"/>
+        </DockPanel>
 
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-            <TextBlock DockPanel.Dock="Left" Text="Fewer, bigger scenes"
+            <TextBlock DockPanel.Dock="Left" Text="Less"
                        Style="{StaticResource Quiet}" VerticalAlignment="Center"
                        Margin="0,0,10,0"/>
-            <TextBlock DockPanel.Dock="Right" Text="More, smaller scenes"
+            <TextBlock DockPanel.Dock="Right" Text="More"
                        Style="{StaticResource Quiet}" VerticalAlignment="Center"
                        Margin="10,0,0,0"/>
-            <Slider x:Name="Sensitivity" Minimum="60" Maximum="95"
-                    TickFrequency="1" IsSnapToTickEnabled="True"
+            <!-- Tenths, not whole numbers. The grouping can change a great
+                 deal between one percent and the next, and whole steps left
+                 no setting between them. -->
+
+            <!-- Not snapped to ticks: one join of a folder of thousands is
+                 a fraction of a tenth, and snapping would round the nudge
+                 buttons back to where they started. -->
+            <Slider x:Name="Sensitivity" Minimum="0" Maximum="100"
+                    SmallChange="0.1" LargeChange="1"
+                    IsMoveToPointEnabled="True"
                     VerticalAlignment="Center"
+                    ValueChanged="Sensitivity_Changed"
+                    Thumb.DragStarted="Sensitivity_DragStarted"
                     Thumb.DragCompleted="Sensitivity_Settled"/>
         </DockPanel>
 
-        <TextBlock DockPanel.Dock="Top" Text="WHAT WOULD BE RENAMED"
-                   Style="{StaticResource Heading}" Margin="0,8,0,8"/>
+        <DockPanel DockPanel.Dock="Top" Margin="0,10,0,8" LastChildFill="False">
+            <TextBlock DockPanel.Dock="Left" Text="SORTING PREVIEW"
+                       Style="{StaticResource Heading}" Margin="0"
+                       VerticalAlignment="Center"/>
+
+            <!-- The whole grouping as one figure, so the list can be judged
+                 before it is read. -->
+            <TextBlock x:Name="OverallText" DockPanel.Dock="Right"
+                       FontSize="12" FontWeight="SemiBold"
+                       VerticalAlignment="Center"
+                       Foreground="#FFFFFF"/>
+        </DockPanel>
+
 
         <Border Background="{DynamicResource PanelBackground}" CornerRadius="6" Padding="10,8">
             <Grid>
                 <TextBlock x:Name="EmptyText" VerticalAlignment="Top"
-                           TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"
+                           TextWrapping="Wrap" Foreground="#FFFFFF"
                            Text="Choose a folder of pictures."/>
 
-                <ScrollViewer VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl x:Name="SceneList">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border Margin="0,0,0,10" Padding="10,8"
-                                        Background="{DynamicResource InsetBackground}"
-                                        CornerRadius="4">
-                                    <StackPanel>
-                                        <!-- Unticking a scene leaves every picture
-                                             in it exactly as it is. -->
-                                        <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}"
-                                                  Margin="0,0,0,6">
-                                            <TextBlock Text="{Binding Heading}"
-                                                       FontWeight="SemiBold" FontSize="12"
-                                                       Foreground="{DynamicResource Accent}"/>
-                                        </CheckBox>
+                <!-- One flat list: a row per scene heading and a row per
+                     picture, all in one virtualised panel. Scenes nested
+                     inside scenes could not virtualise their contents, so a
+                     set of four thousand built four thousand rows the
+                     instant it appeared and the window was hidden as hung.
+                     Flat, only the rows on screen exist, and every picture
+                     is still listed.
 
-                                        <ItemsControl ItemsSource="{Binding Photos}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Grid Margin="0,1">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*"/>
-                                                            <ColumnDefinition Width="Auto"/>
-                                                            <ColumnDefinition Width="*"/>
-                                                        </Grid.ColumnDefinitions>
+                     Pixel scrolling rather than per-item, so a drag or a
+                     wheel moves by a sensible distance instead of leaping a
+                     whole row at a time. -->
+                <ItemsControl x:Name="SceneList"
+                              VirtualizingPanel.IsVirtualizing="True"
+                              VirtualizingPanel.VirtualizationMode="Recycling"
+                              VirtualizingPanel.ScrollUnit="Pixel"
+                              ScrollViewer.CanContentScroll="True">
+                    <ItemsControl.Template>
+                        <ControlTemplate TargetType="ItemsControl">
+                            <ScrollViewer x:Name="Scroller"
+                                          CanContentScroll="True"
+                                          VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <ItemsPresenter/>
+                            </ScrollViewer>
+                        </ControlTemplate>
+                    </ItemsControl.Template>
 
-                                                        <TextBlock Text="{Binding Name}"
-                                                                   TextTrimming="CharacterEllipsis"
-                                                                   Foreground="{DynamicResource TextSecondary}"/>
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
 
-                                                        <TextBlock Grid.Column="1" Text="→"
-                                                                   Margin="10,0"
-                                                                   Foreground="{DynamicResource TextMuted}"/>
+                    <ItemsControl.Resources>
+                        <!-- A scene heading. Pick one up and drop it on
+                             another to make them one scene; drop a picture
+                             on it to move the picture here. See
+                             SortImagesDialog.Dragging.cs. -->
+                        <DataTemplate DataType="{x:Type services:Scene}">
+                            <Border Margin="0,10,0,2" Padding="8,6"
+                                    HorizontalAlignment="Stretch"
+                                    CornerRadius="4"
+                                    BorderThickness="1" BorderBrush="Transparent"
+                                    AllowDrop="True"
+                                    DragOver="Scene_DragOver"
+                                    DragEnter="Scene_DragEnter"
+                                    DragLeave="Scene_DragLeave"
+                                    Drop="Scene_Drop">
+                                <!-- Green once the scene has been run, so a
+                                     long list says at a glance how far
+                                     through it you are. -->
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background"
+                                                Value="{DynamicResource InsetBackground}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                                <Setter Property="Background" Value="#1B3A24"/>
+                                                <Setter Property="BorderBrush" Value="#2E9E4F"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
 
-                                                        <TextBlock Grid.Column="2"
-                                                                   Text="{Binding Shown}"
-                                                                   TextTrimming="CharacterEllipsis"/>
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                                <Border.ContextMenu>
+                                    <!-- The menu's own DataContext is the row
+                                         it was opened on; a ContextMenu is
+                                         not in the visual tree and does not
+                                         inherit it. -->
+                                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext,
+                                                               RelativeSource={RelativeSource Self}}">
+                                        <MenuItem Header="{Binding RunLabel}"
+                                                  Click="RunScene_Click"/>
+                                        <Separator/>
+                                        <MenuItem Header="Join to the set above"
+                                                  Click="JoinUp_Click"/>
+                                    </ContextMenu>
+                                </Border.ContextMenu>
+
+                                <DockPanel LastChildFill="False"
+                                           Background="Transparent"
+                                           PreviewMouseLeftButtonDown="Row_PreviewMouseLeftButtonDown"
+                                           PreviewMouseLeftButtonUp="Row_PreviewMouseLeftButtonUp"
+                                           PreviewMouseMove="Row_PreviewMouseMove">
+                                    <!-- Unticking a scene leaves every picture
+                                         in it exactly as it is. -->
+                                    <!-- Folds the scene shut. Its own button
+                                         rather than a click on the heading,
+                                         which is what picks the scene up to
+                                         drag it. -->
+                                    <Button DockPanel.Dock="Left"
+                                            Content="{Binding FoldGlyph}"
+                                            Click="Fold_Click"
+                                            Width="18" Padding="0" Margin="0,0,6,0"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Foreground="{DynamicResource Accent}"
+                                            Cursor="Hand"
+                                            VerticalAlignment="Center">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Background="Transparent">
+                                                    <ContentPresenter HorizontalAlignment="Center"
+                                                                      VerticalAlignment="Center"/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                    </Button>
+
+                                    <!-- Runs this one scene now. Gone once it
+                                         has been: its pictures are already
+                                         under their new names. -->
+                                    <Button DockPanel.Dock="Right"
+                                            Content="&#9654;"
+                                            ToolTip="{Binding RunLabel}"
+                                            Click="RunScene_Click"
+                                            Width="22" Padding="0" Margin="10,0,0,0"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Foreground="{DynamicResource Accent}"
+                                            Cursor="Hand"
+                                            VerticalAlignment="Center">
+                                        <Button.Style>
+                                            <Style TargetType="Button">
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border Background="Transparent">
+                                                                <ContentPresenter HorizontalAlignment="Center"
+                                                                                  VerticalAlignment="Center"/>
+                                                            </Border>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CanRun}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                    </Button>
+
+                                    <CheckBox DockPanel.Dock="Left"
+                                              IsChecked="{Binding IsChecked, Mode=TwoWay}">
+                                        <TextBlock Text="{Binding Heading}"
+                                                   FontWeight="SemiBold" FontSize="12"
+                                                   Foreground="{DynamicResource Accent}"/>
+                                    </CheckBox>
+
+                                    <!-- How good the weakest join in this run
+                                         was. See Scene.Certainty. -->
+                                    <TextBlock DockPanel.Dock="Right"
+                                               Text="{Binding CertaintyShown}"
+                                               FontSize="12" FontWeight="SemiBold"
+                                               VerticalAlignment="Center"
+                                               Foreground="#FFFFFF"/>
+                                </DockPanel>
+                            </Border>
+                        </DataTemplate>
+
+                        <!-- One picture. Also a drop target: dropping on a
+                             picture means the scene it belongs to. -->
+                        <DataTemplate DataType="{x:Type services:ScenePhoto}">
+                            <!-- Stretched and filled with a transparent
+                                 brush, both of which the row needs to be
+                                 clickable along its whole length: an
+                                 unpainted panel is not hit-tested, so a
+                                 right-click in the gap between two columns
+                                 used to land on nothing. -->
+                            <Border Margin="14,0,0,0" Padding="2,1"
+                                    HorizontalAlignment="Stretch"
+                                    Background="Transparent"
+                                    BorderThickness="1" BorderBrush="Transparent"
+                                    AllowDrop="True"
+                                    DragOver="Scene_DragOver"
+                                    DragEnter="Scene_DragEnter"
+                                    DragLeave="Scene_DragLeave"
+                                    Drop="Scene_Drop"
+                                    PreviewMouseLeftButtonDown="Row_PreviewMouseLeftButtonDown"
+                                    PreviewMouseLeftButtonUp="Row_PreviewMouseLeftButtonUp"
+                                    PreviewMouseMove="Row_PreviewMouseMove">
+                                <Border.ContextMenu>
+                                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext,
+                                                               RelativeSource={RelativeSource Self}}">
+                                        <MenuItem Header="Start a new set here"
+                                                  Click="SplitHere_Click"/>
+                                    </ContextMenu>
+                                </Border.ContextMenu>
+
+                                <Grid Background="Transparent">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Opens the picture in whatever views
+                                         pictures here, so a scene can be
+                                         checked before it is agreed to. -->
+                                    <Button Click="OpenPhoto_Click"
+                                            ToolTip="Open"
+                                            Background="Transparent"
+                                            BorderThickness="0"
+                                            Padding="0" Margin="0,0,8,0"
+                                            Cursor="Hand"
+                                            VerticalAlignment="Center">
+                                        <Button.Template>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border Background="Transparent">
+                                                    <ContentPresenter/>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Button.Template>
+                                        <Image Source="{Binding Icon}"
+                                               Width="16" Height="16"
+                                               SnapsToDevicePixels="True"
+                                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    </Button>
+
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding Name}"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="#FFFFFF"/>
+
+                                    <TextBlock Grid.Column="2" Text="→"
+                                               Margin="10,0"
+                                               VerticalAlignment="Center"
+                                               Foreground="#FFFFFF"/>
+
+                                    <TextBlock Grid.Column="3"
+                                               Text="{Binding Shown}"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"
+                                               Foreground="#FFFFFF"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.Resources>
+                </ItemsControl>
             </Grid>
         </Border>
     </DockPanel>
