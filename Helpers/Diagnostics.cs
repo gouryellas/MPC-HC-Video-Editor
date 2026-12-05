@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -118,13 +118,36 @@ public static class Diagnostics
     /// </summary>
     private static string Describe(Exception ex)
     {
+        var sb = new StringBuilder();
+
+        // The inner ones as well, which is where the answer usually is. A
+        // XamlParseException says only that something threw while a window
+        // was being built; the exception inside it names the resource, the
+        // type or the property that actually went wrong, and without that
+        // the line in the log cannot be acted on.
+        var at = ex;
+        var depth = 0;
+
+        while (at is not null && depth < 5)
+        {
+            if (depth > 0) sb.Append("  <- ");
+
+            sb.Append(at.GetType().Name).Append(": ").Append(at.Message);
+
+            at = at.InnerException;
+            depth++;
+        }
+
+        // The first frame of the stack belonging to this program, which is
+        // the one that says where to look.
         var frame = ex.StackTrace?
-            .Split('\n')
+            .Split(Environment.NewLine, StringSplitOptions.None)
             .FirstOrDefault(l => l.Contains("MpcHcVideoEditor", StringComparison.Ordinal))?
             .Trim();
 
-        var name = ex.GetType().Name;
-        return frame is null ? $"{name}: {ex.Message}" : $"{name}: {ex.Message} — {frame}";
+        if (frame is not null) sb.Append(" — ").Append(frame);
+
+        return sb.ToString();
     }
 
     private static void AppendToFile(string where, string what)

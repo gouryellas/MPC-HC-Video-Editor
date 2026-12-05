@@ -9,12 +9,16 @@
         ShowInTaskbar="False">
     <Window.Resources>
         <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource TextBody}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontSize" Value="13"/>
         </Style>
 
+        <!-- Every piece of text in this window is the brightest the palette
+             has, at one size. The dim tiers were unreadable against the
+             panel and nothing here is worth hiding. -->
         <Style x:Key="Quiet" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
-            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontSize" Value="13"/>
         </Style>
 
         <!-- The rail's three parts, matched to the duplicates window. Both
@@ -28,7 +32,7 @@
         </Style>
 
         <Style x:Key="RailCheck" TargetType="CheckBox">
-            <Setter Property="Foreground" Value="{DynamicResource TextBody}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Margin" Value="0,0,0,4"/>
         </Style>
@@ -39,7 +43,7 @@
              is a near-white block in a dark window. -->
         <Style TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="12,6"/>
@@ -154,7 +158,7 @@
 
         <Style TargetType="TextBox">
             <Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="4,2"/>
@@ -166,7 +170,7 @@
              the control changes almost nothing and leaves a white slab in
              a dark window. -->
         <Style TargetType="ComboBox">
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
             <Setter Property="Height" Value="26"/>
             <!-- Stated, not inherited. A control left to the system font
                  comes out a size or two above everything beside it. -->
@@ -187,7 +191,7 @@
                                             <Path HorizontalAlignment="Right"
                                                   VerticalAlignment="Center" Margin="0,0,8,0"
                                                   Data="M 0 0 L 8 0 L 4 5 Z"
-                                                  Fill="{DynamicResource TextSecondary}"/>
+                                                  Fill="{DynamicResource TextPrimary}"/>
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
@@ -220,7 +224,7 @@
         </Style>
 
         <Style TargetType="ComboBoxItem">
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Padding" Value="9,5"/>
             <Setter Property="Template">
@@ -261,7 +265,7 @@
             </Grid.ColumnDefinitions>
 
             <TextBlock Text="Folder" VerticalAlignment="Center"
-                       Foreground="{DynamicResource TextSecondary}" Margin="0,0,10,0"/>
+                       Foreground="#FFFFFF" Margin="0,0,10,0"/>
 
             <Border Grid.Column="1" Background="{DynamicResource InsetBackground}"
                     CornerRadius="4" Padding="8,6">
@@ -332,9 +336,10 @@
                         Padding="7,1" Margin="8,0,0,0" FontSize="12"
                         Click="DismissResult_Click"
                         Background="Transparent" BorderThickness="0"
-                        Foreground="{DynamicResource TextMuted}"/>
+                        Foreground="#FFFFFF"/>
 
                 <TextBlock DockPanel.Dock="Top" x:Name="ResultHeadline"
+                           Foreground="#FFFFFF"
                            FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
 
                 <!-- Capped, and scrolls past the cap. A folder that threw
@@ -347,7 +352,7 @@
                             <DataTemplate>
                                 <TextBlock Text="{Binding}" TextWrapping="Wrap"
                                            Margin="0,0,0,3" FontSize="12"
-                                           Foreground="{DynamicResource TextSecondary}"/>
+                                           Foreground="#FFFFFF"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -370,6 +375,7 @@
                     <ContentControl Style="{StaticResource Qmhp}" VerticalAlignment="Top">
                         <ContentControl.ToolTip>
                             <TextBlock MaxWidth="420" TextWrapping="Wrap"
+                                        Foreground="#FFFFFF"
                                        Text="Simple applies the character rules only: lowercase, no spaces, the allowed characters 0-9 a-z ( ) [ ] _ and -, a run of anything else becoming a single dash where it divides two things, no doubled punctuation, a bracketed tag moved to the end and a first_last name joined up. It needs nothing set up to be useful. Custom rules does all of that and then applies the blacklist and the rules written behind the Custom rules button."/>
                         </ContentControl.ToolTip>
                     </ContentControl>
@@ -429,7 +435,7 @@
             <Grid>
                 <TextBlock x:Name="EmptyText" Margin="14" TextWrapping="Wrap"
                            VerticalAlignment="Top"
-                           Foreground="{DynamicResource TextMuted}"
+                           Foreground="#FFFFFF"
                            Text="Choose a folder and press Scan. Nothing is renamed until you say so."/>
 
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
@@ -482,7 +488,7 @@
 
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Original}"
-                                                       Foreground="{DynamicResource TextSecondary}"
+                                                       Foreground="#FFFFFF"
                                                        TextTrimming="CharacterEllipsis"/>
                                             <TextBlock Text="{Binding Note}"
                                                        Style="{StaticResource Quiet}"

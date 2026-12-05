@@ -7,14 +7,11 @@
         Background="{DynamicResource WindowBackground}" ResizeMode="NoResize"
         ShowInTaskbar="False">
     <Window.Resources>
-        <Style TargetType="Button">
-            <Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
+        <!-- Templated through DialogButton, so a disabled button stays
+             readable instead of going near-white. -->
+        <Style TargetType="Button" BasedOn="{StaticResource DialogButton}">
             <Setter Property="Padding" Value="10,5"/>
             <Setter Property="Margin" Value="4"/>
-            <Setter Property="Cursor" Value="Hand"/>
         </Style>
 
         <Style TargetType="RadioButton">

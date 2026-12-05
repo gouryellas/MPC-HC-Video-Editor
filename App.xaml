@@ -349,5 +349,57 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <!-- A dialog's ordinary button.
+
+             Templated, because the system's own chrome paints a disabled
+             button near-white with grey text — unreadable in a dark window,
+             and the reason a greyed-out "Move" looked like a rendering
+             fault. Disabled here means unclickable and nothing else: the
+             fill, the edge and the text keep their colours, so a button
+             that is waiting on something can still be read.
+
+             Hover is an overlay rather than a fill, so a button that brings
+             its own colour is not repainted grey the moment the pointer
+             crosses it. -->
+        <Style x:Key="DialogButton" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="Shell"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="4"
+                                    SnapsToDevicePixels="True"/>
+
+                            <Border x:Name="Glow" CornerRadius="4"
+                                    Background="#22FFFFFF" Visibility="Collapsed"/>
+
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Glow" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Glow" Property="Background" Value="#33000000"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Application.Resources>
 </Application>

@@ -204,7 +204,7 @@ public sealed class DuplicateGroupRow : INotifyPropertyChanged
         Certainty = $"{group.Certainty}% sure";
         CertaintyBrush = group.Certainty >= 90 ? Brush("ValueGreen")
                        : group.Certainty >= 60 ? Brush("ValueYellow")
-                       : Brush("TextMuted");
+                       : Brush("TextPrimary");
 
         HeadingBrush = group.Kind is DuplicateKind.SameFootage or DuplicateKind.SameName
             ? Brush("ValueYellow")

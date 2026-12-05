@@ -9,7 +9,8 @@
         ShowInTaskbar="False">
     <Window.Resources>
         <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource TextBody}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontSize" Value="13"/>
         </Style>
 
         <!-- Templated rather than left to the default chrome, which paints a
@@ -18,7 +19,7 @@
              was selected. -->
         <Style TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="12,6"/>
@@ -57,9 +58,12 @@
             </Setter>
         </Style>
 
+        <!-- Every piece of text in this window is the brightest the palette
+             has, at one size. The dim tiers were unreadable against the
+             panel and nothing here is worth hiding. -->
         <Style x:Key="Quiet" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
-            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontSize" Value="13"/>
         </Style>
 
         <!-- The play glyph on a row: a button that is only its glyph.
@@ -132,7 +136,7 @@
         </Style>
 
         <Style x:Key="RailCheck" TargetType="CheckBox">
-            <Setter Property="Foreground" Value="{DynamicResource TextBody}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="Margin" Value="0,0,0,4"/>
         </Style>
@@ -182,7 +186,7 @@
             </Grid.ColumnDefinitions>
 
             <TextBlock Text="Folder" VerticalAlignment="Center"
-                       Foreground="{DynamicResource TextSecondary}" Margin="0,0,10,0"/>
+                       Foreground="#FFFFFF" Margin="0,0,10,0"/>
 
             <Border Grid.Column="1" Background="{DynamicResource InsetBackground}"
                     CornerRadius="4" Padding="8,6">
@@ -314,7 +318,7 @@
                      "not scanned yet" and "scanned, found none". -->
                 <TextBlock x:Name="EmptyText" Margin="14"
                            TextWrapping="Wrap" VerticalAlignment="Top"
-                           Foreground="{DynamicResource TextMuted}"
+                           Foreground="#FFFFFF"
                            Text="Choose a folder and press Scan."/>
 
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
@@ -340,11 +344,11 @@
                                                        Text="{Binding Name}"
                                                        TextTrimming="CharacterEllipsis"
                                                        MaxWidth="420"
-                                                       Foreground="{DynamicResource TextSecondary}"/>
+                                                       Foreground="#FFFFFF"/>
                                             <TextBlock DockPanel.Dock="Right"
                                                        Text="{Binding Size}"
-                                                       FontFamily="Consolas" FontSize="11"
-                                                       Foreground="{DynamicResource TextMuted}"/>
+                                                       FontFamily="Consolas" FontSize="12"
+                                                       Foreground="#FFFFFF"/>
                                             <TextBlock DockPanel.Dock="Left"
                                                        Text="{Binding Folder}"
                                                        Margin="10,0,0,0"
@@ -382,7 +386,7 @@
                                             <TextBlock DockPanel.Dock="Right"
                                                        Text="{Binding Certainty}"
                                                        Foreground="{Binding CertaintyBrush}"
-                                                       FontSize="11" FontWeight="SemiBold"
+                                                       FontSize="12" FontWeight="SemiBold"
                                                        Margin="0,0,12,0"
                                                        VerticalAlignment="Center"/>
                                         </DockPanel>
@@ -426,7 +430,7 @@
                                                                  sight. -->
                                                             <StackPanel Orientation="Horizontal">
                                                                 <TextBlock Text="{Binding Name}"
-                                                                           Foreground="{DynamicResource TextPrimary}"
+                                                                           Foreground="#FFFFFF"
                                                                            MaxWidth="460"
                                                                            TextTrimming="CharacterEllipsis"/>
                                                                 <Button ToolTip="{Binding OpenHint}"
@@ -464,8 +468,8 @@
                                                         <TextBlock Grid.Column="4"
                                                                    Text="{Binding Size}"
                                                                    VerticalAlignment="Center"
-                                                                   FontFamily="Consolas" FontSize="11"
-                                                                   Foreground="{DynamicResource TextSecondary}"/>
+                                                                   FontFamily="Consolas" FontSize="12"
+                                                                   Foreground="#FFFFFF"/>
                                                     </Grid>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -486,7 +490,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                <TextBlock FontSize="13" VerticalAlignment="Center"
+                                <TextBlock Foreground="#FFFFFF" FontSize="13" VerticalAlignment="Center"
                                            Text="{Binding Shown}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
@@ -496,7 +500,7 @@
                                                 <DataTrigger Binding="{Binding IsDone}" Value="True">
                                                     <Setter Property="TextDecorations" Value="Strikethrough"/>
                                                     <Setter Property="Foreground"
-                                                            Value="{DynamicResource TextMuted}"/>
+                                                            Value="{DynamicResource TextPrimary}"/>
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -508,7 +512,7 @@
                                      next; on the last step there is nothing
                                      to move on to, so it says Stop. -->
                                 <Button Content="{Binding ActionLabel}" Click="Skip_Click"
-                                        Padding="8,1" Margin="10,0,0,0" FontSize="11"
+                                        Padding="8,1" Margin="10,0,0,0" FontSize="12"
                                         VerticalAlignment="Center">
                                     <Button.Style>
                                         <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
