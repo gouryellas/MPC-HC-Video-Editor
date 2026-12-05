@@ -3,6 +3,38 @@
 Every released version, newest first. Generated from the published
 GitHub releases; Help ▸ About shows this same file.
 
+## 5.8.7 — 2026-12-04
+
+### (New) Actions > Sort Images
+
+- This feature will attempt to take a folder of images that are jumbled and sort them into sets. It will try to group similar images together. Does not always succeed.
+- You can drag individual images and groups over to others to combine and can right click on a row to split at that location.
+- There is a sensitivity slider that determines how much tolerance to have during the matching process.
+- The offset action will plus or minus an image from the group after it.
+- You can process each group individually by clicking on the triangle play button located on the far right of each set header row.
+- You can also simply ignore set matching and it will just rename all images in the folder incrementally.
+
+### (New) Actions > Organize Files
+
+- If you want to have a folder sorted into images, videos, documents, applications, etc, this will do that for you.
+
+### (New) Actions > Rotate images
+
+- This will rotate a batch of images all in the same way.
+
+### Find Duplicate Files
+
+- Greatly improved the workflow of the find duplicate files operation. Added more filter options and made it more informative of what is being done.
+
+### Keybindings
+
+- "Prevent duplicate MPC-HC keybind" now covers every binding, not only global ones.
+- Fixed some overlapping keybinds.
+
+### Merge
+
+- Merging files selected from explorer will obey your "Save To" location now.
+
 ## 5.8.6 — 2026-12-01
 
 ### (New) Keybindings
