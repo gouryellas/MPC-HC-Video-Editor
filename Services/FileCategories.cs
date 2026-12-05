@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 
 namespace MpcHcVideoEditor.Services;
 
@@ -9,6 +9,19 @@ public enum FileCategory
     Videos,
     Audio,
     Documents,
+
+    /// <summary>
+    /// Shortcuts and links that start a program, as opposed to the program
+    /// itself.
+    /// </summary>
+    /// <remarks>
+    /// Its own category rather than part of <see cref="Executables"/> because
+    /// the duplicate scan filters on these and a shortcut is not a binary —
+    /// but both land in one Applications folder, which is what somebody
+    /// tidying a desktop means by the word.
+    /// </remarks>
+    Applications,
+
     Executables,
     Archives,
 
@@ -31,8 +44,8 @@ public static class FileCategories
     public static readonly FileCategory[] All =
     {
         FileCategory.Images, FileCategory.Videos, FileCategory.Audio,
-        FileCategory.Documents, FileCategory.Executables, FileCategory.Archives,
-        FileCategory.Other
+        FileCategory.Documents, FileCategory.Applications, FileCategory.Executables,
+        FileCategory.Archives, FileCategory.Other
     };
 
     /// <summary>What a file is, from its extension.</summary>
@@ -51,7 +64,17 @@ public static class FileCategories
     }
 
     /// <summary>The folder a category's files are gathered into.</summary>
-    public static string FolderName(FileCategory category) => category.ToString();
+    /// <remarks>
+    /// Two categories share one folder. A shortcut and the program it points
+    /// at are different things to a duplicate scan and the same thing to
+    /// somebody tidying a desktop, so they are kept apart here and put
+    /// together on disk.
+    /// </remarks>
+    public static string FolderName(FileCategory category) => category switch
+    {
+        FileCategory.Executables => nameof(FileCategory.Applications),
+        _ => category.ToString()
+    };
 
     /// <summary>The extensions that make up a category, leading dot included.</summary>
     public static string[] Extensions(FileCategory category) => category switch
@@ -60,6 +83,7 @@ public static class FileCategories
         FileCategory.Videos => VideoExtensions,
         FileCategory.Audio => AudioExtensions,
         FileCategory.Documents => DocumentExtensions,
+        FileCategory.Applications => ApplicationExtensions,
         FileCategory.Executables => ExecutableExtensions,
         FileCategory.Archives => ArchiveExtensions,
         _ => Array.Empty<string>()
@@ -79,6 +103,14 @@ public static class FileCategories
     private static readonly string[] DocumentExtensions =
         { ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt", ".rtf",
           ".odt", ".ods", ".odp", ".csv", ".md", ".epub", ".mobi", ".pages", ".tex", ".xps" };
+
+    /// <summary>
+    /// Shortcuts and links. A desktop is mostly these rather than the
+    /// programs themselves, and with no category of their own they all fell
+    /// into Other.
+    /// </summary>
+    private static readonly string[] ApplicationExtensions =
+        { ".lnk", ".url", ".appref-ms", ".website", ".pif", ".desktop" };
 
     private static readonly string[] ExecutableExtensions =
         { ".exe", ".msi", ".msix", ".appx", ".dll", ".com", ".bat", ".cmd",

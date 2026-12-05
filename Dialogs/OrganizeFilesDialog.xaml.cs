@@ -70,7 +70,7 @@ public partial class OrganizeFilesDialog : Window
         }
 
         TotalsList.ItemsSource = plan.Totals
-            .Select(t => new Total(FileCategories.FolderName(t.Category), $"{t.Count:N0} file(s)"))
+            .Select(t => new Total(t.Folder, $"{t.Count:N0} file(s)"))
             .ToList();
 
         EmptyText.Visibility = Visibility.Collapsed;

@@ -21,10 +21,20 @@ public sealed class OrganizePlan
     public string Folder { get; }
     public IReadOnlyList<OrganizeMove> Moves { get; }
 
-    /// <summary>How many files land in each category, in the usual order.</summary>
-    public IReadOnlyList<(FileCategory Category, int Count)> Totals =>
+    /// <summary>How many files land in each folder, in the usual order.</summary>
+    /// <remarks>
+    /// Counted per destination folder rather than per category, because two
+    /// categories share the Applications folder and the preview promises one
+    /// row per folder that will be made.
+    /// </remarks>
+    public IReadOnlyList<(string Folder, int Count)> Totals =>
         FileCategories.All
-                      .Select(c => (c, Moves.Count(m => m.Category == c)))
+                      .Select(FileCategories.FolderName)
+                      .Distinct(StringComparer.OrdinalIgnoreCase)
+                      .Select(name => (name,
+                                       Moves.Count(m => string.Equals(
+                                           FileCategories.FolderName(m.Category), name,
+                                           StringComparison.OrdinalIgnoreCase))))
                       .Where(pair => pair.Item2 > 0)
                       .ToList();
 }
@@ -34,7 +44,7 @@ public sealed record OrganizeResult(int Moved, IReadOnlyList<string> Failures);
 
 /// <summary>
 /// Sorts a folder's files into one folder per kind: Images, Videos, Audio,
-/// Documents, Executables, Archives, Other.
+/// Documents, Applications, Archives, Other.
 /// </summary>
 /// <remarks>
 /// <para>
