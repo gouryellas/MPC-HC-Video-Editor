@@ -183,7 +183,7 @@
                         <Run Text="Does all encoding, cutting and concatenation. Distributed with this application, in a build configured with --enable-gpl and --enable-version3 and therefore licensed under the GNU GPL v3 or later. The corresponding source and the scripts that produced these binaries are at github.com/BtbN/FFmpeg-Builds."/>
                         <LineBreak/><LineBreak/>
                         <Run Text="Media Player Classic - Home Cinema"  Foreground="{DynamicResource ValueYellow}"/><LineBreak/>
-                        <Run Text="The player this tool drives, via its web interface. GPL v3. Separately installed and separately licensed."/>
+                        <Run Text="The player this tool drives, via its web interface. GPL v3. Separately installed and separately licensed. Written against clsid2's fork, github.com/clsid2/mpc-hc."/>
                         <LineBreak/><LineBreak/>
                         <Run Text="CommunityToolkit.Mvvm"  Foreground="{DynamicResource ValueYellow}"/><LineBreak/>
                         <Run Text="MVVM source generators. MIT license, © .NET Foundation and Contributors."/>

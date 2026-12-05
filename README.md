@@ -6,6 +6,8 @@ Create bookmarks with a hotkey to merge, split, and trim video clips via ffmpeg 
 
 ![The main window showing three bookmarked clips as rows, with their times, lengths and speed sliders, the waveform timeline with a bracket at each end of every cut, and the first and last frame of the selected clip](Assets/screenshots/view-list.png)
 
+**Which MPC-HC.** Every mention of MPC-HC here means [clsid2's fork](https://github.com/clsid2/mpc-hc), the actively maintained one. That is the build this editor is written against.
+
 **Portable.** No installer. Some backup data is stored in appdata, but it still retains its portability.
 
 ## Multiple Views
@@ -255,7 +257,8 @@ between them.
 - **`ffmpeg.exe` and `ffprobe.exe`** beside the executable, in an `ffmpeg\`
   subfolder, or on `PATH` — searched in that order, and validated by running
   them rather than merely found.
-- **MPC-HC** for anything that reads or drives the player.
+- **MPC-HC** ([clsid2's fork](https://github.com/clsid2/mpc-hc)) for anything
+  that reads or drives the player.
 
 ## Building
 
