@@ -2,7 +2,7 @@
 
 <p align="center"><img src="Assets/logo.png" alt="MVE" width="200"></p>
 
-Create bookmarks with a hotkey to merge, split, and trim video clips via ffmpeg with MPC-HC. There are also a lot of other features that allow you to: bulk image convert, bulk image resize, strip audio, convert video, crop video, apply video effects (flip, mute, fade, rotate), extract frame thumbnails, extract image metadata, export clips as gifs, create custom anchors for filename tags, create explorer shortcuts, create and manage playlists, customize the look and view, and more.
+Create bookmarks with a hotkey to merge, split, and trim video clips via ffmpeg with MPC-HC. There are also a lot of other features that allow you to: compress video to a target size, add a watermark, remove silences, strip audio, strip metadata, convert video, crop video, apply video effects (flip, mute, fade, rotate), extract frame thumbnails, export clips as gifs, bulk image convert, bulk image resize, bulk image rotate, sort a folder of images into sets, organize a folder by file type, rename a folder by your own rules, find duplicate files, extract image metadata, create custom anchors for filename tags, create explorer shortcuts, create and manage playlists, rebind every key, customize the look and view, and more.
 
 ![The main window showing three bookmarked clips as rows, with their times, lengths and speed sliders, the waveform timeline with a bracket at each end of every cut, and the first and last frame of the selected clip](Assets/screenshots/view-list.png)
 
@@ -46,7 +46,10 @@ executable — so delete-and-unpack upgrades carry over, and a deliberately fres
 copy stays fresh.
 
 <details>
-<summary>Settings, in five tabs</summary>
+<summary>Settings, in seven tabs</summary>
+
+**Keybindings** rebinds every action, and **Advanced** puts every setting in the
+program on one page. The five below have their own screenshots.
 
 <table>
 <tr>
@@ -115,29 +118,69 @@ Output filenames use the active **naming tag** — `vacation.mp4` →
 **Video**
 
 - **Merge** — the checked cuts, all of them, or files you pick when nothing is
-  loaded. Always available.
+  loaded. Always available. Files picked from Explorer are listed in the
+  bookmarks area with a step tracker, and are written to your Save-to folder.
 - **Split** — one clip per cut.
 - **Crop** — drag the area to keep on a still frame, per cut or across a whole
   video.
 - **Convert files to MP4…** — several files at once.
-- **Export as chapters…** — one file with the cuts as chapter marks, streams
-  copied, so it is lossless.
+- **Compress to size…** — pick videos and a target of 10, 25, 50 or 100 MB, or
+  your own. Each is re-encoded to fit under it, shrinking the picture only if it
+  has to. Videos already under the size are left alone.
+- **Add watermark…** — text or an image, in a corner or the centre, with its own
+  size and transparency. Sizes are a share of the picture, so one setting suits
+  videos of any size.
+- **Remove silences…** — finds the silent stretches and writes a copy without
+  them. You set how quiet counts as silent, how long a silence must be, and how
+  much padding to keep either side.
+- **Export as chapters…** (Bookmarks ▸ Edit) — one file with the cuts as chapter
+  marks, streams copied, so it is lossless.
 
 **Audio**
 
 - **Strip audio…** — an MP3, a silent copy of the video, or both. The silent
   copy is not re-encoded. The source is untouched.
 
+**Files**
+
+- **Find duplicates…** — pick a folder, optionally with subfolders, and scan by
+  kind: images, videos, audio, documents, executables, or everything. Deep scan
+  looks harder and takes longer. It can also report folders sharing a name. The
+  steps show as a checklist that rules each one through as it finishes, the step
+  under way can be skipped, and every result says how sure it is.
+- **Organize files…** — sorts a folder into one folder per kind: Images, Videos,
+  Audio, Documents, Applications, Archives, Other. Shortcuts and programs both
+  land in Applications.
+- **Rename files…** — pick a folder and apply naming rules to all of it. Simple
+  does the basic tidying: lower case, odd characters removed, spaces closed up.
+  Custom builds rules and conditions of your own, saved for reuse. Three match
+  modes: **Precise** is exact, **Variant** matches "wave" to "waves", "waved"
+  and "waving", **Irregular** matches "go" to "goes", "going", "gone" and
+  "went". Regex is supported if you turn it on.
+- **Strip metadata…** — writes copies of videos and photos without their hidden
+  details: location, camera, dates, titles and comments. Nothing is re-encoded.
+  The original can be deleted afterwards, following your delete settings.
+
 **Images**
 
 - **Save the frame on screen…** — the current frame as a full-size PNG.
 - **Save thumbnails…** — a frame every *n* seconds, as separate images or one
   tiled sheet.
-- **Export cuts as GIF / WebP…** — each checked cut as an animation, no sound.
-  Frame rate and width decide the size.
+- **Export bookmarks as GIF / WebP…** — each checked cut as an animation, no
+  sound. Frame rate and width decide the size.
 - **Image conversion** — PNG, JPG, JPEG, BMP, GIF, TIFF, ICO.
 - **Resize images…** — standard sizes from VGA to 4K, or your own, fitting
   inside, filling and cropping, or stretching.
+- **Rotate images…** — turns a batch the same way, a quarter or a half turn.
+- **Sort images…** — groups a jumbled folder into sets of similar pictures and
+  renames them so name order is set order. Pictures are ordered by the time they
+  were taken, not by filename. The grouping is shown before anything is renamed
+  and can be corrected: drag a set onto another to join them, drag a picture
+  between sets, right-click a picture to start a new set there. A sensitivity
+  slider sets how readily a set is broken, and an offset moves every boundary by
+  a number of pictures. ▶ on a set header runs that one set on its own. Each set
+  can go in a folder of its own, or you can ignore the grouping and number the
+  whole folder in one run. It does not always succeed.
 - **Image info…** — dimensions, camera and EXIF, plus PNG text chunks and the
   generation settings written by ComfyUI and A1111.
 
@@ -154,6 +197,12 @@ editor: your toolbar above, every available action below, drag between the two
 or double-click. Spacers, an expander and row breaks sit with the actions. A
 button added in a later release waits there rather than appearing on a toolbar
 you have arranged. **Reset toolbar order** puts it back.
+
+Every action can go on the toolbar, the newer ones included — Compress to size,
+Add watermark, Remove silences, Strip metadata, Find duplicates, Rename files,
+Organize files, Rotate images, Sort images and Processing order. Your folder
+shortcuts can go there too; they keep the folder icon and the shortcut's name
+even with small buttons on.
 
 **Change button colors** paints each family — video, audio, images, everything
 else — a colour, the theme's colour, or none. **Small button icons** (Settings)
@@ -195,7 +244,8 @@ status bar; dialogs are kept for destructive actions, real failures and input.
 ## Files and folders
 
 - **Save to:** — where merge, split, convert and strip audio write. Follows the
-  video's folder until you pick one, then holds for the session.
+  video's folder until you pick one, then holds for the session. **Working
+  directory** sets it to the folder the loaded video came from.
 - **Quick save:** — used only by the one-click save button on each row.
   Persisted.
 - **Quick save shortcuts** (File menu) point Quick save at a folder.
@@ -210,15 +260,21 @@ status bar; dialogs are kept for destructive actions, real failures and input.
 
 Reads `.pls`, `.m3u8` and `.m3u` from the playlist folder.
 
-- **Load playlist…** starts the first entry that still exists and hands the whole
-  list to the player. An empty playlist, or one whose files are all gone, is not
-  loaded.
+- **Load playlist…** makes that playlist the active one in the editor. It does
+  not open a video in MPC-HC. The active playlist is where **Add current video**
+  and **+ to playlist** send things.
+- **Open all** loads the whole playlist into MPC-HC's own queue, missing entries
+  notwithstanding, and plays the first video.
 - Each playlist expands to its videos. **View playlist content** opens the file
   in a text editor.
-- **Add current video** appends to the loaded playlist, or asks which one.
+- **Add current video** appends to the active playlist, or asks which one.
+  **Add files…** takes files you pick in Explorer. **Add selected clips to…**
+  sends the clips you have just processed straight to a playlist of your choice.
 - **Find moved files…** repoints entries whose files have moved; **Remove missing
   entries** drops the ones that are gone. Entries on a disconnected drive are
   left alone either way.
+- Dropping a playlist onto the window loads it, and asks whether to add its
+  videos to MPC-HC as well.
 
 ---
 
@@ -228,15 +284,41 @@ Reads `.pls`, `.m3u8` and `.m3u` from the playlist folder.
   manage them here; **Settings ▸ Output** also has a filename template with
   variables for the clip number, start, end and length.
 - **Themes** — five, light and dark, applied as you pick them.
+- **UI scale** — 75% to 200%.
 - **Output** — container, quality, H.264 encoder, fade length, and loudness
   evening-out across clips (EBU R128).
+- **Cut accuracy** — **Fast** copies without re-encoding, **Precise** cuts
+  exactly on the marked frame, and **Smart** does both: it starts where you
+  marked but re-encodes only the first second or two and copies the rest. Nearly
+  as fast as Fast, nearly as accurate as Precise. Smart is the default, and
+  applies to H.264 video — anything else, or a cut carrying crop, flip, speed,
+  fade or mute, is re-encoded in full as before.
+- **Translations** — foreign words in filenames are turned into English when a
+  file is named or renamed. Spanish, Russian and French lists download under
+  **Settings ▸ Output**. A word that is already English is left alone.
 - **Cleanup** — what happens to the source and the bookmark file afterwards.
   **Delete files to the Recycle Bin** is on by default and covers every deletion,
   including the automatic ones. Volumes without a Recycle Bin delete outright.
 - **Player** — web interface port, polling speed, ffmpeg folder.
 - **Running** — as an ordinary window or in the notification area, and whether a
   second launch opens a second copy.
-- **Help ▸ Check for updates** asks GitHub whether a newer release exists.
+- **Settings ▸ Advanced** — every setting in the program on one page.
+- **Help ▸ About** lists every release with its notes; **Help ▸ Licenses** is
+  separate. **Help ▸ Check for updates** asks GitHub whether a newer release
+  exists.
+
+Setting something from a menu leaves the menu open rather than closing it.
+
+## Keybindings
+
+**Settings ▸ Keybindings** rebinds every action in the program. Click the globe
+beside an action to make that one global, so it fires while another window has
+focus.
+
+A key can be set from four places and each refuses what the others have taken —
+another action, the timestamp hotkey, or the window's own undo and redo.
+**Prevent duplicate MPC-HC keybind** covers every binding rather than only the
+global ones, since MPC-HC hears its own global keys from behind this window.
 
 ## Hotkey
 
@@ -273,15 +355,23 @@ dotnet build -c Release
 
 ```
 Dialogs/     Settings, CustomizeToolbar, ButtonColors, Crop, Thumbnails,
-             ResizeImages, ConvertImages, ImageInfo, ExportAnimation,
-             StripAudio, DetectBookmarks, RenameFile, Conflict, and the rest
-Helpers/     Converters, FileNameRules, NameTemplate, PortablePaths,
-             RecycleBin, TimelineRanges, ToolbarRowPanel, UndoHistory
-Models/      Bookmark, EditSession, HotkeyBinding, ShortcutEntry, SuffixEntry,
-             ToolbarItem, WindowPlacement
-Services/    Bookmark, BookmarkDetection, ButtonColors, Ffmpeg, Hotkey,
-             ImageConversion, ImageMetadata, MpcHc, Playlist, ScreenFit,
-             Settings, Theme, Thumbnail, Toast, TrayIcon, UpdateCheck
+             ResizeImages, RotateImages, ConvertImages, SortImages,
+             OrganizeFiles, BulkRename, RenameWords, RuleTest, Duplicates,
+             Compress, Watermark, RemoveSilences, ImageInfo, ExportAnimation,
+             StripAudio, DetectBookmarks, ProcessingOrder, CaptureHotkey,
+             About, Diagnostics, RenameFile, Conflict, and the rest
+Helpers/     Converters, Diagnostics, FileNameRules, NameTemplate,
+             PortablePaths, RecycleBin, ShellIcons, TimelineRanges,
+             ToolbarRowPanel, UiScale, UndoHistory
+Models/      BindableAction, Bookmark, EditSession, HotkeyBinding,
+             MergeFileItem, ShortcutEntry, SuffixEntry, ToolbarItem,
+             WindowPlacement
+Services/    Bookmark, BookmarkDetection, ButtonColors, Changelog,
+             DuplicateScanner, FFmpeg, FileCategories, FileOrganizer,
+             FilenameRules, Hotkey, ImageConversion, ImageMetadata,
+             MetadataStripper, MpcHc, Playlist, SceneSorter, ScreenFit,
+             Settings, Theme, Thumbnail, Toast, Translations, TrayIcon,
+             UpdateCheck
 ViewModels/  MainViewModel — all commands and menu enablement
 Views/       MainWindow, MinimalWindow, ToastWindow
 ```
