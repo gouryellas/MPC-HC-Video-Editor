@@ -1517,9 +1517,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// effect: the user asked to be shown this window, and that is what showing
     /// it costs. A windowed player is left exactly as it is.
     ///
-    /// None of which applies to a minimized window. Then X dismisses the
-    /// overlay and stops there — no window goes up, so the player keeps its
-    /// fullscreen and the one put away stays put away.
+    /// A minimized window is restored like any other. X is the user asking for
+    /// this window, and a window that was minimized earlier is still the window
+    /// they are asking for — leaving it in the taskbar made X look like it had
+    /// done nothing but take the overlay away.
     ///
     /// <see cref="AutoSwitchViews"/> is left alone — X means "full window now",
     /// not "stop switching views from now on", and the setting is the user's to
@@ -1531,18 +1532,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ShowFullView()
     {
-        // Minimized, so X means only what it says on the overlay: take this
-        // away. The window was deliberately put out of sight and stays there,
-        // and the player keeps its fullscreen — leaving fullscreen is a cost
-        // paid to give this window somewhere to be seen, and there is no
-        // window going up to need it.
-        if (WindowMinimized)
-        {
-            _lastMpcFocused = _mpc.IsForeground();
-            RestoreFullView(activate: false);
-            return;
-        }
-
         _mpc.ExitFullscreen();
         _lastMpcFocused = _mpc.IsForeground();
 

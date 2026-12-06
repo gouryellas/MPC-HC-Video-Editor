@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
@@ -21,6 +22,17 @@ namespace MpcHcVideoEditor.Views;
 public partial class MainWindow : Window
 {
     private MainViewModel? _vm;
+
+    /// <summary>
+    /// Brings a minimized window back to whatever it was before — maximized
+    /// if it was maximized, normal if it was normal. WPF has no equivalent.
+    /// </summary>
+    private const int SwRestore = 9;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(
+        System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     // ------------------------------------------------------------------
     // Rearranging the toolbar
@@ -658,8 +670,14 @@ public partial class MainWindow : Window
         // Only out of Minimized. Setting Normal unconditionally also took a
         // maximized window out of maximized, so coming back from the player
         // quietly resized the window the user had left filling the screen.
+        //
+        // Through SW_RESTORE rather than WindowState, because a window
+        // minimized while maximized has to come back maximized. WPF cannot
+        // express that — Normal is the only way out of Minimized it offers,
+        // and it takes the maximized state with it. Windows remembers what the
+        // window was before it went down, and SW_RESTORE is how to ask for it.
         if (activate && WindowState == WindowState.Minimized)
-            WindowState = WindowState.Normal;
+            ShowWindow(new WindowInteropHelper(this).Handle, SwRestore);
 
         if (activate) RaiseToFront();
     }
