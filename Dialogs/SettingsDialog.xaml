@@ -213,7 +213,7 @@
                                 <ComboBox x:Name="ThemeCombo" Padding="6,4"
                                           SelectionChanged="Theme_Changed"/>
                                 <TextBlock Style="{StaticResource Hint}"
-                                           Text="Changes the whole interface immediately, along with the window and notification-area icons. Cancel restores the previous theme."/>
+                                           Text="Changes the whole interface immediately, along with the window and notification-area icons."/>
 
                                 <CheckBox x:Name="FollowSystemThemeCheck" Margin="0,12,0,0"
                                           Checked="FollowSystemTheme_Changed" Unchecked="FollowSystemTheme_Changed"
@@ -290,6 +290,16 @@
                                              Content="Allow multiple instances"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="22,0,0,0"
                                            Text="Each copy runs independently. This only ever counts copies started from this same install folder — a portable copy in a different folder is never affected either way."/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="File &gt; Open" Style="{StaticResource Heading}"/>
+                                <CheckBox x:Name="OpenPlaysCheck"
+                                          Content="Opens the video in MPC-HC as well"/>
+                                <TextBlock Style="{StaticResource Hint}"
+                                           Text="This determines if the selected video will be played in MPC-HC, in addition to loading it in the editor. Unchecked and the video will only be loaded."/>
                             </StackPanel>
                         </Border>
 
@@ -965,7 +975,7 @@
             <!-- IsCancel alone: it sets DialogResult to false and closes the
                  window by itself. A Click handler doing the same would set
                  DialogResult twice, the second time on a closed window. -->
-            <Button Content="Cancel" Width="90" IsCancel="True"/>
+            <Button Content="Close" Width="90" IsCancel="True"/>
             <Button x:Name="SaveButton" Content="Save" Width="90" IsDefault="True" Click="Save_Click"
                     Background="{DynamicResource PrimaryButton}" BorderBrush="{DynamicResource PrimaryButtonBorder}" Foreground="{DynamicResource OnAccent}"/>
         </StackPanel>

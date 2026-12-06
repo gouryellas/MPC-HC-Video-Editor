@@ -9375,10 +9375,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 LoadPlaylist(path);
                 break;
             default:
-                // Treat anything else as a video — launch it in
-                // MPC-HC so it actually starts playing, then load
-                // metadata + bookmarks into the editor.
-                _mpc.LaunchVideo(path);
+                // Treat anything else as a video. The player is handed it
+                // first, so it is already starting while the editor reads
+                // the length and the bookmarks — unless the setting says to
+                // load it here and leave the player where it is.
+                if (_settings.Current.OpenPlaysInPlayer) _mpc.LaunchVideo(path);
                 await LoadVideoAsync(path);
                 break;
         }
@@ -9413,7 +9414,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        _mpc.LaunchVideo(path);
+        if (_settings.Current.OpenPlaysInPlayer) _mpc.LaunchVideo(path);
         await LoadVideoAsync(path);
     }
 
@@ -9982,6 +9983,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         s.FlatButtonIcons = dlg.FlatButtonIcons;
         s.ToastSeconds = dlg.ToastSeconds;
         s.CheckForUpdates = dlg.CheckForUpdates;
+        s.OpenPlaysInPlayer = dlg.OpenPlaysInPlayer;
 
         // Captured before the assignment: turning the waveform back on needs
         // to know it was off, since nothing was decoded for it while it was.
@@ -10002,18 +10004,27 @@ public partial class MainViewModel : ObservableObject, IDisposable
         s.OverlayOpacity = dlg.OverlayOpacity;
         s.UiScale = dlg.UiScale;
 
-        // Replaced whole: a binding cleared on the page has to disappear from
-        // the file, which merging would never do.
-        var bindingsChanged =
-            s.Keybindings.Count != dlg.Keybindings.Count ||
-            dlg.Keybindings.Any(p => !s.Keybindings.TryGetValue(p.Key, out var had) || had != p.Value);
-        s.Keybindings = new Dictionary<string, string>(dlg.Keybindings, StringComparer.Ordinal);
+        // Only when Save was pressed. Every other setting writes as it is
+        // touched, but a keybinding is captured by pressing a key and a set
+        // half-rebound should not reach the file on the strength of somebody
+        // ticking a checkbox on another tab.
+        var bindingsChanged = false;
 
-        if (!s.GlobalKeybindings.OrderBy(x => x, StringComparer.Ordinal)
-                .SequenceEqual(dlg.GlobalKeybindings.OrderBy(x => x, StringComparer.Ordinal)))
+        if (dlg.SaveKeybindings)
         {
-            s.GlobalKeybindings = new List<string>(dlg.GlobalKeybindings);
-            bindingsChanged = true;
+            // Replaced whole: a binding cleared on the page has to disappear
+            // from the file, which merging would never do.
+            bindingsChanged =
+                s.Keybindings.Count != dlg.Keybindings.Count ||
+                dlg.Keybindings.Any(p => !s.Keybindings.TryGetValue(p.Key, out var had) || had != p.Value);
+            s.Keybindings = new Dictionary<string, string>(dlg.Keybindings, StringComparer.Ordinal);
+
+            if (!s.GlobalKeybindings.OrderBy(x => x, StringComparer.Ordinal)
+                    .SequenceEqual(dlg.GlobalKeybindings.OrderBy(x => x, StringComparer.Ordinal)))
+            {
+                s.GlobalKeybindings = new List<string>(dlg.GlobalKeybindings);
+                bindingsChanged = true;
+            }
         }
         s.OverlayClickable = dlg.OverlayClickable;
         s.MaxHistory = dlg.MaxHistory;

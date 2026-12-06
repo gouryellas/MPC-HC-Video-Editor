@@ -298,6 +298,7 @@ public partial class SettingsDialog
             Flag("CompletionSound", CompletionSoundCheck),
             Flag("UseChapterNames", UseChapterNamesCheck),
             Flag("CheckForUpdates", CheckForUpdatesCheck),
+            Flag("OpenPlaysInPlayer", OpenPlaysCheck),
             Number("RecentVideos", MaxHistoryBox, 1, 50, "0"),
 
             // Output

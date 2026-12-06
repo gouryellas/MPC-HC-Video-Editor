@@ -89,6 +89,15 @@ public partial class SettingsDialog
         Closed += (_, _) => StopSavedTimer();
     }
 
+    /// <summary>
+    /// Records that the page is saved, without the button changing colour.
+    /// </summary>
+    /// <remarks>
+    /// For the saves that happen by themselves. Green is a confirmation of a
+    /// press, and there was no press.
+    /// </remarks>
+    private void MarkSavedQuietly() => _savedSnapshot = Snapshot();
+
     /// <summary>Called by Save once the values are applied.</summary>
     private void MarkSaved()
     {

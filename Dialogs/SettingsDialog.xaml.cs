@@ -11,12 +11,12 @@ namespace MpcHcVideoEditor.Dialogs;
 /// The File ▸ Settings window.
 /// </summary>
 /// <remarks>
-/// Edits a copy and only writes back on Save, so Cancel really does cancel —
-/// including the view-switching toggle, which has a visible side effect the
-/// moment it is applied. The caller reads the properties below and pushes them
-/// into <see cref="SettingsService"/>; the dialog itself never saves, which
-/// keeps persistence and the ViewModel's own reaction to a changed setting in
-/// one place.
+/// Writes as you go: touching a control reads the page into the properties
+/// below and hands them to the caller, which pushes them into
+/// <see cref="SettingsService"/>. The dialog itself never saves, which keeps
+/// persistence and the ViewModel's own reaction to a changed setting in one
+/// place. Keybindings are the exception and wait for the Save button — see
+/// SettingsDialog.AutoSave.cs.
 ///
 /// Numeric fields are validated on Save rather than while typing. Rejecting
 /// keystrokes makes a box that cannot be cleared and retyped, and every value
@@ -100,6 +100,9 @@ public partial class SettingsDialog : Window
 
     /// <summary>Whether the startup update check runs.</summary>
     public bool CheckForUpdates { get; private set; }
+
+    /// <summary>Whether opening a video also starts it in the player.</summary>
+    public bool OpenPlaysInPlayer { get; private set; }
 
     /// <summary>Whether ranges are named, and the names shown for editing.</summary>
     public bool UseChapterNames { get; private set; }
@@ -229,6 +232,7 @@ public partial class SettingsDialog : Window
         ShowSeekbarWaveform = current.ShowSeekbarWaveform;
         ToastSeconds = current.ToastSeconds;
         CheckForUpdates = current.CheckForUpdates;
+        OpenPlaysInPlayer = current.OpenPlaysInPlayer;
         UseChapterNames = current.UseChapterNames;
         RememberSaveToFolder = current.RememberSaveToFolder;
         RunMode = current.RunMode;
@@ -267,6 +271,7 @@ public partial class SettingsDialog : Window
         ShowSeekbarCheck.IsChecked = current.ShowSeekbar;
         ShowSeekbarWaveformCheck.IsChecked = current.ShowSeekbarWaveform;
         CheckForUpdatesCheck.IsChecked = current.CheckForUpdates;
+        OpenPlaysCheck.IsChecked = current.OpenPlaysInPlayer;
         UseChapterNamesCheck.IsChecked = current.UseChapterNames;
         RememberSaveToCheck.IsChecked = current.RememberSaveToFolder;
 
@@ -366,6 +371,7 @@ public partial class SettingsDialog : Window
 
         BuildKeybindingList(current.Keybindings, current.GlobalKeybindings);
         TrackSaveState();
+        TrackAutoSave();
     }
 
     private void ShowUiScale() =>
@@ -556,14 +562,35 @@ public partial class SettingsDialog : Window
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {
-        // Validate the typed fields before committing anything, so a rejected
-        // value leaves the whole dialog as it was rather than half-applied.
-        if (!TryReadInt(PortBox, "web interface port", 1, 65535, out var port)) return;
-        if (!TryReadInt(MaxHistoryBox, "recent videos count", 1, 50, out var history)) return;
-        if (!TryReadDouble(ToastSecondsBox, "toast duration", 0.5, 10.0, out var toastSeconds)) return;
+        if (Commit(fromSaveButton: true)) PlaySaveClick((FrameworkElement)sender);
+    }
+
+    /// <summary>
+    /// Reads the page into the properties above and hands them to the caller.
+    /// </summary>
+    /// <param name="fromSaveButton">
+    /// True for the Save button, which also commits the keybindings and says
+    /// so on the button. False for the saves that happen by themselves, which
+    /// leave the keybindings alone — see <see cref="SaveKeybindings"/>.
+    /// </param>
+    /// <remarks>
+    /// A typed field that does not parse is complained about when Save was
+    /// pressed, because somebody asked for the save and deserves to know it
+    /// did not happen. An automatic save keeps the last good value for that
+    /// one field and writes the rest: the alternative is a box reading 8 on
+    /// the way to 8080 holding every other setting on the page hostage, or a
+    /// complaint nobody asked for every time the pointer leaves it.
+    /// </remarks>
+    private bool Commit(bool fromSaveButton)
+    {
+        var loud = fromSaveButton;
+
+        if (!TryReadInt(PortBox, "web interface port", 1, 65535, loud, MpcWebInterfacePort, out var port)) return false;
+        if (!TryReadInt(MaxHistoryBox, "recent videos count", 1, 50, loud, MaxHistory, out var history)) return false;
+        if (!TryReadDouble(ToastSecondsBox, "toast duration", 0.5, 10.0, loud, ToastSeconds, out var toastSeconds)) return false;
         // Zero is allowed: it is how the box says "no fade", and it agrees with
         // what the Fade button does when it turns one off.
-        if (!TryReadDouble(FadeSecondsBox, "fade length", 0, 10.0, out var fadeSeconds)) return;
+        if (!TryReadDouble(FadeSecondsBox, "fade length", 0, 10.0, loud, FadeSeconds, out var fadeSeconds)) return false;
 
         VideoFormatKey = (FormatCombo.SelectedItem as VideoFormats.Format)?.Key
                          ?? VideoFormats.Default.Key;
@@ -576,6 +603,7 @@ public partial class SettingsDialog : Window
         ShowSeekbar = ShowSeekbarCheck.IsChecked == true;
         ShowSeekbarWaveform = ShowSeekbarWaveformCheck.IsChecked == true;
         CheckForUpdates = CheckForUpdatesCheck.IsChecked == true;
+        OpenPlaysInPlayer = OpenPlaysCheck.IsChecked == true;
         UseChapterNames = UseChapterNamesCheck.IsChecked == true;
         RememberSaveToFolder = RememberSaveToCheck.IsChecked == true;
 
@@ -635,14 +663,31 @@ public partial class SettingsDialog : Window
 
         FollowSystemTheme = FollowSystemThemeCheck.IsChecked == true;
 
-        // Applied, and the window stays up. What was saved is now what Cancel
-        // and closing go back to.
+        // Applied, and the window stays up. What was saved is now what
+        // closing goes back to.
+        SaveKeybindings = fromSaveButton;
         Saved?.Invoke();
+
         _originalThemeKey = ThemeKey;
         _originalFollowSystemTheme = FollowSystemTheme;
         _originalUiScale = UiScale;
-        MarkSaved();
-        PlaySaveClick((FrameworkElement)sender);
+
+        if (fromSaveButton)
+        {
+            _keybindingsDirty = false;
+            ShowSaveForTab();
+            MarkSaved();
+        }
+        else
+        {
+            // The page is now what was saved, which is all an automatic save
+            // has to record. MarkSaved would also walk the tree a second
+            // time, light the button green and hold a timer for three
+            // seconds — for a button that is not on screen.
+            MarkSavedQuietly();
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -859,21 +904,27 @@ public partial class SettingsDialog : Window
         RefreshDetectedPort();
     }
 
-    private bool TryReadInt(TextBox box, string what, int min, int max, out int value)
+    private bool TryReadInt(TextBox box, string what, int min, int max,
+                           bool loud, int fallback, out int value)
     {
         if (int.TryParse(box.Text?.Trim(), NumberStyles.Integer, CultureInfo.CurrentCulture, out value)
             && value >= min && value <= max)
             return true;
 
+        if (!loud) { value = fallback; return true; }
+
         Complain(box, what, $"{min} and {max}");
         return false;
     }
 
-    private bool TryReadDouble(TextBox box, string what, double min, double max, out double value)
+    private bool TryReadDouble(TextBox box, string what, double min, double max,
+                              bool loud, double fallback, out double value)
     {
         if (double.TryParse(box.Text?.Trim(), NumberStyles.Float, CultureInfo.CurrentCulture, out value)
             && value >= min && value <= max)
             return true;
+
+        if (!loud) { value = fallback; return true; }
 
         Complain(box, what, $"{min} and {max}");
         return false;

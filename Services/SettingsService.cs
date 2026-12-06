@@ -400,6 +400,19 @@ public class AppSettings
     /// </remarks>
     public bool CheckForUpdates { get; set; } = true;
 
+    /// <summary>
+    /// Whether opening a video also starts it playing in MPC-HC.
+    /// </summary>
+    /// <remarks>
+    /// On by default, which is what the program has always done: Open hands
+    /// the file to the player and loads it here at the same time. Off loads
+    /// it here only — the editor reads its length and bookmarks and leaves
+    /// the player alone, which is what somebody preparing a cut list away
+    /// from the video wants, and what somebody already watching something
+    /// else wants rather more.
+    /// </remarks>
+    public bool OpenPlaysInPlayer { get; set; } = true;
+
     /// <summary>How long a toast holds before fading, in seconds.</summary>
     public double ToastSeconds { get; set; } = 2.2;
 
