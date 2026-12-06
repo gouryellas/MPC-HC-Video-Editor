@@ -113,7 +113,7 @@
         <Border Background="{DynamicResource PanelBackground}" CornerRadius="4"
                 Padding="10,8" Margin="0,14,0,0">
             <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}" FontSize="12"
-                       Text="Sizes are a share of the picture, so one setting suits files of any size. Every file you picked gets the same mark, and is written as a new copy in your output format — the originals are not changed."/>
+                       Text="Files are written as a new copy. The originals will be untouched unless you select them for deletion."/>
         </Border>
 
         <TextBlock x:Name="ErrorText" Foreground="{DynamicResource ValueRed}" TextWrapping="Wrap"

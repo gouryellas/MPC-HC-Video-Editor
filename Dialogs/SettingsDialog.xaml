@@ -252,8 +252,6 @@
                                                VerticalAlignment="Center" MinWidth="44"/>
                                     <Button Grid.Column="2" Content="100%" Click="ResetUiScale_Click"/>
                                 </Grid>
-                                <TextBlock Style="{StaticResource Hint}"
-                                           Text="Makes the whole program larger or smaller."/>
                             </StackPanel>
                         </Border>
 
@@ -261,15 +259,9 @@
                             <StackPanel>
                                 <TextBlock Text="Seekbar" Style="{StaticResource Heading}"/>
                                 <CheckBox x:Name="ShowSeekbarCheck" Content="Show seekbar"/>
-                                <TextBlock Style="{StaticResource Hint}"
-                                           Text="The timeline, the playback position, and the time either side of it. Off removes the whole strip; the cut list and the player itself still work exactly as before."/>
-
                                 <CheckBox x:Name="ShowSeekbarWaveformCheck" Margin="22,10,0,0"
                                           IsEnabled="{Binding IsChecked, ElementName=ShowSeekbarCheck}"
                                           Content="Show the waveform behind it"/>
-                                <TextBlock Style="{StaticResource Hint}" Margin="22,0,0,0"
-                                           Text="Decoded from the audio track once per video. Only asked about while the seekbar above is shown — with the bar hidden there is nothing for it to sit behind."/>
-
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
                                            Text="Right-click the seekbar, or see Options, for its colors and how a bookmark's start and end are marked on it."/>
                             </StackPanel>
@@ -294,12 +286,10 @@
                                 <TextBlock Text="Instances" Style="{StaticResource Heading}"/>
                                 <RadioButton x:Name="InstanceSingle" GroupName="Instances"
                                              Content="Only allow one instance"/>
-                                <TextBlock Style="{StaticResource Hint}" Margin="22,0,0,6"
-                                           Text="Starting the program again brings the running copy to the front instead of opening a second one."/>
                                 <RadioButton x:Name="InstanceMultiple" GroupName="Instances"
                                              Content="Allow multiple instances"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="22,0,0,0"
-                                           Text="Each copy runs independently. This only ever counts copies started from this same install folder — a portable copy in a different folder is never affected either way. Applies the next time the program is started; it does not change whether an already-running copy is currently holding the lock."/>
+                                           Text="Each copy runs independently. This only ever counts copies started from this same install folder — a portable copy in a different folder is never affected either way."/>
                             </StackPanel>
                         </Border>
 
@@ -328,8 +318,6 @@
 
                                 <CheckBox x:Name="CompletionSoundCheck" Margin="0,12,0,0"
                                           Content="Play a sound when an operation finishes"/>
-                                <TextBlock Style="{StaticResource Hint}"
-                                           Text="Plays the classic Windows 'tada' chime after a successful operation. A failed operation plays Windows' error sound instead, with or without this ticked."/>
                             </StackPanel>
                         </Border>
 
@@ -342,9 +330,6 @@
                                           Unchecked="ChapterNames_Changed"/>
                                 <TextBlock Style="{StaticResource Hint}"
                                            Text="Names each range as it is created — Chapter 1, Chapter 2, and so on — and shows the name on its row for editing. Rename any of them to whatever you like; renaming one does not disturb the rest, and deleting a range renumbers only the names this program assigned."/>
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
-                                           Foreground="{DynamicResource StatusWarn}"
-                                           Text="Turning this off clears the names — including any you typed yourself. The names are what the chapter export titles each chapter with, so an export made with this off falls back to numbering."/>
                             </StackPanel>
                         </Border>
 
@@ -354,9 +339,9 @@
                                 <CheckBox x:Name="CheckForUpdatesCheck"
                                           Content="Check for a new version at startup"/>
                                 <TextBlock Style="{StaticResource Hint}"
-                                           Text="Asks GitHub once, as the program starts, whether a newer release has been published, and says so if there is one. It reads a version number and nothing else: nothing is downloaded, nothing installs itself, and the notice only points you at the releases page."/>
+                                           Text="Asks GitHub once, as the program starts, whether a newer release has been published, and says so if there is one. It reads a version number and nothing else."/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
-                                           Text="Turn this off and the program never contacts GitHub on its own. Help ▸ Check for updates still works whenever you ask for it."/>
+                                           Text="If you have this turned off, you can still manually check for updates using Help ▸ Check for updates."/>
                             </StackPanel>
                         </Border>
 
@@ -404,7 +389,7 @@
                                 <RadioButton x:Name="QualityHigh" GroupName="Quality"
                                              Content="High quality — slowest"/>
                                 <TextBlock Style="{StaticResource Hint}"
-                                           Text="Only applies where video is actually re-encoded: a flip, a speed change, a convert, or a container that cannot hold H.264. A plain merge to MP4 copies its segments and ignores this entirely."/>
+                                           Text="Only applies where video is actually re-encoded: a flip, a speed change, a convert, or a container that cannot hold H.264."/>
                             </StackPanel>
                         </Border>
 
@@ -526,9 +511,6 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
-                                <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
-                                           Text="Whatever the pattern produces is still put through the filename rules: spaces become dashes, and anything Windows will not accept in a filename — a colon, slash or asterisk — is removed. A clip's number, start, end and length are left out of names for whole-file operations like Convert, which have no single clip to describe. A misspelled variable is left as you typed it, so it shows up in the filename rather than vanishing."/>
-
                                 <Button Content="Reset to default" Click="ResetNameTemplate_Click"
                                         HorizontalAlignment="Left" Margin="0,10,0,0" Padding="10,4"/>
                             </StackPanel>
@@ -616,7 +598,7 @@
                                 <RadioButton x:Name="VideoAlways" GroupName="Video"
                                              Content="Delete the original video file without asking"/>
                                 <TextBlock Style="{StaticResource Hint}"
-                                           Text="Applies to merge, trim, split and convert. Only ever to a file the operation actually consumed successfully, and never to a file it just wrote."/>
+                                           Text="Applies to merge, trim, split, and convert."/>
                             </StackPanel>
                         </Border>
 
@@ -629,18 +611,16 @@
                                              Content="Ask whether to delete the bookmarks file"/>
                                 <RadioButton x:Name="CsvAlways" GroupName="Csv"
                                              Content="Delete the bookmarks file without asking"/>
-                                <TextBlock Style="{StaticResource Hint}"
-                                           Text="Applies to merge, trim and split — the operations that consume the bookmark list. Convert has no bookmarks of its own and never touches it."/>
                             </StackPanel>
                         </Border>
 
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
-                                <TextBlock Text="Where deleted files go" Style="{StaticResource Heading}"/>
+                                <TextBlock Text="Deletion handling" Style="{StaticResource Heading}"/>
                                 <CheckBox x:Name="RecycleBinCheck"
                                           Content="Delete files to the Recycle Bin"/>
                                 <TextBlock Style="{StaticResource Hint}"
-                                           Text="On: deletions can be undone from the Recycle Bin. On a volume that has no Recycle Bin — a network share, most removable media — the file is removed outright anyway, because leaving it would be worse than the deletion you asked for."/>
+                                           Text="This simply sets what happens to the video and bookmark file after an operation completes."/>
                                 <TextBlock x:Name="RecycleBinWarning" Style="{StaticResource Hint}"
                                            Foreground="{DynamicResource StatusWarn}" FontWeight="SemiBold"
                                            Text="Off: files are deleted permanently and cannot be recovered. This applies to the two settings above as well, which delete without asking."/>
@@ -756,12 +736,6 @@
                                 <TextBlock Text="Clicking" Style="{StaticResource Heading}"/>
                                 <CheckBox x:Name="OverlayClickableCheck"
                                           Content="Clicking a time on the overlay seeks MPC-HC"/>
-                                <!-- What turning it off buys is the part that
-                                     needs saying now: with it on, clicking a
-                                     time does the obvious thing, and there is
-                                     nothing to explain. -->
-                                <TextBlock Style="{StaticResource Hint}"
-                                           Text="On by default. Clicks landing on the panel go to the panel. Turn it off to make the overlay click-through instead — clicks pass straight to the video behind it, so that corner of the screen still pauses the player, and the times become a display rather than something to click. Applied the next time the overlay appears."/>
                             </StackPanel>
                         </Border>
 
