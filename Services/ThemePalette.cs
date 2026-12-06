@@ -1,4 +1,4 @@
-namespace MpcHcVideoEditor.Services;
+﻿namespace MpcHcVideoEditor.Services;
 
 /// <summary>
 /// A complete set of colors for the interface.
@@ -243,7 +243,8 @@ public sealed record ThemePalette(
     /// have to step over a light one to compare two of them.
     /// </remarks>
     public static IReadOnlyList<ThemePalette> All =>
-        new[] { Graphite, Midnight, Obsidian, Daylight, Parchment };
+        new[] { Graphite, Midnight, Obsidian, Black, Moss, Orchid,
+                Rosewood, Harbor, Ember, Daylight, Parchment };
 
     /// <summary>Falls back to <see cref="Graphite"/> for an unknown key.</summary>
     public static ThemePalette FromKey(string? key) =>
@@ -340,37 +341,190 @@ public sealed record ThemePalette(
         OverlayBackground: "#F0FAFBFD", ToastBackground: "#FFFFFFFF",
         IconBackground: "#2B3040", IconBody: "#7C8CE0", IconDetail: "#5566C4");
 
-    /// <summary>Warm paper with a teal accent.</summary>
+    /// <summary>Sepia paper with a rust accent.</summary>
     /// <remarks>
-    /// The second light theme, and warm where Daylight is cool, so the pair
-    /// differ in the thing a light theme is actually chosen for — a white that
-    /// is too blue to sit in front of all evening is the usual complaint, and
-    /// picking the other one is now the answer.
+    /// Properly tinted, not an off-white. It began as a cream a shade or two
+    /// off Daylight's blue-white, and at a glance the two light themes looked
+    /// like the same theme — which defeats having two. The paper is a real
+    /// tan now, dark enough to read as a colour on its own.
     ///
-    /// Teal rather than another blue: the accent lands on text as often as on a
-    /// button, and an indigo accent beside <see cref="LinkBlue"/> made a
-    /// timestamp and a link the same color at a glance.
+    /// Rust rather than the teal it used to carry: a tinted paper needs an
+    /// accent that holds against it, and teal on tan went muddy where it had
+    /// been crisp on near-white.
     /// </remarks>
     public static ThemePalette Parchment { get; } = new(
-        Key: "parchment", Display: "Parchment — warm paper, teal accent", IsLight: true,
-        TimelineTrack: "#DCD6C9", InsetBackground: "#EFE9DD",
-        WindowBackground: "#FCF9F2", PanelBackground: "#F5F0E6",
-        ControlBackground: "#EAE3D5", ControlHover: "#DCD4C4",
-        RowHover: "#EFEADD", RowSelected: "#C8DED8",
-        MenuBarBackground: "#EFEADF", MenuBarForeground: "#2E2A24",
-        BorderBrush: "#D0C8B8",
-        TextPrimary: "#221F19", TextBody: "#2E2A24", TextDim: "#443F36",
-        TextSecondary: "#635C50", TextMuted: "#837B6D",
-        // Only a little brighter than Accent. A light theme has nowhere to go
-        // upwards without the hover state fading into the paper behind it;
-        // the obvious teal reads at 3.4:1 against the panel, which is below
-        // what the rest of the set manages.
-        Accent: "#1E6F6B", AccentBright: "#227A74",
-        PrimaryButton: "#1E6F6B", PrimaryButtonBorder: "#175754",
+        Key: "parchment", Display: "Parchment — sepia paper, rust accent", IsLight: true,
+        TimelineTrack: "#C4B49A", InsetBackground: "#E0D2B8",
+        WindowBackground: "#F0E4CC", PanelBackground: "#E6D7BB",
+        ControlBackground: "#DCCAA8", ControlHover: "#CBB894",
+        RowHover: "#E4D4B4", RowSelected: "#D4B894",
+        MenuBarBackground: "#E2D2B2", MenuBarForeground: "#2C2318",
+        BorderBrush: "#C0AC8C",
+        TextPrimary: "#241C12", TextBody: "#2C2318", TextDim: "#413523",
+        TextSecondary: "#5E4E36", TextMuted: "#7D6B4E",
+        Accent: "#9C4A1E", AccentBright: "#B55826",
+        PrimaryButton: "#9C4A1E", PrimaryButtonBorder: "#7A3916",
         TimelinePosition: "#2C6BB8",
-        OnAccent: "#FFFFFF",
-        LinkBlue: "#2C6BB8", ValueYellow: "#8A6A18", ValueGreen: "#3F6B2E",
-        StatusOk: "#2E7D4F", StatusError: "#B3312C", StatusWarn: "#9A6708",
-        OverlayBackground: "#F0FCF9F2", ToastBackground: "#FFFDFBF5",
-        IconBackground: "#2E2A24", IconBody: "#3FA5A0", IconDetail: "#2A8F8A");
+        OnAccent: "#FFF6EC",
+        LinkBlue: "#2C6BB8", ValueYellow: "#7A5A12", ValueGreen: "#3F6B2E",
+        StatusOk: "#2E7D4F", StatusError: "#A82B26", StatusWarn: "#8A5A08",
+        OverlayBackground: "#F0F0E4CC", ToastBackground: "#FFF4EAD6",
+        IconBackground: "#2C2318", IconBody: "#C4692E", IconDetail: "#9C4A1E");
+
+    /// <summary>Deep forest green with a pale gold accent.</summary>
+    /// <remarks>
+    /// The first theme whose surfaces are a colour rather than a neutral: the
+    /// three dark themes before it were charcoal, blue-gray and near-black,
+    /// which is three shades of the same idea. Gold rather than another green
+    /// — an accent sharing the surface's hue stops reading as an accent.
+    /// </remarks>
+    public static ThemePalette Moss { get; } = new(
+        Key: "moss", Display: "Moss — deep forest green, pale gold accent", IsLight: false,
+        TimelineTrack: "#0D1410", InsetBackground: "#101912",
+        WindowBackground: "#141F17", PanelBackground: "#1B2A1F",
+        ControlBackground: "#283B2C", ControlHover: "#334A38",
+        RowHover: "#223324", RowSelected: "#3F5A2E",
+        MenuBarBackground: "#EDF2EC", MenuBarForeground: "#141F17",
+        BorderBrush: "#31472F",
+        TextPrimary: "#E9F0E6", TextBody: "#D4DED0", TextDim: "#BCC9B7",
+        TextSecondary: "#9BAA96", TextMuted: "#7D8C79",
+        Accent: "#D4C066", AccentBright: "#E8D685",
+        PrimaryButton: "#6E6220", PrimaryButtonBorder: "#948334",
+        TimelinePosition: "#5BA8D4",
+        OnAccent: "#1A1F10",
+        LinkBlue: "#8FC7A0", ValueYellow: "#DFD08A", ValueGreen: "#A8D49A",
+        StatusOk: "#8FC97E", StatusError: "#E0756C", StatusWarn: "#D4C066",
+        OverlayBackground: "#F0141F17", ToastBackground: "#FF121B15",
+        IconBackground: "#1B2A1F", IconBody: "#D4C066", IconDetail: "#A89440");
+
+    /// <summary>Dark violet with a magenta accent.</summary>
+    public static ThemePalette Orchid { get; } = new(
+        Key: "orchid", Display: "Orchid — dark violet, magenta accent", IsLight: false,
+        TimelineTrack: "#120D1A", InsetBackground: "#16101F",
+        WindowBackground: "#1C1526", PanelBackground: "#261D33",
+        ControlBackground: "#372B48", ControlHover: "#443556",
+        RowHover: "#2E2440", RowSelected: "#53306B",
+        MenuBarBackground: "#F1ECF4", MenuBarForeground: "#1C1526",
+        BorderBrush: "#423353",
+        TextPrimary: "#EEE8F4", TextBody: "#DBD2E4", TextDim: "#C4B9D0",
+        TextSecondary: "#A294B0", TextMuted: "#857791",
+        Accent: "#CC6FBF", AccentBright: "#DF8CD4",
+        PrimaryButton: "#7A3670", PrimaryButtonBorder: "#A14C94",
+        TimelinePosition: "#6FA8DC",
+        OnAccent: "#FFF2FC",
+        LinkBlue: "#9D8FE0", ValueYellow: "#DDB36E", ValueGreen: "#9FCB92",
+        StatusOk: "#8FC57F", StatusError: "#E86F7E", StatusWarn: "#DDA75E",
+        OverlayBackground: "#F01C1526", ToastBackground: "#FF191322",
+        IconBackground: "#261D33", IconBody: "#CC6FBF", IconDetail: "#9E4C93");
+
+    /// <summary>Dark wine with a rose accent.</summary>
+    /// <remarks>
+    /// Red surfaces, which no other theme has — Graphite is warm but neutral,
+    /// and its amber accent is the warmest thing in the set. The rose is kept
+    /// well off the error red so a failure still reads as a failure.
+    /// </remarks>
+    public static ThemePalette Rosewood { get; } = new(
+        Key: "rosewood", Display: "Rosewood — dark wine, rose accent", IsLight: false,
+        TimelineTrack: "#170E11", InsetBackground: "#1B1014",
+        WindowBackground: "#221518", PanelBackground: "#2E1D21",
+        ControlBackground: "#412A2F", ControlHover: "#4F343A",
+        RowHover: "#372428", RowSelected: "#66333C",
+        MenuBarBackground: "#F4ECEE", MenuBarForeground: "#221518",
+        BorderBrush: "#4C3236",
+        TextPrimary: "#F2E8EA", TextBody: "#E0D1D4", TextDim: "#CBB8BC",
+        TextSecondary: "#A99397", TextMuted: "#8B7579",
+        Accent: "#D98A94", AccentBright: "#EBA4AD",
+        PrimaryButton: "#84414A", PrimaryButtonBorder: "#A85A64",
+        TimelinePosition: "#6FA8DC",
+        OnAccent: "#2A1418",
+        LinkBlue: "#C79AA8", ValueYellow: "#DFBE83", ValueGreen: "#A6C994",
+        StatusOk: "#93C882", StatusError: "#F2615C", StatusWarn: "#E0A253",
+        OverlayBackground: "#F0221518", ToastBackground: "#FF1F1316",
+        IconBackground: "#2E1D21", IconBody: "#D98A94", IconDetail: "#AE606B");
+
+    /// <summary>Deep teal with a coral accent.</summary>
+    /// <remarks>
+    /// Teal surfaces, which Midnight only gestures at — it is a blue-gray
+    /// with a cyan accent, and the surface itself stays neutral. Coral for
+    /// the accent, straight across the wheel from the surface, so it carries
+    /// on a panel of its own colour family.
+    /// </remarks>
+    public static ThemePalette Harbor { get; } = new(
+        Key: "harbor", Display: "Harbor — deep teal, coral accent", IsLight: false,
+        TimelineTrack: "#071414", InsetBackground: "#09191A",
+        WindowBackground: "#0D2122", PanelBackground: "#132E30",
+        ControlBackground: "#1D4144", ControlHover: "#265053",
+        RowHover: "#193A3C", RowSelected: "#2B5F57",
+        MenuBarBackground: "#E9F2F2", MenuBarForeground: "#0D2122",
+        BorderBrush: "#27494B",
+        TextPrimary: "#E4F0EF", TextBody: "#CDDEDD", TextDim: "#B4C9C8",
+        TextSecondary: "#92A8A7", TextMuted: "#768B8A",
+        Accent: "#E8845F", AccentBright: "#F59E7D",
+        PrimaryButton: "#8C4529", PrimaryButtonBorder: "#B45C3A",
+        TimelinePosition: "#5FBFD4",
+        OnAccent: "#1A0E09",
+        LinkBlue: "#6FC3C9", ValueYellow: "#E3C57E", ValueGreen: "#8FCB9B",
+        StatusOk: "#7FC68E", StatusError: "#F2695F", StatusWarn: "#E8A95F",
+        OverlayBackground: "#F00D2122", ToastBackground: "#FF0B1C1D",
+        IconBackground: "#132E30", IconBody: "#E8845F", IconDetail: "#B45C3A");
+
+    /// <summary>Burnt umber with a pale sky accent.</summary>
+    /// <remarks>
+    /// Warm surfaces that are actually warm: Graphite is a neutral charcoal
+    /// carrying a warm accent, where this is brown through and through. The
+    /// accent goes cool for the same reason Harbor's goes warm — an accent
+    /// agreeing with the surface stops being one.
+    /// </remarks>
+    public static ThemePalette Ember { get; } = new(
+        Key: "ember", Display: "Ember — burnt umber, pale sky accent", IsLight: false,
+        TimelineTrack: "#160E08", InsetBackground: "#1B110A",
+        WindowBackground: "#23180F", PanelBackground: "#312216",
+        ControlBackground: "#45301F", ControlHover: "#553C28",
+        RowHover: "#3A2919", RowSelected: "#5E4322",
+        MenuBarBackground: "#F3EEE8", MenuBarForeground: "#23180F",
+        BorderBrush: "#4E3823",
+        TextPrimary: "#F2E9DE", TextBody: "#DFD2C2", TextDim: "#C8B9A6",
+        TextSecondary: "#A6957F", TextMuted: "#887866",
+        Accent: "#7FC2DE", AccentBright: "#9BD5ED",
+        PrimaryButton: "#2F5A6E", PrimaryButtonBorder: "#437B93",
+        TimelinePosition: "#7FC2DE",
+        OnAccent: "#0C1A20",
+        LinkBlue: "#8FCBE2", ValueYellow: "#E2BE78", ValueGreen: "#A7C98C",
+        StatusOk: "#95C87E", StatusError: "#E8736A", StatusWarn: "#E0A253",
+        OverlayBackground: "#F023180F", ToastBackground: "#FF1E140D",
+        IconBackground: "#312216", IconBody: "#7FC2DE", IconDetail: "#4A8CA8");
+
+    /// <summary>True black with a white accent.</summary>
+    /// <remarks>
+    /// Black because the panel is black, not because it is nearly black:
+    /// Obsidian is a near-black neutral with a blue accent and still paints
+    /// every surface a shade of charcoal. Here the window is #000, which on
+    /// an OLED panel is the pixel switched off, and the surfaces above it
+    /// separate by a few points of grey rather than by colour.
+    ///
+    /// The accent is white, the only one in the set with no hue at all. A
+    /// coloured accent would be the one warm or cool thing on an otherwise
+    /// colourless screen and would set the theme's character by itself,
+    /// which is the opposite of what is wanted here. Colour is left to the
+    /// status readings, where it means something.
+    /// </remarks>
+    public static ThemePalette Black { get; } = new(
+        Key: "black", Display: "Black — true black, white accent", IsLight: false,
+        TimelineTrack: "#000000", InsetBackground: "#050505",
+        WindowBackground: "#000000", PanelBackground: "#0C0C0C",
+        ControlBackground: "#1A1A1A", ControlHover: "#262626",
+        RowHover: "#141414", RowSelected: "#333333",
+        MenuBarBackground: "#F5F5F5", MenuBarForeground: "#000000",
+        BorderBrush: "#2E2E2E",
+        TextPrimary: "#FFFFFF", TextBody: "#E6E6E6", TextDim: "#CFCFCF",
+        TextSecondary: "#ABABAB", TextMuted: "#8A8A8A",
+        Accent: "#FFFFFF", AccentBright: "#FFFFFF",
+        PrimaryButton: "#2B2B2B", PrimaryButtonBorder: "#5A5A5A",
+        TimelinePosition: "#FFFFFF",
+        OnAccent: "#000000",
+        LinkBlue: "#9FC4F0", ValueYellow: "#E8CE88", ValueGreen: "#9FD08F",
+        StatusOk: "#7FC97E", StatusError: "#F2615C", StatusWarn: "#E8B45C",
+        OverlayBackground: "#F0000000", ToastBackground: "#FF0A0A0A",
+        IconBackground: "#0C0C0C", IconBody: "#FFFFFF", IconDetail: "#9A9A9A");
+
 }
