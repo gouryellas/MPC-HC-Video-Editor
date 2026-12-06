@@ -396,6 +396,63 @@
             <Setter Property="Background" Value="{DynamicResource TextDim}"/>
         </Style>
 
+        <!-- The right-click menus wear the explanation popup's
+             clothes: the same dark inset surface, the same
+             one-pixel accent outline, the same rounded corner.
+
+             Both are small panels the program throws over its
+             own window in answer to a gesture on one row, and
+             the stock menu chrome is neither — it paints a
+             system-grey slab with a system border that belongs
+             to no theme here, and against a dark window it
+             reads as a piece of another application.
+
+             Templated rather than merely coloured, for the
+             same reason the tooltip is: Background alone
+             leaves the system border drawn on top of it. -->
+        <!-- Carried into each themed menu's own resources as an implicit
+             style, not set as the menu's ItemContainerStyle.
+
+             A container style is handed to every container the menu makes,
+             and a menu with a rule in it makes Separators as well as
+             MenuItems: "a style intended for type 'MenuItem' cannot be
+             applied to type 'Separator'". Keyed on the type instead, it
+             reaches only the items it is meant for.
+
+             Nor can the menu style carry it, tidy as that would be —
+             Resources is not a dependency property, so a Setter for it
+             throws while the window is being parsed. -->
+        <Style x:Key="ThemedMenuItem" TargetType="MenuItem"
+               BasedOn="{StaticResource {x:Type MenuItem}}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBody}"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+
+        <Style x:Key="ThemedMenu" TargetType="ContextMenu">
+            <Setter Property="Background" Value="{DynamicResource InsetBackground}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextBody}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="4"/>
+            <Setter Property="HasDropShadow" Value="False"/>
+
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+
         <!-- Clickable timestamp look: teal, no underline by default,
              underline + brighter color on hover, hand cursor.
              Used for the bookmark timestamp hyperlinks. -->
@@ -2170,7 +2227,10 @@
                          in the same order, as the seekbar's menu is for its
                          own section. No tooltips here: a context menu is
                          opened on the thing it acts on. -->
-                    <ContextMenu>
+                    <ContextMenu Style="{StaticResource ThemedMenu}">
+                        <ContextMenu.Resources>
+                            <Style TargetType="MenuItem" BasedOn="{StaticResource ThemedMenuItem}"/>
+                        </ContextMenu.Resources>
                         <MenuItem Header="Customize toolbar…" Command="{Binding CustomizeToolbarCommand}">
                             <MenuItem.Icon>
                                 <Image Style="{StaticResource MenuIcon}"
@@ -2360,7 +2420,10 @@
                          right-clicking the thing being customized, rather than
                          only from a menu bar three words away from it. -->
                     <Border.ContextMenu>
-                        <ContextMenu>
+                        <ContextMenu Style="{StaticResource ThemedMenu}">
+                            <ContextMenu.Resources>
+                                <Style TargetType="MenuItem" BasedOn="{StaticResource ThemedMenuItem}"/>
+                            </ContextMenu.Resources>
                             <!-- These four are word for word the Seekbar
                                  section of the Options menu, in the same
                                  order. No tooltips out here: a context menu is
@@ -2601,7 +2664,10 @@
                              eight stops the slider snaps to, ticked at the one
                              in force. Ctrl and the wheel does it without the
                              menu — see Storyboard_PreviewMouseWheel. -->
-                        <ContextMenu x:Key="ClipSpeedMenu">
+                        <ContextMenu x:Key="ClipSpeedMenu" Style="{StaticResource ThemedMenu}">
+                            <ContextMenu.Resources>
+                                <Style TargetType="MenuItem" BasedOn="{StaticResource ThemedMenuItem}"/>
+                            </ContextMenu.Resources>
                             <MenuItem Header="Quarter speed" Tag="0.25" Click="ClipSpeed_Click" IsCheckable="True" StaysOpenOnClick="True"
                                       IsChecked="{Binding Speed, Mode=OneWay, Converter={StaticResource SpeedIs}, ConverterParameter=0.25}"/>
                             <MenuItem Header="Half speed" Tag="0.5" Click="ClipSpeed_Click" IsCheckable="True" StaysOpenOnClick="True"
@@ -2630,6 +2696,207 @@
                         <ItemsPanelTemplate x:Key="StoryboardStack">
                             <StackPanel Orientation="Vertical"/>
                         </ItemsPanelTemplate>
+
+                        <!-- The timestamps with their nudge arrows, as the rows
+                             view has always shown them, in one template the
+                             other four layouts share.
+
+                             Shared rather than copied four times: the arrows
+                             carry four styles, two click tags each and an
+                             open-bookmark case, and four hand-maintained
+                             copies of that is how a view ends up quietly
+                             missing one of them — which is exactly what had
+                             happened. Every layout but the rows showed the
+                             times as plain text and could not be nudged at
+                             all.
+
+                             The arrows reveal on the ancestor ListViewItem,
+                             and the storyboard layouts are a ListView too, so
+                             the existing styles work here untouched. -->
+                        <!-- The same four arrows, but taking no room until
+                             they are wanted.
+
+                             Hidden keeps a control's layout slot, which is
+                             right in the rows view: the timestamps must not
+                             jump sideways as the pointer crosses them. In a
+                             116-pixel tile that reserved space is most of the
+                             width, and it pushed the times out past both edges
+                             of the frame. Collapsed costs the jump and buys
+                             the room, which is the trade the small tile wants.
+
+                             BasedOn carries the hover triggers down, so only
+                             the resting state differs. -->
+                        <Style x:Key="NudgeStartBackTight" TargetType="Button"
+                               BasedOn="{StaticResource NudgeStartBack}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </Style>
+                        <Style x:Key="NudgeStartForwardTight" TargetType="Button"
+                               BasedOn="{StaticResource NudgeStartForward}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </Style>
+                        <Style x:Key="NudgeEndBackTight" TargetType="Button"
+                               BasedOn="{StaticResource NudgeEndBack}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </Style>
+                        <Style x:Key="NudgeEndForwardTight" TargetType="Button"
+                               BasedOn="{StaticResource NudgeEndForward}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </Style>
+
+                        <!-- The length, over the picture, only while the pointer
+                             is on the tile.
+
+                             It used to sit on the times line and was the first
+                             thing off the edge of a tile this size. It is not
+                             what the eye wants at a glance anyway: the two
+                             marks either side of it are. So it comes out of the
+                             line and appears over the frame on hover, which is
+                             the only moment there is anywhere to put it. -->
+                        <Style x:Key="TileDuration" TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                            <Setter Property="Background" Value="#C8000000"/>
+                            <Setter Property="CornerRadius" Value="3"/>
+                            <Setter Property="Padding" Value="5,1"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListViewItem}}"
+                                             Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+
+                        <!-- The times as the small tile shows them: the two marks
+                             and their arrows, and no length. -->
+                        <DataTemplate x:Key="NudgeTimesCompact">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                            Visibility="{Binding IsIncomplete, Converter={StaticResource NotBoolToVis}}">
+                                    <Button Content="&lt;" Style="{StaticResource NudgeStartBackTight}"
+                                            Click="NudgeArrow_Click" Tag="start-"/>
+                                    <TextBlock VerticalAlignment="Center"
+                                               ToolTip="Click to seek MPC-HC to this time">
+                                        <Hyperlink Style="{StaticResource TimestampLink}"
+                                                   Tag="{Binding StartSeconds}"
+                                                   Click="TimestampHyperlink_Click">
+                                            <Run Text="{Binding StartDisplay, Mode=OneWay}"/>
+                                        </Hyperlink>
+                                    </TextBlock>
+                                    <Button Content="&gt;" Style="{StaticResource NudgeStartForwardTight}"
+                                            Click="NudgeArrow_Click" Tag="start+"/>
+
+                                    <TextBlock Text="&#8211;" Foreground="{DynamicResource Accent}"
+                                               Margin="3,0" VerticalAlignment="Center"/>
+
+                                    <Button Content="&lt;" Style="{StaticResource NudgeEndBackTight}"
+                                            Click="NudgeArrow_Click" Tag="end-"/>
+                                    <TextBlock VerticalAlignment="Center"
+                                               ToolTip="Click to seek MPC-HC to this time">
+                                        <Hyperlink Style="{StaticResource TimestampLink}"
+                                                   Tag="{Binding EndSeconds}"
+                                                   Click="TimestampHyperlink_Click">
+                                            <Run Text="{Binding EndDisplay, Mode=OneWay}"/>
+                                        </Hyperlink>
+                                    </TextBlock>
+                                    <Button Content="&gt;" Style="{StaticResource NudgeEndForwardTight}"
+                                            Click="NudgeArrow_Click" Tag="end+"/>
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                            Visibility="{Binding IsIncomplete, Converter={StaticResource BoolToVis}}">
+                                    <Button Content="&lt;" Style="{StaticResource NudgeStartBackTight}"
+                                            Click="NudgeArrow_Click" Tag="start-"/>
+                                    <TextBlock VerticalAlignment="Center"
+                                               ToolTip="Click to seek MPC-HC to this time">
+                                        <Hyperlink Style="{StaticResource TimestampLink}"
+                                                   Tag="{Binding StartSeconds}"
+                                                   Click="TimestampHyperlink_Click">
+                                            <Run Text="{Binding StartDisplay, Mode=OneWay}"/>
+                                        </Hyperlink>
+                                    </TextBlock>
+                                    <Button Content="&gt;" Style="{StaticResource NudgeStartForwardTight}"
+                                            Click="NudgeArrow_Click" Tag="start+"/>
+                                    <TextBlock Text=" &#8211; open" FontStyle="Italic"
+                                               Foreground="{DynamicResource StatusError}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+
+                        <DataTemplate x:Key="NudgeTimes">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                <!-- Complete: < start > – < end > (length) -->
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                            Visibility="{Binding IsIncomplete, Converter={StaticResource NotBoolToVis}}">
+                                    <Button Content="&lt;" Style="{StaticResource NudgeStartBack}"
+                                            Click="NudgeArrow_Click" Tag="start-"/>
+                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                    <TextBlock VerticalAlignment="Center"
+                                               ToolTip="Click to seek MPC-HC to this time">
+                                        <Hyperlink Style="{StaticResource TimestampLink}"
+                                                   Tag="{Binding StartSeconds}"
+                                                   Click="TimestampHyperlink_Click">
+                                            <Run Text="{Binding StartDisplay, Mode=OneWay}"/>
+                                        </Hyperlink>
+                                    </TextBlock>
+                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                    <Button Content="&gt;" Style="{StaticResource NudgeStartForward}"
+                                            Click="NudgeArrow_Click" Tag="start+"/>
+
+                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                    <TextBlock Text="–" Foreground="{DynamicResource Accent}"
+                                               VerticalAlignment="Center"/>
+                                    <TextBlock Style="{StaticResource RowGap}"/>
+
+                                    <Button Content="&lt;" Style="{StaticResource NudgeEndBack}"
+                                            Click="NudgeArrow_Click" Tag="end-"/>
+                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                    <TextBlock VerticalAlignment="Center"
+                                               ToolTip="Click to seek MPC-HC to this time">
+                                        <Hyperlink Style="{StaticResource TimestampLink}"
+                                                   Tag="{Binding EndSeconds}"
+                                                   Click="TimestampHyperlink_Click">
+                                            <Run Text="{Binding EndDisplay, Mode=OneWay}"/>
+                                        </Hyperlink>
+                                    </TextBlock>
+                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                    <Button Content="&gt;" Style="{StaticResource NudgeEndForward}"
+                                            Click="NudgeArrow_Click" Tag="end+"/>
+
+                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                    <TextBlock Text="{Binding EffectiveDurationDisplay, StringFormat=({0})}"
+                                               Foreground="{DynamicResource ValueGreen}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+
+                                <!-- Open: the mark that is set, and the word for
+                                     the one that is not. Its start still nudges;
+                                     there is no end to nudge yet. -->
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                            Visibility="{Binding IsIncomplete, Converter={StaticResource BoolToVis}}">
+                                    <Button Content="&lt;" Style="{StaticResource NudgeStartBack}"
+                                            Click="NudgeArrow_Click" Tag="start-"/>
+                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                    <TextBlock VerticalAlignment="Center"
+                                               ToolTip="Click to seek MPC-HC to this time">
+                                        <Hyperlink Style="{StaticResource TimestampLink}"
+                                                   Tag="{Binding StartSeconds}"
+                                                   Click="TimestampHyperlink_Click">
+                                            <Run Text="{Binding StartDisplay, Mode=OneWay}"/>
+                                        </Hyperlink>
+                                    </TextBlock>
+                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                    <Button Content="&gt;" Style="{StaticResource NudgeStartForward}"
+                                            Click="NudgeArrow_Click" Tag="start+"/>
+                                    <TextBlock Text=" – open" FontStyle="Italic"
+                                               Foreground="{DynamicResource StatusError}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
 
                         <!-- A — Cards, which the View menu calls Slides. The check
                              and the number ride on the frame
@@ -2729,26 +2996,16 @@
                                         </Grid>
                                     </Border>
 
-                                    <!-- Times and length on one centred line. -->
-                                    <TextBlock Margin="0,5,0,0" FontFamily="Consolas" FontSize="11"
-                                               HorizontalAlignment="Center"
-                                               Foreground="{DynamicResource TextSecondary}"
-                                               Visibility="{Binding IsIncomplete, Converter={StaticResource NotBoolToVis}}">
-                                        <Run Text="{Binding StartDisplay, Mode=OneWay}"/><Run Text=" – "/><Run Text="{Binding EndDisplay, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding EffectiveDurationDisplay, StringFormat=({0}), Mode=OneWay}" Foreground="{DynamicResource ValueGreen}"/>
-                                    </TextBlock>
-
-                                    <!-- The mark that has been set, then the word
-                                         for the one that has not. An open cut
-                                         used to say only "open", so the time
-                                         just marked was nowhere on the card and
-                                         the first thing a new bookmark did was
-                                         vanish from every view but the rows. -->
-                                    <TextBlock FontStyle="Italic" Margin="0,5,0,0"
-                                               HorizontalAlignment="Center"
-                                               Foreground="{DynamicResource StatusError}"
-                                               Visibility="{Binding IsIncomplete, Converter={StaticResource BoolToVis}}">
-                                        <Run Text="{Binding StartDisplay, Mode=OneWay}"/><Run Text=" – open"/>
-                                    </TextBlock>
+                                    <!-- Times and length on one centred line,
+                                         nudge arrows and all. Both the complete
+                                         and the open case live in NudgeTimes. -->
+                                    <ContentPresenter Margin="0,5,0,0"
+                                                      HorizontalAlignment="Center"
+                                                      TextElement.FontFamily="Consolas"
+                                                      TextElement.FontSize="11"
+                                                      TextElement.Foreground="{DynamicResource TextSecondary}"
+                                                      Content="{Binding}"
+                                                      ContentTemplate="{StaticResource NudgeTimes}"/>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
@@ -2820,35 +3077,25 @@
                                         </StackPanel>
                                     </Border>
 
-                                    <Border VerticalAlignment="Bottom" Background="#A0000000" Padding="4,1"
-                                            Visibility="{Binding IsIncomplete, Converter={StaticResource NotBoolToVis}}">
-                                        <StackPanel>
-                                            <!-- Times only. The name used to sit
-                                                 above them here, which put it at
-                                                 the opposite corner from the
-                                                 number that identifies the same
-                                                 cut; it is up on that plate
-                                                 now. -->
-                                            <Grid>
-                                                <TextBlock HorizontalAlignment="Left" FontSize="10"
-                                                           FontFamily="Consolas"
-                                                           Foreground="{DynamicResource TextSecondary}">
-                                                    <Run Text="{Binding StartDisplay, Mode=OneWay}"/><Run Text="–"/><Run Text="{Binding EndDisplay, Mode=OneWay}"/>
-                                                </TextBlock>
-                                                <TextBlock Text="{Binding EffectiveDurationDisplay}"
-                                                           HorizontalAlignment="Right" FontSize="10"
-                                                           Foreground="{DynamicResource ValueGreen}"/>
-                                            </Grid>
-                                        </StackPanel>
+                                    <!-- The length, over the frame, on hover. -->
+                                    <Border Style="{StaticResource TileDuration}">
+                                        <TextBlock Text="{Binding EffectiveDurationDisplay}"
+                                                   FontSize="10"
+                                                   Foreground="{DynamicResource ValueGreen}"/>
                                     </Border>
 
-                                    <Border VerticalAlignment="Bottom" Background="#A0000000" Padding="4,1"
-                                            Visibility="{Binding IsIncomplete, Converter={StaticResource BoolToVis}}">
-                                        <TextBlock FontSize="10" FontStyle="Italic"
-                                                   HorizontalAlignment="Center"
-                                                   Foreground="{DynamicResource StatusError}">
-                                            <Run Text="{Binding StartDisplay, Mode=OneWay}"/><Run Text=" – open"/>
-                                        </TextBlock>
+                                    <!-- Times only, with their nudge arrows. The
+                                         name used to sit above them here, which
+                                         put it at the opposite corner from the
+                                         number that identifies the same cut; it
+                                         is up on that plate now. -->
+                                    <Border VerticalAlignment="Bottom" Background="#A0000000" Padding="2,1">
+                                        <ContentPresenter HorizontalAlignment="Center"
+                                                          TextElement.FontFamily="Consolas"
+                                                          TextElement.FontSize="10"
+                                                          TextElement.Foreground="{DynamicResource TextSecondary}"
+                                                          Content="{Binding}"
+                                                          ContentTemplate="{StaticResource NudgeTimesCompact}"/>
                                     </Border>
                                 </Grid>
                             </Border>
@@ -2928,11 +3175,7 @@
                                                        TextTrimming="CharacterEllipsis"
                                                        Foreground="{DynamicResource ValueYellow}"
                                                        Visibility="{Binding HasLabel, Converter={StaticResource BoolToVis}}"/>
-                                            <TextBlock FontStyle="Italic"
-                                                       Foreground="{DynamicResource StatusError}"
-                                                       Visibility="{Binding IsIncomplete, Converter={StaticResource BoolToVis}}">
-                                                <Run Text="{Binding StartDisplay, Mode=OneWay}"/><Run Text=" – open"/>
-                                            </TextBlock>
+
                                         </StackPanel>
 
                                         <!-- The arrow goes after the length, as it
@@ -2941,13 +3184,13 @@
                                              can carry the same mark in the same
                                              place rather than lighting its frame
                                              like the tiled layouts do. -->
-                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0"
-                                                    Visibility="{Binding IsIncomplete, Converter={StaticResource NotBoolToVis}}">
-                                            <TextBlock FontFamily="Consolas" FontSize="11"
-                                                       VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource TextSecondary}">
-                                                <Run Text="{Binding StartDisplay, Mode=OneWay}"/><Run Text=" – "/><Run Text="{Binding EndDisplay, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding EffectiveDurationDisplay, StringFormat=({0}), Mode=OneWay}" Foreground="{DynamicResource ValueGreen}"/>
-                                            </TextBlock>
+                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                            <ContentPresenter VerticalAlignment="Center"
+                                                              TextElement.FontFamily="Consolas"
+                                                              TextElement.FontSize="11"
+                                                              TextElement.Foreground="{DynamicResource TextSecondary}"
+                                                              Content="{Binding}"
+                                                              ContentTemplate="{StaticResource NudgeTimes}"/>
 
                                             <Image Source="pack://application:,,,/Assets/icons/icon-step_tracker.png"
                                                    Width="14" Height="14" Margin="6,0,0,0"
@@ -3058,23 +3301,20 @@
                                         </Border>
                                     </Grid>
 
-                                    <Grid Margin="0,4,0,0"
-                                          Visibility="{Binding IsIncomplete, Converter={StaticResource NotBoolToVis}}">
-                                        <TextBlock Text="{Binding StartDisplay}" HorizontalAlignment="Left"
-                                                   FontFamily="Consolas" FontSize="11"
-                                                   Foreground="{DynamicResource TextSecondary}"/>
-                                        <TextBlock Text="{Binding EffectiveDurationDisplay}" HorizontalAlignment="Center"
-                                                   FontSize="11" Foreground="{DynamicResource ValueGreen}"/>
-                                        <TextBlock Text="{Binding EndDisplay}" HorizontalAlignment="Right"
-                                                   FontFamily="Consolas" FontSize="11"
-                                                   Foreground="{DynamicResource TextSecondary}"/>
-                                    </Grid>
-
-                                    <TextBlock FontStyle="Italic" Margin="0,4,0,0"
-                                               Foreground="{DynamicResource StatusError}"
-                                               Visibility="{Binding IsIncomplete, Converter={StaticResource BoolToVis}}">
-                                        <Run Text="{Binding StartDisplay, Mode=OneWay}"/><Run Text=" – open"/>
-                                    </TextBlock>
+                                    <!-- The two times and the length on one line
+                                         with their nudge arrows, rather than
+                                         spread to the panel's two edges: the
+                                         arrows have to sit against the number
+                                         each one moves, and a start pinned left
+                                         with an end pinned right leaves nowhere
+                                         for them to be read as a pair. -->
+                                    <ContentPresenter Margin="0,4,0,0"
+                                                      HorizontalAlignment="Center"
+                                                      TextElement.FontFamily="Consolas"
+                                                      TextElement.FontSize="11"
+                                                      TextElement.Foreground="{DynamicResource TextSecondary}"
+                                                      Content="{Binding}"
+                                                      ContentTemplate="{StaticResource NudgeTimes}"/>
 
                                 </StackPanel>
                             </Border>
@@ -3423,6 +3663,37 @@
                                                     Converter={StaticResource NotBoolToVis}}"/>
 
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <!-- Only where the speed has nowhere else to be
+                                     set. The rows view gives every clip a
+                                     slider and a reading of its own, so there
+                                     the right-click is a shortcut nobody needs
+                                     telling about; the four storyboards have
+                                     no room for a slider and the menu is the
+                                     only way in, which is worth saying once at
+                                     the top rather than leaving to be found.
+
+                                     It goes with the count during a merge:
+                                     that list is whole files, and they have no
+                                     speed to change. -->
+                                <TextBlock Text="Right click on a clip to change the speed."
+                                           VerticalAlignment="Center" Margin="0,0,10,0"
+                                           Foreground="{DynamicResource TextDim}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding StoryboardView}" Value="True"/>
+                                                        <Condition Binding="{Binding MergeListVisible}" Value="False"/>
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
                                 <ToggleButton Content="☰" Style="{StaticResource ViewToggle}"
                                               IsChecked="{Binding CutsAsList, Mode=TwoWay}"/>
 
