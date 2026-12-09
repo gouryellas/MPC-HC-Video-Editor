@@ -86,42 +86,22 @@
             <DropShadowEffect Color="Black" BlurRadius="12" ShadowDepth="0" Opacity="0.8"/>
         </Border.Effect>
 
-        <DockPanel HorizontalAlignment="Stretch" LastChildFill="True">
+        <!-- Three layers. The card itself, which is blurred out of legibility
+             while it is unlocked; the unlock face over the top of it, which
+             is what the card says it is in that state; and the lock button
+             above both, sharp in either state because it is the only way out
+             of one of them. -->
+        <Grid>
+        <DockPanel x:Name="CardBody" HorizontalAlignment="Stretch" LastChildFill="True">
             <!-- The video, and nothing under it. The bookmark file used to be
                  named here too, and it is the video's name with a different
                  extension — a second line of the same word, over a video, for
                  something there is nothing to do about from in here. The main
                  window still names it, next to the pencil that opens it. -->
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <!-- The lock, at the right-hand end of the header.
-                     Unlocked, the card can be dragged anywhere and takes
-                     every click; locked, it goes back to passing clicks
-                     through to the video — except this button, which has to
-                     stay reachable or there is no way back. -->
-                <Button x:Name="LockButton" DockPanel.Dock="Right"
-                        Click="Lock_Click" Focusable="False"
-                        Cursor="Hand" Margin="8,0,0,0"
-                        ToolTip="{Binding LockHint, RelativeSource={RelativeSource Self}}">
-                    <Button.Template>
-                        <ControlTemplate TargetType="Button">
-                            <Border Background="Transparent" Padding="3,1" CornerRadius="3">
-                                <TextBlock x:Name="Glyph" Text="{TemplateBinding Content}"
-                                           FontSize="13"
-                                           Foreground="{DynamicResource TextSecondary}"/>
-                            </Border>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Glyph" Property="Foreground"
-                                            Value="{DynamicResource AccentBright}"/>
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Button.Template>
-                </Button>
-
                 <TextBlock Text="{Binding Session.VideoFileName}" Foreground="{DynamicResource AccentBright}"
                            FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                           VerticalAlignment="Center"/>
+                           VerticalAlignment="Center" Margin="0,0,26,0"/>
             </DockPanel>
 
             <!-- Docked to the bottom before the list is added, so the hint and
@@ -202,5 +182,57 @@
                 </ItemsControl>
             </ScrollViewer>
         </DockPanel>
+
+            <!-- What the card is while it is unlocked. Not hit-testable, so
+                 a press anywhere on it is a press on the card underneath and
+                 starts the drag — the whole face is the handle. -->
+            <StackPanel x:Name="DragFace" Visibility="Collapsed"
+                        IsHitTestVisible="False"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock Text="Drag to move" FontSize="15" HorizontalAlignment="Center"
+                           Foreground="{DynamicResource TextPrimary}"/>
+                <TextBlock Text="Overlay will automatically lock after 5 seconds of inactivity"
+                           FontSize="11" Margin="0,4,0,0" MaxWidth="200"
+                           TextWrapping="Wrap" TextAlignment="Center"
+                           HorizontalAlignment="Center"
+                           Foreground="{DynamicResource TextSecondary}"/>
+            </StackPanel>
+
+            <!-- Above the blur, in the corner the header kept clear for it.
+                 Locked, this is one of the two things the card still takes a
+                 click on; unlocked, it is the only way back. -->
+            <Button x:Name="LockButton" Click="Lock_Click" Focusable="False"
+                    Cursor="Hand" HorizontalAlignment="Right" VerticalAlignment="Top"
+                    ToolTip="{Binding LockHint, RelativeSource={RelativeSource Self}}">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Hit" Background="Transparent" Padding="4,3" CornerRadius="3">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hit" Property="Background"
+                                        Value="{DynamicResource ControlHover}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+                <!-- Drawn rather than the padlock emoji, which arrives in its
+                     own colours: a pale shackle on a yellow body, the same
+                     picture whichever way round it is, and no amount of
+                     Foreground touches it. A path takes the theme's colour,
+                     and open can therefore be a different colour as well as
+                     a different shape. -->
+                <Canvas Width="17" Height="16" Margin="0,1,0,0">
+                    <Path x:Name="LockShackle" StrokeThickness="1.7"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    <Path x:Name="LockBody"
+                          Data="M3.5,7 H12.5 A1.6,1.6 0 0 1 14.1,8.6 V13.4
+                                A1.6,1.6 0 0 1 12.5,15 H3.5
+                                A1.6,1.6 0 0 1 1.9,13.4 V8.6
+                                A1.6,1.6 0 0 1 3.5,7 Z"/>
+                </Canvas>
+            </Button>
+        </Grid>
     </Border>
 </Window>

@@ -709,7 +709,7 @@
                                    Text="This overlay is the gui that is shown when MPC-HC is the active window. It shows the bookmarks in a small window."/>
 
                         <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
-                                   Text="Click the unlock button to move the window. Click it again to lock it, or it locks itself after 5 seconds."/>
+                                   Text="Click the unlock button to move the overlay. It's moveable and stays that way until you hit lock again or 5 seconds of inactivity have passed. It will then automatically lock itself."/>
 
                         <Border Style="{StaticResource Card}">
                             <StackPanel>

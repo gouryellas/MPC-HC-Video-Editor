@@ -775,6 +775,18 @@ public partial class MainWindow : Window
     /// only after a restart. Positioning also has to be re-applied per show
     /// because it is sized to the monitor.
     /// </remarks>
+    /// <summary>Whether the overlay is pinned, for this run of the program.</summary>
+    /// <remarks>
+    /// Held here rather than in the settings file. Unlocked, the card takes
+    /// every click in the corner it sits in, and it stays unlocked until the
+    /// lock is pressed — through every hide and show as focus moves between
+    /// the player and this window. What it must not do is survive a restart:
+    /// a program that comes up with a corner of the screen already swallowing
+    /// clicks, because of something done to it days ago, is a program that
+    /// looks broken. Starting locked costs one click to undo.
+    /// </remarks>
+    private bool _overlayLocked = true;
+
     private void ShowOverlay()
     {
         if (_minimal == null)
@@ -792,13 +804,13 @@ public partial class MainWindow : Window
 
             // Where it was put, kept so it opens there next time.
             _minimal.Moved += (left, top) => _vm?.RememberOverlayPlace(left, top);
-            _minimal.LockChanged += locked => _vm?.RememberOverlayLock(locked);
+            _minimal.LockChanged += locked => _overlayLocked = locked;
         }
 
         // Before the Show, unlike the two below: this one decides whether the
         // window swallows clicks, and a frame of the wrong answer is a click
         // that went to the wrong place rather than a cosmetic flicker.
-        _minimal.SetLocked(_vm?.OverlayLocked ?? true, _vm?.OverlayLeft, _vm?.OverlayTop);
+        _minimal.SetLocked(_overlayLocked, _vm?.OverlayLeft, _vm?.OverlayTop);
 
         _minimal.Show();
         _minimal.SetBackgroundOpacity(_vm?.OverlayOpacity ?? 1.0);

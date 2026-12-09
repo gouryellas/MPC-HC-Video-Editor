@@ -204,9 +204,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(ClockShown));
 
-    /// <summary>Whether the overlay is pinned where it is.</summary>
-    public bool OverlayLocked => _settings.Current.OverlayLocked;
-
     /// <summary>Where it was last dropped, or null for never.</summary>
     public double? OverlayLeft => _settings.Current.OverlayLeft;
 
@@ -226,18 +223,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _settings.Save();
     }
 
-    /// <summary>Keeps the lock as the user left it.</summary>
-    /// <remarks>
-    /// Locking does not forget where the card was dropped: locked means
-    /// pinned where it is, not sent back to a corner. The corner only has
-    /// it again if it was never dragged at all.
-    /// </remarks>
-    public void RememberOverlayLock(bool locked)
-    {
-        _settings.Current.OverlayLocked = locked;
-        _settings.Save();
-    }
-
     /// <summary>Whether the status bar is shown.</summary>
     public bool ShowStatusbar
     {
@@ -254,7 +239,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>The View menu entry, naming what pressing it does.</summary>
-    public string ConsoleLogHeader => ShowConsoleLog ? "Hide console log" : "Show console log";
+    public string ConsoleLogHeader => ShowConsoleLog ? "Hide console" : "Show console";
 
     /// <inheritdoc cref="ConsoleLogHeader"/>
     public string HideStatusbarHeader => ShowStatusbar ? "Hide status bar" : "Show status bar";

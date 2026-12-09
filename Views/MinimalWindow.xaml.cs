@@ -84,13 +84,12 @@ public partial class MinimalWindow : Window
         ApplyPaneHeight(SystemParameters.WorkArea.Height);
 
         _topmostTimer.Tick += (_, _) => AssertTopmost();
+        _autoLock.Tick += (_, _) => Latch(true);
         IsVisibleChanged += (_, _) =>
         {
             if (IsVisible) { AssertTopmost(); _topmostTimer.Start(); }
             else _topmostTimer.Stop();
         };
-
-        _autoLock.Tick += (_, _) => Latch(true);
 
         // The extended styles cannot be set before there is a handle to set
         // them on, and the lock can be set before the first Show.
@@ -137,7 +136,7 @@ public partial class MinimalWindow : Window
         Countdown();
     }
 
-    /// <summary>How long the card stays loose before it locks itself.</summary>
+    /// <summary>How long the card sits unlocked and untouched before it locks.</summary>
     private static readonly TimeSpan AutoLock = TimeSpan.FromSeconds(5);
 
     private readonly DispatcherTimer _autoLock = new() { Interval = AutoLock };
@@ -146,14 +145,14 @@ public partial class MinimalWindow : Window
     /// Starts, restarts or stops the wait before the card locks itself.
     /// </summary>
     /// <remarks>
-    /// An unlocked card takes every click, so everything underneath it stops
-    /// working — and the one thing somebody unlocks it to do, they are done
-    /// with in a second or two. Leaving it unlocked is therefore almost
-    /// always something forgotten rather than something meant, and the window
-    /// that eats clicks is a poor place to leave a mistake lying around.
+    /// Unlocked, the card takes every click in the corner it occupies, so
+    /// everything underneath it stops working — and the one thing somebody
+    /// unlocks it to do, they are finished with in a second or two. Left
+    /// unlocked is therefore nearly always forgotten rather than meant.
     ///
-    /// The wait restarts after every drop, so a fiddly bit of positioning is
-    /// not interrupted halfway through by the card going stiff.
+    /// Five seconds of nothing happening, counted from the unlock and again
+    /// from each drop, and paused for the length of a drag: the wait is
+    /// always five seconds of the card not being touched.
     /// </remarks>
     private void Countdown()
     {
@@ -161,13 +160,98 @@ public partial class MinimalWindow : Window
         if (!_locked) _autoLock.Start();
     }
 
+    /// <summary>The shackle shut, sitting square on the body.</summary>
+    private const string Shut = "M5,7 V5.2 A3,3 0 0 1 11,5.2 V7";
+
+    /// <summary>
+    /// The shackle sprung: hinged at the right, swung up and right so it
+    /// clears the body altogether.
+    /// </summary>
+    /// <remarks>
+    /// The emoji's open padlock only leans its shackle a little off the
+    /// body, which at 16 pixels is the same picture as the shut one. The
+    /// gap is the whole message, so here it is a real gap.
+    /// </remarks>
+    private const string Open = "M10.6,7 V4 A3,3 0 0 1 16.6,4 V5.8";
+
+    /// <summary>The padlock's own colours, which do not follow the theme.</summary>
+    /// <remarks>
+    /// Brass and steel, as the emoji had them. It is a picture of a padlock
+    /// rather than an icon in the accent, and a padlock is those two colours
+    /// wherever it is seen. Drawn rather than typed only so the open one can
+    /// actually be open.
+    /// </remarks>
+    private static readonly Brush Brass = Frozen("#F2B848");
+    private static readonly Brush Steel = Frozen("#C9CED4");
+
+    private static Brush Frozen(string hex)
+    {
+        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        brush.Freeze();
+        return brush;
+    }
+
     private void ShowLock()
     {
-        if (LockButton is null) return;
+        if (LockShackle is not null && LockBody is not null)
+        {
+            LockShackle.Data = Geometry.Parse(_locked ? Shut : Open);
+            LockShackle.Stroke = Steel;
+            LockBody.Fill = Brass;
+        }
 
-        LockButton.Content = _locked ? "🔒" : "🔓";
-        LockButton.Tag = _locked ? "Unlock to move the overlay" : "Lock the overlay in place";
-        LockButton.ToolTip = LockButton.Tag;
+        if (LockButton is not null)
+        {
+            LockButton.Tag = _locked ? "Unlock to move the overlay" : "Lock the overlay in place";
+            LockButton.ToolTip = LockButton.Tag;
+        }
+
+        ShowDraggable();
+    }
+
+    /// <summary>How hard the card is blurred while it is being moved.</summary>
+    private const double DragBlur = 9;
+
+    /// <summary>
+    /// Turns the card into a handle, or back into a card.
+    /// </summary>
+    /// <remarks>
+    /// An unlocked card takes every click in the corner it occupies, and it
+    /// stays unlocked until somebody says otherwise. A badge or a changed
+    /// border is not enough for that: it has to be unmistakable at a glance
+    /// and from across the room, because the cost of not noticing is a
+    /// corner of the screen that silently stops working.
+    ///
+    /// So the card stops being a card. Its contents blur out of legibility,
+    /// what is left says only "Drag to move", and the whole face becomes the
+    /// handle. Nothing about that reads as a list of bookmarks somebody
+    /// could be trying to use, which is the point: there is nothing to do
+    /// here but move it or lock it.
+    /// </remarks>
+    private void ShowDraggable()
+    {
+        if (CardBody is not null)
+            CardBody.Effect = _locked
+                ? null
+                : new System.Windows.Media.Effects.BlurEffect { Radius = DragBlur };
+
+        if (DragFace is not null)
+            DragFace.Visibility = _locked ? Visibility.Collapsed : Visibility.Visible;
+
+        if (Panel is null) return;
+
+        Panel.BorderBrush = _locked
+            ? ThemeService.Brush(nameof(ThemePalette.BorderBrush))
+            : ThemeService.Brush(nameof(ThemePalette.AccentBright));
+
+        Panel.BorderThickness = new Thickness(_locked ? 1 : 2);
+        Panel.Cursor = _locked ? null : Cursors.SizeAll;
+
+        if (Panel.Effect is System.Windows.Media.Effects.DropShadowEffect shadow)
+        {
+            shadow.BlurRadius = _locked ? 12 : 22;
+            shadow.ShadowDepth = _locked ? 0 : 4;
+        }
     }
 
     private void Lock_Click(object sender, RoutedEventArgs e) => Latch(!_locked);
@@ -198,15 +282,15 @@ public partial class MinimalWindow : Window
         // The lock has its own job.
         if (LockButton is not null && LockButton.IsAncestorOf(hit)) return;
 
-        // And so does a timestamp: it seeks the player. Pressing one must
-        // not start a drag, because DragMove captures the mouse and the
-        // release never arrives as a click — the seek would simply stop
-        // happening while the card was unlocked.
-        //
-        // Found by the Tag holding a time, which is the same thing
-        // Timestamp_Click reads. Matching on the type or the name instead
-        // would be a second rule to keep in step with that one.
-        if (Seekable(hit)) return;
+        // Timestamps are not spared here, as they are in the hit test. That
+        // rule exists so seeking survives while the card is locked; unlocked,
+        // the times are blurred past reading and the whole face is the
+        // handle, so a press on one is a press meant for the card.
+
+        // Held is not idle. DragMove runs a nested message loop that goes on
+        // pumping the dispatcher, so without this a slow, careful bit of
+        // positioning would lock the card in the middle of being moved.
+        _autoLock.Stop();
 
         try
         {
@@ -217,6 +301,7 @@ public partial class MinimalWindow : Window
             // DragMove throws if the button is already up — a click fast
             // enough that the release beat the handler.
             Helpers.Diagnostics.Swallowed("Overlay.Drag", ex);
+            Countdown();
             return;
         }
 
@@ -224,7 +309,7 @@ public partial class MinimalWindow : Window
         _droppedTop = Top;
         Moved?.Invoke(Left, Top);
 
-        // Still being positioned, so the wait begins again from here.
+        // Let go of, not finished with: the five seconds start again here.
         Countdown();
     }
 

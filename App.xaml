@@ -17,9 +17,9 @@
             <Setter Property="RenderOptions.BitmapScalingMode" Value="HighQuality"/>
         </Style>
 
-        <!-- The eye beside Hide toolbar and Hide seekbar, which says which
-             way the bar currently stands rather than what the click will do —
-             the words beside it say that.
+        <!-- The eye beside each bar's Hide item, which says which way that
+             bar currently stands rather than what the click will do — the
+             words beside it say that.
 
              Two styles rather than one with a parameter, because a Style
              cannot take one: each names the property it watches. Both are
@@ -43,6 +43,29 @@
             <Setter Property="Source" Value="pack://application:,,,/Assets/icons/icon-eye_show.png"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding HideSeekbar}" Value="True">
+                    <Setter Property="Source" Value="pack://application:,,,/Assets/icons/icon-eye_hide.png"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- The same eye for the other two bars. Their settings are phrased
+             the other way round — Show rather than Hide — so the trigger
+             watches for False. Four items sit in one list under View, and
+             two of them wearing a fixed icon while the other two changed
+             read as the pair that was broken. -->
+        <Style x:Key="StatusbarEye" TargetType="Image" BasedOn="{StaticResource MenuIcon}">
+            <Setter Property="Source" Value="pack://application:,,,/Assets/icons/icon-eye_show.png"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShowStatusbar}" Value="False">
+                    <Setter Property="Source" Value="pack://application:,,,/Assets/icons/icon-eye_hide.png"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ConsoleEye" TargetType="Image" BasedOn="{StaticResource MenuIcon}">
+            <Setter Property="Source" Value="pack://application:,,,/Assets/icons/icon-eye_show.png"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShowConsoleLog}" Value="False">
                     <Setter Property="Source" Value="pack://application:,,,/Assets/icons/icon-eye_hide.png"/>
                 </DataTrigger>
             </Style.Triggers>

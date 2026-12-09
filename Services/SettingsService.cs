@@ -581,20 +581,6 @@ public class AppSettings
     public double UiScale { get; set; } = 1.0;
 
 
-    /// <summary>Whether the overlay is pinned where it is.</summary>
-    /// <remarks>
-    /// Locked by default, which is how it has always behaved: parked in the
-    /// corner <see cref="OverlayCorner"/> names, passing clicks through to
-    /// the video. The lock on its header unlocks it, and then it can be
-    /// dragged anywhere and the corner stops applying — a window that snaps
-    /// back the moment it is let go is a window that cannot be moved.
-    ///
-    /// Not a setting on the Overlay page. It is a thing you reach for while
-    /// looking at the overlay, which is never the moment you are in
-    /// Settings.
-    /// </remarks>
-    public bool OverlayLocked { get; set; } = true;
-
     /// <summary>Where it was dragged to, or null for never.</summary>
     /// <remarks>
     /// Kept so it opens where it was left. Null rather than 0 because 0,0 is
