@@ -708,6 +708,9 @@
                                    Margin="0,0,0,12"
                                    Text="This overlay is the gui that is shown when MPC-HC is the active window. It shows the bookmarks in a small window."/>
 
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12"
+                                   Text="Click the unlock button to move the window. Click it again to lock it, or it locks itself after 5 seconds."/>
+
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="Corner" Style="{StaticResource Heading}"/>
@@ -738,14 +741,6 @@
                                 </Grid>
                                 <TextBlock Style="{StaticResource Hint}"
                                            Text="Affects the panel behind the text, not the text itself — a dim overlay stays readable. Applied the next time the overlay appears."/>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <TextBlock Text="Clicking" Style="{StaticResource Heading}"/>
-                                <CheckBox x:Name="OverlayClickableCheck"
-                                          Content="Clicking a time on the overlay seeks MPC-HC"/>
                             </StackPanel>
                         </Border>
 
@@ -977,7 +972,7 @@
                  DialogResult twice, the second time on a closed window. -->
             <Button Content="Close" Width="90" IsCancel="True"/>
             <Button x:Name="SaveButton" Content="Save" Width="90" IsDefault="True" Click="Save_Click"
-                    Background="{DynamicResource PrimaryButton}" BorderBrush="{DynamicResource PrimaryButtonBorder}" Foreground="{DynamicResource OnAccent}"/>
+                    Background="{DynamicResource PrimaryButton}" BorderBrush="{DynamicResource PrimaryButtonBorder}" Foreground="{DynamicResource OnPrimaryButton}"/>
         </StackPanel>
     </Grid>
 </Window>

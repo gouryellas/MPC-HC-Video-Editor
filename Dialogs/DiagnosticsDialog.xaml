@@ -1,4 +1,4 @@
-<Window x:Class="MpcHcVideoEditor.Dialogs.DiagnosticsDialog"
+﻿<Window x:Class="MpcHcVideoEditor.Dialogs.DiagnosticsDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Diagnostics"
@@ -41,7 +41,7 @@
             <Button Content="Copy all" Click="Copy_Click"
                     Background="{DynamicResource PrimaryButton}"
                     BorderBrush="{DynamicResource PrimaryButtonBorder}"
-                    Foreground="{DynamicResource OnAccent}"/>
+                    Foreground="{DynamicResource OnPrimaryButton}"/>
             <Button Content="Close" IsCancel="True" IsDefault="True"
                     Margin="6,0,0,0" Style="{StaticResource CloseButton}"/>
         </StackPanel>

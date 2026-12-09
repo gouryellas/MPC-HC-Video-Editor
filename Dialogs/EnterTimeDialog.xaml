@@ -156,7 +156,7 @@
                     Click="Ok_Click" Padding="8,4"
                     Background="{DynamicResource PrimaryButton}"
                     BorderBrush="{DynamicResource PrimaryButtonBorder}"
-                    Foreground="{DynamicResource OnAccent}"/>
+                    Foreground="{DynamicResource OnPrimaryButton}"/>
             <Button Content="Cancel" Width="90" Margin="4" IsCancel="True" Click="Cancel_Click" Padding="8,4"/>
         </StackPanel>
     </Grid>

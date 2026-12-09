@@ -113,6 +113,390 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private EditSession _session = new();
     [ObservableProperty] private string _statusText = "Ready – open a video in MPC-HC, then set bookmarks with your hotkey";
+
+    /// <summary>
+    /// What has happened this session, under the status bar.
+    /// </summary>
+    /// <remarks>
+    /// Fed from <see cref="StatusText"/> rather than from call sites. Every
+    /// outcome in the program already ends up there — that is what the strip
+    /// is — so tapping it catches the lot without two hundred places having
+    /// to remember to log as well as report. The ones worth more than a
+    /// sentence add their own lines on top; see <see cref="Console"/> use in
+    /// the file operations.
+    /// </remarks>
+    public ConsoleLog Console { get; } = new();
+
+    partial void OnStatusTextChanged(string value) => Console.Add(value, StatusLevel);
+
+    /// <summary>Whether the console log is shown under the status bar.</summary>
+    public bool ShowConsoleLog
+    {
+        get => _settings.Current.ShowConsoleLog;
+        set
+        {
+            if (_settings.Current.ShowConsoleLog == value) return;
+
+            _settings.Current.ShowConsoleLog = value;
+            _settings.Save();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ConsoleLogHeader));
+        }
+    }
+
+    /// <summary>The time, as the status bar shows it.</summary>
+    /// <remarks>
+    /// Ticked from a timer rather than bound to anything: nothing else in
+    /// the program knows what time it is, and a clock that only moves when
+    /// something else happens is worse than no clock.
+    /// </remarks>
+    [ObservableProperty] private string _clock = Now();
+
+    /// <summary>The time as the bar writes it.</summary>
+    /// <remarks>
+    /// Twelve-hour with AM or PM, which is what makes it read as a clock at
+    /// a glance. This window is full of durations — 2m18s, 10:07, 0:53 — and
+    /// a bare 14:32 at the end of the bar is one more number of the same
+    /// shape. The AM or PM is the part that says it is a time of day.
+    ///
+    /// No leading zero on the hour: a clock reading 09:05 AM is pretending
+    /// it needs the column.
+    /// </remarks>
+    private static string Now() => DateTime.Now.ToString("h:mm tt");
+
+    /// <summary>Whether the clock has the right-hand end to itself.</summary>
+    /// <remarks>
+    /// Not while an operation is running: the bar is the operation's to talk
+    /// in and its messages are long, so the clock steps aside and comes back
+    /// when the run is over.
+    /// </remarks>
+    public bool ClockShown => ShowStatusbarClock && !IsBusy;
+
+    /// <summary>Whether the clock is wanted at all.</summary>
+    public bool ShowStatusbarClock
+    {
+        get => _settings.Current.ShowStatusbarClock;
+        set
+        {
+            if (_settings.Current.ShowStatusbarClock == value) return;
+
+            _settings.Current.ShowStatusbarClock = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ClockShown));
+        }
+    }
+
+    /// <summary>How tall the status bar is.</summary>
+    public double StatusbarHeight => _settings.Current.StatusbarHeight;
+
+    /// <summary>Whether the status bar flashes and crawls.</summary>
+    public bool StatusbarFlash
+    {
+        get => _settings.Current.StatusbarFlash;
+        set
+        {
+            if (_settings.Current.StatusbarFlash == value) return;
+
+            _settings.Current.StatusbarFlash = value;
+            OnPropertyChanged();
+        }
+    }
+
+    partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(ClockShown));
+
+    /// <summary>Whether the overlay is pinned where it is.</summary>
+    public bool OverlayLocked => _settings.Current.OverlayLocked;
+
+    /// <summary>Where it was last dropped, or null for never.</summary>
+    public double? OverlayLeft => _settings.Current.OverlayLeft;
+
+    /// <inheritdoc cref="OverlayLeft"/>
+    public double? OverlayTop => _settings.Current.OverlayTop;
+
+    /// <summary>Keeps where the overlay was dropped.</summary>
+    /// <remarks>
+    /// Saved as it happens rather than on exit: the overlay outlives a lot
+    /// of things, and a position lost to a crash is a small thing that
+    /// still reads as the program forgetting.
+    /// </remarks>
+    public void RememberOverlayPlace(double left, double top)
+    {
+        _settings.Current.OverlayLeft = left;
+        _settings.Current.OverlayTop = top;
+        _settings.Save();
+    }
+
+    /// <summary>Keeps the lock as the user left it.</summary>
+    /// <remarks>
+    /// Locking does not forget where the card was dropped: locked means
+    /// pinned where it is, not sent back to a corner. The corner only has
+    /// it again if it was never dragged at all.
+    /// </remarks>
+    public void RememberOverlayLock(bool locked)
+    {
+        _settings.Current.OverlayLocked = locked;
+        _settings.Save();
+    }
+
+    /// <summary>Whether the status bar is shown.</summary>
+    public bool ShowStatusbar
+    {
+        get => _settings.Current.ShowStatusbar;
+        set
+        {
+            if (_settings.Current.ShowStatusbar == value) return;
+
+            _settings.Current.ShowStatusbar = value;
+            _settings.Save();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HideStatusbarHeader));
+        }
+    }
+
+    /// <summary>The View menu entry, naming what pressing it does.</summary>
+    public string ConsoleLogHeader => ShowConsoleLog ? "Hide console log" : "Show console log";
+
+    /// <inheritdoc cref="ConsoleLogHeader"/>
+    public string HideStatusbarHeader => ShowStatusbar ? "Hide status bar" : "Show status bar";
+
+    [RelayCommand]
+    private void ToggleConsoleLog() => ShowConsoleLog = !ShowConsoleLog;
+
+    [RelayCommand]
+    private void ToggleStatusbar() => ShowStatusbar = !ShowStatusbar;
+
+    [RelayCommand]
+    private void ClearConsoleLog()
+    {
+        Console.Clear();
+        Console.Add("Log cleared.");
+    }
+
+    /// <summary>Puts the whole log on the clipboard.</summary>
+    /// <remarks>
+    /// The reason the log exists: somebody describing a problem can hand
+    /// over what actually happened rather than their memory of it.
+    /// </remarks>
+    [RelayCommand]
+    private void CopyConsoleLog()
+    {
+        try
+        {
+            Clipboard.SetText(Console.AsText());
+            StatusText = "Console log copied.";
+        }
+        catch (Exception ex)
+        {
+            Helpers.Diagnostics.Swallowed("Console.Copy", ex);
+        }
+    }
+
+    /// <summary>What the status bar shows.</summary>
+    [RelayCommand]
+    private void CustomizeStatusbar()
+    {
+        var s = _settings.Current;
+        var was = s.ShowStatusbar;
+        var wasClock = s.ShowStatusbarClock;
+        var wasHeight = s.StatusbarHeight;
+        var wasAnimated = s.StatusbarFlash;
+
+        void Show()
+        {
+            OnPropertyChanged(nameof(ShowStatusbar));
+            OnPropertyChanged(nameof(HideStatusbarHeader));
+            OnPropertyChanged(nameof(ShowStatusbarClock));
+            OnPropertyChanged(nameof(ClockShown));
+            OnPropertyChanged(nameof(StatusbarHeight));
+            OnPropertyChanged(nameof(StatusbarFlash));
+        }
+
+        var dlg = new CustomizeStatusbarDialog(s)
+        {
+            Owner = DialogOwner,
+            Preview = (bar, clock, height, animated) =>
+            {
+                s.ShowStatusbar = bar;
+                s.ShowStatusbarClock = clock;
+                s.StatusbarHeight = height;
+                s.StatusbarFlash = animated;
+                Show();
+            }
+        };
+
+        var kept = dlg.ShowDialog() == true;
+
+        s.ShowStatusbar = kept ? dlg.ShowStatusbar : was;
+        s.ShowStatusbarClock = kept ? dlg.ShowClock : wasClock;
+        s.StatusbarHeight = kept ? dlg.StatusbarHeight : wasHeight;
+        s.StatusbarFlash = kept ? dlg.Animations : wasAnimated;
+        if (kept) _settings.Save();
+
+        Show();
+    }
+
+    /// <summary>What the console log shows, and how tall it is.</summary>
+    [RelayCommand]
+    private void CustomizeConsole()
+    {
+        var s = _settings.Current;
+        var wasShown = s.ShowConsoleLog;
+        var wasTimes = s.ConsoleLogTimes;
+        var wasHeight = s.ConsoleLogHeight;
+
+        var dlg = new CustomizeConsoleDialog(s)
+        {
+            Owner = DialogOwner,
+            Preview = (shown, times, height) =>
+            {
+                s.ShowConsoleLog = shown;
+                s.ConsoleLogTimes = times;
+                s.ConsoleLogHeight = height;
+
+                OnPropertyChanged(nameof(ShowConsoleLog));
+                OnPropertyChanged(nameof(ConsoleLogTimes));
+                OnPropertyChanged(nameof(ConsoleLogHeight));
+                OnPropertyChanged(nameof(ConsoleLogHeader));
+            }
+        };
+
+        var kept = dlg.ShowDialog() == true;
+
+        s.ShowConsoleLog = kept ? dlg.ShowConsoleLog : wasShown;
+        s.ConsoleLogTimes = kept ? dlg.ConsoleLogTimes : wasTimes;
+        s.ConsoleLogHeight = kept ? dlg.ConsoleLogHeight : wasHeight;
+        if (kept) _settings.Save();
+
+        OnPropertyChanged(nameof(ShowConsoleLog));
+        OnPropertyChanged(nameof(ConsoleLogTimes));
+        OnPropertyChanged(nameof(ConsoleLogHeight));
+        OnPropertyChanged(nameof(ConsoleLogHeader));
+    }
+
+    /// <summary>What the status bar is painted.</summary>
+    [RelayCommand(CanExecute = nameof(ColorsCanBeChanged))]
+    private void ChangeStatusbarColors()
+    {
+        var s = _settings.Current;
+        var wasFill = s.StatusbarColor;
+        var wasText = s.StatusbarTextColor;
+
+        var dlg = new StatusbarColorsDialog(s)
+        {
+            Owner = DialogOwner,
+            Preview = (fill, text) =>
+            {
+                s.StatusbarColor = fill;
+                s.StatusbarTextColor = text;
+                StatusbarAppearance.Apply(s, ThemeService.Current);
+            }
+        };
+
+        var kept = dlg.ShowDialog() == true;
+
+        s.StatusbarColor = kept ? dlg.StatusbarColor : wasFill;
+        s.StatusbarTextColor = kept ? dlg.StatusbarTextColor : wasText;
+        StatusbarAppearance.Apply(s, ThemeService.Current);
+
+        if (!kept) return;
+
+        _settings.Save();
+        StatusText = "Status bar colors saved.";
+    }
+
+    /// <summary>What the console log is painted.</summary>
+    [RelayCommand(CanExecute = nameof(ColorsCanBeChanged))]
+    private void ChangeConsoleColors()
+    {
+        var s = _settings.Current;
+        var wasFill = s.ConsoleLogColor;
+        var wasText = s.ConsoleLogTextColor;
+
+        var dlg = new ConsoleColorsDialog(s)
+        {
+            Owner = DialogOwner,
+            Preview = (fill, text) =>
+            {
+                s.ConsoleLogColor = fill;
+                s.ConsoleLogTextColor = text;
+                StatusbarAppearance.Apply(s, ThemeService.Current);
+            }
+        };
+
+        var kept = dlg.ShowDialog() == true;
+
+        s.ConsoleLogColor = kept ? dlg.ConsoleLogColor : wasFill;
+        s.ConsoleLogTextColor = kept ? dlg.ConsoleLogTextColor : wasText;
+        StatusbarAppearance.Apply(s, ThemeService.Current);
+
+        if (!kept) return;
+
+        _settings.Save();
+        StatusText = "Console colors saved.";
+    }
+
+    /// <summary>Whether console lines carry the time.</summary>
+    public bool ConsoleLogTimes => _settings.Current.ConsoleLogTimes;
+
+    /// <summary>How tall the console log is.</summary>
+    public double ConsoleLogHeight => _settings.Current.ConsoleLogHeight;
+
+    /// <summary>Keeps a height the user dragged the console log to.</summary>
+    public void SetConsoleLogHeight(double height)
+    {
+        var kept = Math.Round(Math.Clamp(height, 80, 400));
+        if (Math.Abs(_settings.Current.ConsoleLogHeight - kept) < 0.5) return;
+
+        _settings.Current.ConsoleLogHeight = kept;
+        _settings.Save();
+        OnPropertyChanged(nameof(ConsoleLogHeight));
+    }
+
+    /// <summary>Puts the status bar back to how it ships.</summary>
+    /// <remarks>
+    /// The bar alone. The console log has its own reset, because resetting
+    /// one and silently clearing the other is how somebody loses an
+    /// arrangement they never asked you to touch.
+    /// </remarks>
+    [RelayCommand]
+    private void ResetStatusbar()
+    {
+        var s = _settings.Current;
+        s.StatusbarColor = SeekbarAppearance.FollowTheme;
+        s.StatusbarTextColor = SeekbarAppearance.FollowTheme;
+        s.StatusbarHeight = 30;
+        s.ShowStatusbarClock = true;
+        s.StatusbarFlash = true;
+        _settings.Save();
+
+        ShowStatusbar = true;
+        OnPropertyChanged(nameof(StatusbarHeight));
+        OnPropertyChanged(nameof(ShowStatusbarClock));
+        OnPropertyChanged(nameof(ClockShown));
+        StatusbarAppearance.Apply(s, ThemeService.Current);
+
+        StatusText = "Status bar reset.";
+    }
+
+    /// <summary>Puts the console log back to how it ships.</summary>
+    [RelayCommand]
+    private void ResetConsole()
+    {
+        var s = _settings.Current;
+        s.ConsoleLogTimes = true;
+        s.ConsoleLogHeight = 160;
+        s.ConsoleLogColor = SeekbarAppearance.FollowTheme;
+        s.ConsoleLogTextColor = SeekbarAppearance.FollowTheme;
+        _settings.Save();
+
+        ShowConsoleLog = false;
+
+        OnPropertyChanged(nameof(ConsoleLogTimes));
+        OnPropertyChanged(nameof(ConsoleLogHeight));
+        StatusbarAppearance.Apply(s, ThemeService.Current);
+
+        StatusText = "Console reset.";
+    }
     [ObservableProperty] private double _progressPercent;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private Bookmark? _selectedBookmark;
@@ -627,7 +1011,97 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// pushed from the dialog's answer, so the toolbar and the menus repaint
     /// without anything being rebuilt.
     /// </remarks>
+    /// <summary>
+    /// Whether the per-element colour pickers are offered.
+    /// </summary>
+    /// <remarks>
+    /// The chrome themes say no. They are a finish rather than a set of
+    /// colours — every surface is a gradient with a bright band across it —
+    /// and a flat colour dropped into the middle of one does not read as a
+    /// choice, it reads as a hole. The menu entries grey out rather than
+    /// disappearing, so the answer to "where did that go" is on screen.
+    /// </remarks>
+    private bool ColorsCanBeChanged() => !ThemeService.Current.FixedColors;
+
+    /// <summary>
+    /// Opens the window for the picture behind the bookmark list.
+    /// </summary>
+    /// <remarks>
+    /// Not gated on <see cref="ColorsCanBeChanged"/>: a picture is not one of
+    /// the theme's colours, and a theme that fixes its own palette has no
+    /// opinion about what somebody puts behind their own bookmark list.
+    /// </remarks>
     [RelayCommand]
+    private void ChangeBackgroundPicture()
+    {
+        var dlg = new BackgroundPictureDialog(_settings.Current)
+        {
+            Owner = DialogOwner,
+
+            // The bookmark panel is the preview, so the window repaints as
+            // the sliders move. Nothing is written until OK.
+            Preview = (picture, strength, blur, tint, text) =>
+            {
+                var window = Editor();
+                if (window is null) return;
+
+                window.ApplyWallpaper(picture, strength, blur, tint);
+                window.ApplyBookmarkTextColor(text);
+            }
+        };
+
+        if (dlg.ShowDialog() != true)
+        {
+            // Put back what was there. The panel has been painted with
+            // whatever the sliders last stood at, and none of it was saved.
+            ApplyWallpaper();
+            return;
+        }
+
+        var s = _settings.Current;
+        s.BackgroundImage = dlg.Picture;
+        s.BackgroundImageFolder = dlg.Folder;
+        s.BackgroundImageSource = dlg.Source;
+        s.BackgroundImageStrength = dlg.Strength;
+        s.BackgroundImageBlur = dlg.Blur;
+        s.BackgroundImageTint = dlg.Tint;
+        s.BookmarkTextColor = dlg.TextColor;
+        _settings.Save();
+
+        ApplyWallpaper();
+    }
+
+    /// <summary>
+    /// Takes the background picture off and puts its settings back.
+    /// </summary>
+    /// <remarks>
+    /// The picture and the folder both go, because either one on its own
+    /// would leave a background still showing after a reset. The sliders go
+    /// back to what a fresh install has rather than to zero: a reset should
+    /// leave the next picture looking the way the first one did, not leave
+    /// the strength at nothing so the next choice appears to do nothing.
+    /// </remarks>
+    [RelayCommand]
+    private void ResetBackgroundPicture()
+    {
+        var s = _settings.Current;
+
+        s.BackgroundImage = "";
+        s.BackgroundImageFolder = "";
+        s.BackgroundImageSource = "image";
+        s.BackgroundImageStrength = 35;
+        s.BackgroundImageBlur = 16;
+        s.BackgroundImageTint = 0;
+        s.BookmarkTextColor = "theme";
+        _settings.Save();
+
+        BackgroundPicture.Reshuffle();
+        ApplyWallpaper();
+
+        StatusText = "Background reset.";
+    }
+
+    [RelayCommand(CanExecute = nameof(ColorsCanBeChanged))]
     private void ChangeButtonColors()
     {
         var dlg = new ButtonColorsDialog(_settings.Current.ButtonColors)
@@ -720,7 +1194,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// and reapplied either way, so the bar repaints from the resources the
     /// dialog's answer pushes rather than from anything rebuilt.
     /// </remarks>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(ColorsCanBeChanged))]
     private void ChangeSeekbarColors()
     {
         var dlg = new SeekbarColorsDialog(_settings.Current)
@@ -877,38 +1351,25 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Drives the minimal overlay's "(no bookmarks yet)" line.</summary>
     public bool HasNoBookmarks => Session.Bookmarks.Count == 0;
 
-    /// <summary>Overlay footer while the player is covering the screen.</summary>
-    private const string FullscreenHint = "Hitting  X  restores the program";
-
-    /// <summary>Overlay footer while the player is in a window.</summary>
-    private const string WindowedHint = "Unfocusing MPC-HC restores the program";
-
     /// <summary>
     /// The line at the foot of the overlay saying how to get the full window
-    /// back. Which way is easiest depends on how the player is presented, so
-    /// the line names whichever one applies right now.
+    /// back.
     /// </summary>
     /// <remarks>
-    /// Fullscreen, there is nothing else on screen to click and X is the only
-    /// way out, so that is what it says. Windowed, clicking anywhere else
-    /// already brings the full window back — and having just been told to press
-    /// X, a user who clicks away instead sees the window appear for a reason
-    /// the overlay never mentioned.
+    /// One line, whatever the player is doing. It used to name whichever way
+    /// out was easiest for how the player was presented — X while
+    /// fullscreen, clicking away while windowed — and the cost of being
+    /// clever about it was that half the time the overlay failed to mention
+    /// the other way entirely. Both work in both states, so both are named.
     ///
-    /// X still works either way. This picks which of the two to name, not which
-    /// one is available.
+    /// X is caught by the keyboard hook rather than by a focused window,
+    /// which is why it works over a fullscreen player at all. See
+    /// <c>HotkeyService.RestoreArmed</c>, and the bindable ShowFullView
+    /// action for anyone who wants a different key.
     /// </remarks>
-    [ObservableProperty] private string _minimalHint = FullscreenHint;
+    [ObservableProperty] private string _minimalHint = RestoreHint;
 
-    /// <summary>
-    /// Updates <see cref="MinimalHint"/> for how the player is presented now.
-    /// Called from the poll, because the user can go fullscreen and back while
-    /// the overlay is up and nothing tells us when they do.
-    /// </summary>
-    private void RefreshMinimalHint()
-        => MinimalHint = _mpc.GetWindowState() == MpcHcService.PlayerWindowState.Fullscreen
-            ? FullscreenHint
-            : WindowedHint;
+    private const string RestoreHint = "Unfocus or hit 'X' to return to the editor";
 
     /// <summary>
     /// When set, the view follows focus: the overlay while MPC-HC is the
@@ -969,7 +1430,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// Whether the overlay's timestamps seek when clicked. Read by the View
     /// when it shows it.
     /// </summary>
-    public bool OverlayClickable => _settings.Current.OverlayClickable;
 
     /// <summary>
     /// Where a scan found the video actually changing. The timeline draws a
@@ -1398,21 +1858,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // more claim on the foreground afterwards than any other, and
             // clicking back to the player hands it straight over.
             //
-            // Going to some third program is not that gesture. The window still
-            // returns, behind what was clicked, because a window that shoves
-            // itself in front of the thing someone just chose is interrupting
-            // them — and it has nothing to say that was worth the interruption.
-            //
-            // The same for a window the user had minimized, whoever took the
-            // focus. Minimizing says this window is not wanted on screen, and
-            // that outlives a trip to the player and back.
-            //
-            // Everything else is raised, including focus that went nowhere at
-            // all — the player quit, or was dismissed onto the desktop. Nobody
-            // is being interrupted there, and the alternative is the editor
-            // sitting behind an empty screen waiting to be found.
-            if (_minimalViewActive)
-                RestoreFullView(activate: !WindowMinimized && !ForegroundWindow.OwnedByAnotherApp());
+            // Whatever took the focus, and whatever state this window was
+            // left in. Leaving the player means the overlay has nothing to
+            // sit over, and a window that comes back behind the thing in
+            // front of it — or stays in the taskbar — reads as the program
+            // having lost the bookmarks rather than having tidied itself
+            // away. It was conditional on both for a while, and the
+            // conditions were wrong more often than they were right.
+            if (_minimalViewActive) RestoreFullView(activate: true);
 
             return;
         }
@@ -1474,7 +1927,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         // Before the overlay is shown, so the first frame carries the right
         // line rather than last session's and a correction a tick later.
-        RefreshMinimalHint();
 
         // The View shows the overlay as part of the swap, so it is on screen as
         // of this call — and the X key is armed with it.
@@ -1656,6 +2108,31 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // services immediately below.
         _settings = new SettingsService();
 
+        // A chrome theme refuses the colour pickers, so the two commands have
+        // to be asked again whenever the theme changes — otherwise the menu
+        // entries keep whatever enablement they had when the window was built.
+        ThemeService.Changed += _ =>
+        {
+            ChangeButtonColorsCommand.NotifyCanExecuteChanged();
+            ChangeSeekbarColorsCommand.NotifyCanExecuteChanged();
+            ChangeStatusbarColorsCommand.NotifyCanExecuteChanged();
+        };
+
+        // The bar and the log are painted from their own keys, which have
+        // to exist before the first frame is drawn.
+        StatusbarAppearance.Apply(_settings.Current, ThemeService.Current);
+
+        // Once a second, which is as fine as a clock showing minutes needs.
+        // It costs a property change nobody can see for 59 of every 60, and
+        // the one that lands on the minute is never late by more than a
+        // second.
+        var clock = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(1)
+        };
+        clock.Tick += (_, _) => Clock = Now();
+        clock.Start();
+
         // Settings are held in memory for the session, so a folder that is
         // read-only or full lets the program behave perfectly all day and come
         // back tomorrow having kept nothing. Said once, when it first happens,
@@ -1784,7 +2261,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // nothing needed re-pushing.
         Job.Finished += PlayCompletionSound;
 
-        // And the status strip says so too, from the one place every
+        // And the status bar says so too, from the one place every
         // successful operation in the program already reports through.
         Job.Finished += () => FlashStatus(StatusLevel.Ok);
 
@@ -3196,7 +3673,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         // Only while the overlay is the thing on screen: the hint is the one
         // piece of it that depends on the player rather than on the bookmarks.
-        if (_minimalViewActive) RefreshMinimalHint();
         if (!IsMpcRunning)
         {
             ClearLoadedSession();
@@ -4661,6 +5137,57 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive)
         ?? Application.Current?.MainWindow;
 
+    /// <summary>
+    /// Pushes the background picture at the window that draws it.
+    /// </summary>
+    /// <remarks>
+    /// Reached through the main window rather than through a resource: the
+    /// picture is one element's Source and one effect's radius, not a brush
+    /// every control resolves, so there is nothing for the theme system to
+    /// hold. Quietly does nothing if the window is not up yet, which is the
+    /// case while settings are being read at startup.
+    /// </remarks>
+    /// <summary>The background picture settings, for the window that draws them.</summary>
+    public string BackgroundImage => _settings.Current.BackgroundImage;
+
+    /// <inheritdoc cref="BackgroundImage"/>
+    public double BackgroundImageStrength => _settings.Current.BackgroundImageStrength;
+
+    /// <inheritdoc cref="BackgroundImage"/>
+    public double BackgroundImageBlur => _settings.Current.BackgroundImageBlur;
+
+    /// <inheritdoc cref="BackgroundImage"/>
+    public double BackgroundImageTint => _settings.Current.BackgroundImageTint;
+
+    /// <inheritdoc cref="BackgroundImage"/>
+    public string BookmarkTextColor => _settings.Current.BookmarkTextColor;
+
+    /// <summary>The picture for this session, folder draw included.</summary>
+    public string BackgroundPictureForNow => BackgroundPicture.For(_settings.Current);
+
+    /// <summary>The editor window, wherever it is in the window list.</summary>
+    /// <remarks>
+    /// Not <c>Application.Current.MainWindow</c>: that is whichever window
+    /// WPF happened to open first, and this program also puts up an overlay,
+    /// toasts and a stack of dialogs. Asking the window list for the one of
+    /// the right type is the question actually being asked, and it keeps
+    /// answering correctly whatever else is on screen.
+    /// </remarks>
+    private static Views.MainWindow? Editor() =>
+        Application.Current?.Windows.OfType<Views.MainWindow>().FirstOrDefault();
+
+    private void ApplyWallpaper()
+    {
+        var s = _settings.Current;
+
+        var window = Editor();
+        if (window is null) return;
+
+        window.ApplyWallpaper(BackgroundPicture.For(s), s.BackgroundImageStrength,
+                              s.BackgroundImageBlur, s.BackgroundImageTint);
+        window.ApplyBookmarkTextColor(s.BookmarkTextColor);
+    }
+
     // ------------------------------------------------------------------
     // How the status bar is feeling
     // ------------------------------------------------------------------
@@ -4669,7 +5196,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// Whether the last thing reported went well, badly, or is neither.
     /// </summary>
     /// <remarks>
-    /// Drives a brief colour over the status strip. Deliberately not derived
+    /// Drives a brief colour over the status bar. Deliberately not derived
     /// from the text: the bar is written to from something like a hundred
     /// places, and deciding what a message means by reading it would be a pile
     /// of string matching that is wrong the first time anybody rewords a
@@ -4689,7 +5216,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private DispatcherTimer? _statusFlashTimer;
 
     /// <summary>
-    /// Colours the status strip for a moment, then lets it settle back.
+    /// Colours the status bar for a moment, then lets it settle back.
     /// </summary>
     private void FlashStatus(StatusLevel level)
     {
@@ -5866,6 +6393,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             await _ffmpeg.MergeBookmarksAsync(Session.VideoPath, outPath, toMerge, progress, default, format);
 
             StatusText = $"Created {Path.GetFileName(outPath)}";
+            Console.AddFile("Created", outPath);
 
             // The app now checks what it produced against what was asked for,
             // and separately whether the audio and video tracks inside it
@@ -5999,6 +6527,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 written++;
             }
             StatusText = $"Created {written} clip(s) in {outDir}";
+            Console.AddFile("Created clips in", outDir);
 
             // A run in which every clip was canceled wrote nothing, so there
             // is nothing the originals are redundant to.
@@ -6158,6 +6687,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             ProgressPercent = 100;
             StatusText = $"Created clip → {outPath}";
+            Console.AddFile("Created", outPath);
             succeeded = true;
 
             // The row's button becomes a check mark. Set here rather than
@@ -6177,7 +6707,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             // ShowError rather than a bare MessageBox: it carries the error
             // icon, which is what makes Windows play the failure sound, and it
-            // colours the status strip on the way past.
+            // colours the status bar on the way past.
             StatusText = "Quick save failed";
             ShowError(ex.Message, "Quick save failed");
         }
@@ -7434,6 +7964,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                       $"{Bookmark.FormatTime(kept)} left";
 
             StatusText = $"Created {Path.GetFileName(outPath)}";
+            Console.AddFile("Created", outPath);
             _toast.Show("Silences removed", summary, "🎬");
             succeeded = true;
         }
@@ -8974,6 +9505,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (_playlists.CreatePlaylist(fullPath))
         {
             StatusText = $"Created playlist: {name}";
+            Console.Add($"Created playlist  {name}", StatusLevel.Ok);
             PlaylistsChanged?.Invoke();
         }
         else
@@ -9907,7 +10439,26 @@ public partial class MainViewModel : ObservableObject, IDisposable
             SeekbarMarkColor = current.SeekbarMarkColor,
             SeekbarPlayheadColor = current.SeekbarPlayheadColor,
             SeekbarWaveformColor = current.SeekbarWaveformColor,
-            ButtonColors = new Dictionary<string, string>(current.ButtonColors)
+            ButtonColors = new Dictionary<string, string>(current.ButtonColors),
+
+            BackgroundImage = current.BackgroundImage ?? "",
+            BackgroundImageFolder = current.BackgroundImageFolder ?? "",
+            BackgroundImageSource = current.BackgroundImageSource ?? "image",
+            BackgroundImageStrength = current.BackgroundImageStrength,
+            BackgroundImageBlur = current.BackgroundImageBlur,
+            BackgroundImageTint = current.BackgroundImageTint,
+            BookmarkTextColor = current.BookmarkTextColor ?? "theme",
+            ShowConsoleLog = current.ShowConsoleLog,
+            ShowStatusbar = current.ShowStatusbar,
+            ConsoleLogTimes = current.ConsoleLogTimes,
+            ShowStatusbarClock = current.ShowStatusbarClock,
+            StatusbarFlash = current.StatusbarFlash,
+            StatusbarHeight = current.StatusbarHeight,
+            ConsoleLogHeight = current.ConsoleLogHeight,
+            StatusbarColor = current.StatusbarColor,
+            StatusbarTextColor = current.StatusbarTextColor,
+            ConsoleLogColor = current.ConsoleLogColor,
+            ConsoleLogTextColor = current.ConsoleLogTextColor
         };
 
         // Save applies and stays open, so the work happens in Saved, as many
@@ -9985,6 +10536,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         s.CheckForUpdates = dlg.CheckForUpdates;
         s.OpenPlaysInPlayer = dlg.OpenPlaysInPlayer;
 
+
         // Captured before the assignment: turning the waveform back on needs
         // to know it was off, since nothing was decoded for it while it was.
         var waveformWasOff = !s.ShowSeekbarWaveform;
@@ -10026,7 +10578,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 bindingsChanged = true;
             }
         }
-        s.OverlayClickable = dlg.OverlayClickable;
         s.MaxHistory = dlg.MaxHistory;
 
         // From the Advanced tab: the folders, the hotkey and the colours the
@@ -10048,6 +10599,65 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             s.PlaylistFolder = extras.PlaylistFolder;
             foldersChanged = true;
+        }
+
+        // The background picture has its own window, but the Advanced tab
+        // can still type at it, so the extras come back here like the rest.
+        var pictureChanged =
+            s.BackgroundImage != extras.BackgroundImage ||
+            s.BackgroundImageFolder != extras.BackgroundImageFolder ||
+            s.BackgroundImageSource != extras.BackgroundImageSource ||
+            Math.Abs(s.BackgroundImageStrength - extras.BackgroundImageStrength) > 0.001 ||
+            Math.Abs(s.BackgroundImageBlur - extras.BackgroundImageBlur) > 0.001 ||
+            Math.Abs(s.BackgroundImageTint - extras.BackgroundImageTint) > 0.001 ||
+            s.BookmarkTextColor != extras.BookmarkTextColor;
+
+        if (pictureChanged)
+        {
+            s.BackgroundImage = extras.BackgroundImage;
+            s.BackgroundImageFolder = extras.BackgroundImageFolder;
+            s.BackgroundImageSource = extras.BackgroundImageSource;
+            s.BackgroundImageStrength = extras.BackgroundImageStrength;
+            s.BackgroundImageBlur = extras.BackgroundImageBlur;
+            s.BackgroundImageTint = extras.BackgroundImageTint;
+            s.BookmarkTextColor = extras.BookmarkTextColor;
+            BackgroundPicture.Reshuffle();
+            ApplyWallpaper();
+        }
+
+        if (extras.ShowConsoleLog != s.ShowConsoleLog) ShowConsoleLog = extras.ShowConsoleLog;
+        if (extras.ShowStatusbar != s.ShowStatusbar) ShowStatusbar = extras.ShowStatusbar;
+
+        var stripChanged =
+            s.ShowStatusbarClock != extras.ShowStatusbarClock ||
+            s.StatusbarFlash != extras.StatusbarFlash ||
+            Math.Abs(s.StatusbarHeight - extras.StatusbarHeight) > 0.001 ||
+            s.ConsoleLogTimes != extras.ConsoleLogTimes ||
+            Math.Abs(s.ConsoleLogHeight - extras.ConsoleLogHeight) > 0.001 ||
+            s.StatusbarColor != extras.StatusbarColor ||
+            s.StatusbarTextColor != extras.StatusbarTextColor ||
+            s.ConsoleLogColor != extras.ConsoleLogColor ||
+            s.ConsoleLogTextColor != extras.ConsoleLogTextColor;
+
+        if (stripChanged)
+        {
+            s.ShowStatusbarClock = extras.ShowStatusbarClock;
+            s.StatusbarFlash = extras.StatusbarFlash;
+            s.StatusbarHeight = extras.StatusbarHeight;
+            s.ConsoleLogTimes = extras.ConsoleLogTimes;
+            s.ConsoleLogHeight = extras.ConsoleLogHeight;
+            s.StatusbarColor = extras.StatusbarColor;
+            s.StatusbarTextColor = extras.StatusbarTextColor;
+            s.ConsoleLogColor = extras.ConsoleLogColor;
+            s.ConsoleLogTextColor = extras.ConsoleLogTextColor;
+
+            OnPropertyChanged(nameof(ConsoleLogTimes));
+            OnPropertyChanged(nameof(ConsoleLogHeight));
+            OnPropertyChanged(nameof(ShowStatusbarClock));
+            OnPropertyChanged(nameof(ClockShown));
+            OnPropertyChanged(nameof(StatusbarFlash));
+            OnPropertyChanged(nameof(StatusbarHeight));
+            StatusbarAppearance.Apply(s, ThemeService.Current);
         }
 
         if (bindingsChanged) ApplyKeybindings();
@@ -10139,7 +10749,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         OnPropertyChanged(nameof(OverlayCorner));
         OnPropertyChanged(nameof(OverlayOpacity));
-        OnPropertyChanged(nameof(OverlayClickable));
 
         // The View owns the tray icon, so it is told rather than asked.
         if (runModeChanged)

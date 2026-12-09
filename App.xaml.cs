@@ -83,6 +83,7 @@ public partial class App : Application
         // live while someone is trying themes out.
         ThemeService.Changed += _ => ButtonColors.Reapply();
         ThemeService.Changed += _ => SeekbarAppearance.Reapply();
+        ThemeService.Changed += _ => StatusbarAppearance.Reapply();
 
         try
         {

@@ -21,7 +21,10 @@
              none of the main window's resources. -->
         <helpers:BoolToVisibilityConverter x:Key="BoolToVis"/>
 
-        <Style TargetType="Button">
+        <!-- Templated through DialogButton. Without it the stock chrome
+             paints over Background, so Save came out system-grey however it
+             was coloured. -->
+        <Style TargetType="Button" BasedOn="{StaticResource DialogButton}">
             <Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
@@ -248,7 +251,7 @@
                 <Button Content="Save" Width="90" IsDefault="True" Click="Save_Click"
                         Background="{DynamicResource PrimaryButton}"
                         BorderBrush="{DynamicResource PrimaryButtonBorder}"
-                        Foreground="{DynamicResource OnAccent}"/>
+                        Foreground="{DynamicResource OnPrimaryButton}"/>
             </StackPanel>
         </DockPanel>
     </Grid>

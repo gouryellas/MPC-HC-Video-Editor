@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
 
@@ -52,14 +52,16 @@ public static class ThemeService
 
             try
             {
-                var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+                var brush = Paint(hex);
                 brush.Freeze();
                 resources[property.Name] = brush;
 
                 // The raw color too: a few places need a Color rather than a
                 // Brush, and deriving one at the point of use would mean
-                // parsing the same string again.
-                resources[property.Name + "Color"] = brush.Color;
+                // parsing the same string again. A gradient answers with the
+                // one colour that stands for it.
+                resources[property.Name + "Color"] =
+                    (Color)ColorConverter.ConvertFromString(ThemePalette.SolidHex(hex));
             }
             catch
             {
@@ -70,6 +72,47 @@ public static class ThemeService
 
         Current = palette;
         Changed?.Invoke(palette);
+    }
+
+    /// <summary>
+    /// A palette value as a brush: a gradient where it says so, a flat colour
+    /// otherwise.
+    /// </summary>
+    /// <remarks>
+    /// Vertical, top to bottom, which is the only direction a surface is lit
+    /// from in this interface. The offsets are written into the spec rather
+    /// than spread evenly, because a chrome ramp is mostly about where the
+    /// bright band sits and how abruptly it ends.
+    /// </remarks>
+    private static Brush Paint(string spec)
+    {
+        if (!spec.StartsWith(ThemePalette.GradientPrefix, StringComparison.Ordinal))
+            return new SolidColorBrush((Color)ColorConverter.ConvertFromString(spec));
+
+        var brush = new LinearGradientBrush
+        {
+            StartPoint = new System.Windows.Point(0, 0),
+            EndPoint = new System.Windows.Point(0, 1)
+        };
+
+        var stops = spec[ThemePalette.GradientPrefix.Length..]
+                        .Split(',', StringSplitOptions.RemoveEmptyEntries);
+
+        for (var i = 0; i < stops.Length; i++)
+        {
+            var text = stops[i].Trim();
+            var at = text.IndexOf('@');
+
+            var hex = at < 0 ? text : text[..at];
+            var offset = at < 0
+                ? (stops.Length == 1 ? 0 : (double)i / (stops.Length - 1))
+                : double.Parse(text[(at + 1)..], System.Globalization.CultureInfo.InvariantCulture);
+
+            brush.GradientStops.Add(
+                new GradientStop((Color)ColorConverter.ConvertFromString(hex.Trim()), offset));
+        }
+
+        return brush;
     }
 
     /// <summary>Applies the theme named in settings, or the default.</summary>

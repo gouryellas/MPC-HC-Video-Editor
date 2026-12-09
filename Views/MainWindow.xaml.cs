@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -33,6 +34,22 @@ public partial class MainWindow : Window
     [return: System.Runtime.InteropServices.MarshalAs(
         System.Runtime.InteropServices.UnmanagedType.Bool)]
     private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(
+        System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(
+        System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool AttachThreadInput(uint attachTo, uint attachFrom, bool attach);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
 
     // ------------------------------------------------------------------
     // Rearranging the toolbar
@@ -628,58 +645,61 @@ public partial class MainWindow : Window
 
         _minimal?.Hide();
 
-        // In tray mode, minimized means gone from the taskbar altogether — that
-        // is what minimizing does there. A restore that is not meant to raise
-        // the window must not undo it by showing the thing again, because the
-        // user would get a taskbar button back for a window they had put in the
-        // notification area. The tray icon is the way back to it.
-        if (!activate && WindowState == WindowState.Minimized && InTrayMode) return;
+        // Asked for. All the way back, from wherever it is and whatever
+        // state it was left in — minimized, maximized then minimized, or
+        // hidden in the notification area. Nothing here is conditional on
+        // what else is on screen: the user pressed a key that means "show me
+        // the editor", and a window that comes back behind the thing in
+        // front of it has not answered that.
+        if (activate)
+        {
+            // Tray mode minimizes by hiding outright, so this is what brings
+            // it back from the notification area. Harmless when it is merely
+            // minimized, where the window is still visible to Windows.
+            ShowActivated = true;
+            Show();
 
-        // Show() takes the focus on its own — ShowActivated is true by default
-        // and applies to every Show, not only the first — so a restore that is
-        // not meant to steal focus has to say so before showing, and put the
-        // property back afterwards for the restores that are.
+            // SW_RESTORE rather than WindowState, because a window minimized
+            // while maximized has to come back maximized, and Normal is the
+            // only way out of Minimized that WPF offers — it takes the
+            // maximized state with it. Windows remembers what the window was.
+            if (WindowState == WindowState.Minimized)
+                ShowWindow(new WindowInteropHelper(this).Handle, SwRestore);
+
+            RaiseToFront();
+            return;
+        }
+
+        // Not asked for: something else decided the overlay should come down
+        // — the list went empty, the setting was turned off — and the window
+        // should reappear without taking the foreground from whatever the
+        // user is actually looking at.
         //
-        // And only when it would be granted. Showing with ShowActivated while
-        // another process holds the foreground is a SetForegroundWindow that
-        // Windows refuses, and a refusal flashes the taskbar button — the same
-        // trap as in RaiseToFront, one call earlier.
-        var quiet = !activate || ForegroundWindow.OwnedByAnotherApp();
+        // In tray mode, minimized means gone from the taskbar altogether.
+        // Showing it again would hand back a taskbar button for a window
+        // that was deliberately put away; the tray icon is the way back.
+        if (WindowState == WindowState.Minimized && InTrayMode) return;
 
-        // WPF will not show a maximized window without activating it. It does
-        // not quietly activate instead — it throws, which took the whole
-        // restore down every time somebody left the player with the window
-        // maximized. Dropping to Normal for the Show and putting the state
-        // back after it is the way round that, and none of it is seen: the
+        // WPF will not show a maximized window without activating it. It
+        // does not quietly activate instead — it throws, which took the
+        // whole restore down every time somebody left the player with the
+        // window maximized. Dropping to Normal for the Show and putting the
+        // state back after is the way round it, and none of it is seen: the
         // window is still hidden while it happens.
         var maximized = WindowState == WindowState.Maximized;
-        if (quiet && maximized) WindowState = WindowState.Normal;
+        if (maximized) WindowState = WindowState.Normal;
 
-        ShowActivated = !quiet;
+        // Show() takes the focus on its own — ShowActivated is true by
+        // default and applies to every Show, not only the first.
+        ShowActivated = false;
         Show();
         ShowActivated = true;
 
-        if (quiet && maximized) WindowState = WindowState.Maximized;
+        if (maximized) WindowState = WindowState.Maximized;
 
-        // Un-minimizing is itself a focus grab — Windows hands the foreground
-        // to a window coming back from the taskbar — so a restore that must not
-        // steal focus leaves a minimized window minimized. Nothing is lost by
-        // that: it was put there on purpose, and the overlay has already come
-        // down.
-        //
-        // Only out of Minimized. Setting Normal unconditionally also took a
-        // maximized window out of maximized, so coming back from the player
-        // quietly resized the window the user had left filling the screen.
-        //
-        // Through SW_RESTORE rather than WindowState, because a window
-        // minimized while maximized has to come back maximized. WPF cannot
-        // express that — Normal is the only way out of Minimized it offers,
-        // and it takes the maximized state with it. Windows remembers what the
-        // window was before it went down, and SW_RESTORE is how to ask for it.
-        if (activate && WindowState == WindowState.Minimized)
-            ShowWindow(new WindowInteropHelper(this).Handle, SwRestore);
-
-        if (activate) RaiseToFront();
+        // Left minimized on purpose: un-minimizing is itself a focus grab,
+        // and this is the path that must not take one. Nothing is lost —
+        // the overlay has already come down.
     }
 
     /// <summary>
@@ -713,11 +733,36 @@ public partial class MainWindow : Window
         Topmost = true;
         Topmost = false;
 
-        // Asked for whenever it will not be refused: when the foreground is
-        // ours already, and equally when nobody holds it. Withheld only from
-        // an application the user actually switched to — that is the refusal
-        // that flashes the taskbar button instead of raising anything.
-        if (!ForegroundWindow.OwnedByAnotherApp()) Activate();
+        Activate();
+
+        // And then taken for real. SetForegroundWindow is refused to a
+        // process that does not already own the foreground, which is every
+        // restore that matters here — the user just clicked away from the
+        // player to something else. Attaching this thread's input queue to
+        // the foreground window's makes Windows treat the two as one piece
+        // of user activity, and the call is granted. Detached immediately:
+        // leaving them attached ties this window's input state to another
+        // application's for as long as it lives.
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+
+        var foreground = ForegroundWindow.Handle();
+        if (foreground == IntPtr.Zero || foreground == hwnd) return;
+
+        var theirs = GetWindowThreadProcessId(foreground, out _);
+        var ours = GetCurrentThreadId();
+
+        if (theirs == ours) { SetForegroundWindow(hwnd); return; }
+
+        AttachThreadInput(ours, theirs, true);
+        try
+        {
+            SetForegroundWindow(hwnd);
+        }
+        finally
+        {
+            AttachThreadInput(ours, theirs, false);
+        }
     }
 
     /// <summary>
@@ -744,12 +789,16 @@ public partial class MainWindow : Window
             };
 
             _minimal.Closed += (_, _) => _minimal = null;
+
+            // Where it was put, kept so it opens there next time.
+            _minimal.Moved += (left, top) => _vm?.RememberOverlayPlace(left, top);
+            _minimal.LockChanged += locked => _vm?.RememberOverlayLock(locked);
         }
 
         // Before the Show, unlike the two below: this one decides whether the
         // window swallows clicks, and a frame of the wrong answer is a click
         // that went to the wrong place rather than a cosmetic flicker.
-        _minimal.SetClickable(_vm?.OverlayClickable ?? false);
+        _minimal.SetLocked(_vm?.OverlayLocked ?? true, _vm?.OverlayLeft, _vm?.OverlayTop);
 
         _minimal.Show();
         _minimal.SetBackgroundOpacity(_vm?.OverlayOpacity ?? 1.0);
@@ -845,6 +894,27 @@ public partial class MainWindow : Window
 
         if (_wired) return;
         _wired = true;
+
+        // The picture behind the bookmark list, and the text colour over it,
+        // for the settings as they stand at startup. Here rather than in the
+        // constructor: _vm is read from DataContext on Loaded, so up there it
+        // is still null and the whole thing was quietly skipped — which is
+        // why a chosen background never came back after a restart.
+        ApplyWallpaper(_vm.BackgroundPictureForNow, _vm.BackgroundImageStrength,
+                       _vm.BackgroundImageBlur, _vm.BackgroundImageTint);
+        ApplyBookmarkTextColor(_vm.BookmarkTextColor);
+
+        // The log is read from the bottom: a line arriving off-screen is a
+        // line nobody sees. Only when the view is already at the end, so
+        // scrolling back through a run is not yanked forward by the next
+        // thing that happens.
+        _vm.Console.Added += () => Dispatcher.BeginInvoke(() =>
+        {
+            if (ConsoleScroll is null) return;
+
+            if (ConsoleScroll.VerticalOffset >= ConsoleScroll.ScrollableHeight - 4)
+                ConsoleScroll.ScrollToEnd();
+        });
 
         _vm.MinimalViewRequested += SetMinimalView;
         _vm.KeybindingsChanged += ApplyKeybindings;
@@ -1372,7 +1442,7 @@ public partial class MainWindow : Window
 
 
     /// <summary>
-    /// Colours the status strip for the level the ViewModel has just set.
+    /// Colours the status bar for the level the ViewModel has just set.
     /// </summary>
     /// <remarks>
     /// From here rather than from a trigger in the XAML, for the same reason
@@ -1391,6 +1461,10 @@ public partial class MainWindow : Window
     /// </remarks>
     private void FlashStatusStrip()
     {
+        // Turned off, the bar still changes what it says — it just does not
+        // flash while saying it.
+        if (_vm?.StatusbarFlash == false) return;
+
         var key = _vm?.StatusLevel switch
         {
             StatusLevel.Ok => "StatusFlashOk",
@@ -2604,4 +2678,67 @@ public partial class MainWindow : Window
             // previous one showing rather than interrupting anything.
         }
     }
+    /// <summary>The console log is never shorter or taller than this.</summary>
+    /// <remarks>
+    /// The same range the Customize statusbar slider offers, so the two ways
+    /// of setting it cannot disagree. The upper end also stops the panel
+    /// being dragged over the whole window.
+    /// </remarks>
+    private const double ConsoleShortest = 80;
+
+    /// <inheritdoc cref="ConsoleShortest"/>
+    private const double ConsoleTallest = 400;
+
+    /// <summary>The height the console log was when the drag began.</summary>
+    /// <remarks>
+    /// Measured once rather than read back each tick. The grips sit on the
+    /// panel being resized, so they move as it changes — reading ActualHeight
+    /// on every event meant measuring something the previous event had just
+    /// moved, which made the drag creep and fight the pointer.
+    /// </remarks>
+    private double _consoleFrom;
+
+    /// <summary>How far the pointer has travelled since the drag began.</summary>
+    private double _consoleTravelled;
+
+    private void ConsoleGrip_DragStarted(object sender, DragStartedEventArgs e)
+    {
+        _consoleFrom = ConsolePanel.ActualHeight;
+        _consoleTravelled = 0;
+    }
+
+    /// <summary>
+    /// Resizes the console log as either of its edges is dragged.
+    /// </summary>
+    /// <remarks>
+    /// The two edges answer in opposite directions, which is how an edge
+    /// behaves anywhere: dragging the top one up makes the panel taller,
+    /// dragging the bottom one up makes it shorter. The panel grows and
+    /// shrinks from its top either way, because its bottom is pinned to the
+    /// window's.
+    /// </remarks>
+    private void ConsoleGrip_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        if (ConsolePanel is null) return;
+
+        _consoleTravelled += e.VerticalChange;
+
+        var fromTop = (sender as FrameworkElement)?.Tag as string != "bottom";
+        var wanted = fromTop ? _consoleFrom - _consoleTravelled
+                             : _consoleFrom + _consoleTravelled;
+
+        ConsolePanel.Height = Math.Clamp(wanted, ConsoleShortest, ConsoleTallest);
+    }
+
+    /// <summary>
+    /// Keeps the height the drag arrived at.
+    /// </summary>
+    /// <remarks>
+    /// At the end of the drag rather than on every tick of it: writing the
+    /// settings file on each pixel is the mistake the settings window made
+    /// before it learned to wait.
+    /// </remarks>
+    private void ConsoleGrip_DragCompleted(object sender, DragCompletedEventArgs e)
+        => _vm?.SetConsoleLogHeight(ConsolePanel.Height);
 }
+

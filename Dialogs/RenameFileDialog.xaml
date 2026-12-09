@@ -60,7 +60,7 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Content="Use suggested" Width="120" Margin="4" Click="Suggested_Click" Padding="8,4"/>
                 <Button Content="OK" Width="90" Margin="4" Click="Ok_Click"
-                        Background="{DynamicResource PrimaryButton}" Foreground="{DynamicResource OnAccent}" Padding="8,4"/>
+                        Background="{DynamicResource PrimaryButton}" Foreground="{DynamicResource OnPrimaryButton}" Padding="8,4"/>
                 <Button Content="Cancel" Width="80" Margin="4" Click="Cancel_Click" Padding="8,4"/>
             </StackPanel>
         </StackPanel>

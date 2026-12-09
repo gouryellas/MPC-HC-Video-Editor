@@ -97,7 +97,7 @@
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
             <Button Content="Export" Width="90" IsDefault="True" Click="Ok_Click"
                     Background="{DynamicResource PrimaryButton}" BorderBrush="{DynamicResource PrimaryButtonBorder}"
-                    Foreground="{DynamicResource OnAccent}"/>
+                    Foreground="{DynamicResource OnPrimaryButton}"/>
             <Button Content="Cancel" Width="80" IsCancel="True" Click="Cancel_Click"/>
         </StackPanel>
     </Grid>

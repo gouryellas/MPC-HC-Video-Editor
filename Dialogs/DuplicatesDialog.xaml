@@ -205,7 +205,7 @@
                     MinWidth="78" Style="{StaticResource FilledButton}"
                     Background="{DynamicResource PrimaryButton}"
                     BorderBrush="{DynamicResource PrimaryButtonBorder}"
-                    Foreground="{DynamicResource OnAccent}"
+                    Foreground="{DynamicResource OnPrimaryButton}"
                     Tag="{DynamicResource PrimaryButtonBorder}"/>
         </Grid>
 

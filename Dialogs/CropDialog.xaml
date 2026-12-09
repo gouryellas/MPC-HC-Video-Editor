@@ -116,7 +116,7 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="ApplyButton" Content="Apply" MinWidth="90" IsDefault="True" Click="Ok_Click"
                         Background="{DynamicResource PrimaryButton}" BorderBrush="{DynamicResource PrimaryButtonBorder}"
-                        Foreground="{DynamicResource OnAccent}"/>
+                        Foreground="{DynamicResource OnPrimaryButton}"/>
                 <Button Content="Cancel" Width="80" IsCancel="True" Click="Cancel_Click"/>
             </StackPanel>
         </Grid>

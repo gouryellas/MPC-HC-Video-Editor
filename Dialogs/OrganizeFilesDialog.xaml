@@ -46,7 +46,7 @@
                     Click="Ok_Click" IsEnabled="False"
                     Background="{DynamicResource PrimaryButton}"
                     BorderBrush="{DynamicResource PrimaryButtonBorder}"
-                    Foreground="{DynamicResource OnAccent}"/>
+                    Foreground="{DynamicResource OnPrimaryButton}"/>
             <Button Content="Cancel" Width="80" IsCancel="True" Click="Cancel_Click"/>
         </StackPanel>
 

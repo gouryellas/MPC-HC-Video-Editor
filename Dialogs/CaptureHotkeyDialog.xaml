@@ -39,7 +39,7 @@
         <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Content="Disable hotkey" Width="120" Margin="4" Padding="8,4" Click="Disable_Click"/>
             <Button x:Name="OkButton" Content="OK" Width="80" Margin="4" Padding="8,4" Click="Ok_Click"
-                    Background="{DynamicResource PrimaryButton}" Foreground="{DynamicResource OnAccent}"/>
+                    Background="{DynamicResource PrimaryButton}" Foreground="{DynamicResource OnPrimaryButton}"/>
             <Button Content="Cancel" Width="80" Margin="4" Padding="8,4" IsCancel="True"/>
         </StackPanel>
     </Grid>

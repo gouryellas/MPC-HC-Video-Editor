@@ -65,6 +65,67 @@ public sealed class AdvancedExtras
     public string SeekbarPlayheadColor { get; set; } = SeekbarAppearance.FollowTheme;
     public string SeekbarWaveformColor { get; set; } = SeekbarAppearance.FollowTheme;
     public Dictionary<string, string> ButtonColors { get; set; } = new();
+
+    /// <summary>
+    /// The background picture, which lives in its own window.
+    /// </summary>
+    /// <remarks>
+    /// Carried through the extras for the same reason the seekbar's colours
+    /// are: the Advanced tab lists every setting in the program, including
+    /// the ones no control on this page can be asked for.
+    /// </remarks>
+    public string BackgroundImage { get; set; } = "";
+
+    /// <inheritdoc cref="BackgroundImage"/>
+    public string BackgroundImageFolder { get; set; } = "";
+
+    /// <inheritdoc cref="BackgroundImage"/>
+    public string BackgroundImageSource { get; set; } = "image";
+
+    /// <inheritdoc cref="BackgroundImage"/>
+    public double BackgroundImageStrength { get; set; }
+
+    /// <inheritdoc cref="BackgroundImage"/>
+    public double BackgroundImageBlur { get; set; }
+
+    /// <inheritdoc cref="BackgroundImage"/>
+    public double BackgroundImageTint { get; set; }
+
+    /// <inheritdoc cref="BackgroundImage"/>
+    public string BookmarkTextColor { get; set; } = "theme";
+
+    /// <summary>Whether the console log sits under the status bar.</summary>
+    public bool ShowConsoleLog { get; set; }
+
+    /// <summary>Whether the status bar is shown at all.</summary>
+    public bool ShowStatusbar { get; set; } = true;
+
+    /// <summary>How tall the console log is, in pixels.</summary>
+    public double ConsoleLogHeight { get; set; } = 160;
+
+    /// <summary>Whether console lines carry the time.</summary>
+    public bool ConsoleLogTimes { get; set; } = true;
+
+    /// <summary>Whether the clock sits at the bar's right-hand end.</summary>
+    public bool ShowStatusbarClock { get; set; } = true;
+
+    /// <summary>Whether the bar flashes and crawls.</summary>
+    public bool StatusbarFlash { get; set; } = true;
+
+    /// <summary>How tall the bar is, in pixels.</summary>
+    public double StatusbarHeight { get; set; } = 30;
+
+    /// <summary>The status bar's and the log's colours, or "theme".</summary>
+    public string StatusbarColor { get; set; } = SeekbarAppearance.FollowTheme;
+
+    /// <inheritdoc cref="StatusbarColor"/>
+    public string StatusbarTextColor { get; set; } = SeekbarAppearance.FollowTheme;
+
+    /// <inheritdoc cref="StatusbarColor"/>
+    public string ConsoleLogColor { get; set; } = SeekbarAppearance.FollowTheme;
+
+    /// <inheritdoc cref="StatusbarColor"/>
+    public string ConsoleLogTextColor { get; set; } = SeekbarAppearance.FollowTheme;
 }
 
 /// <summary>One entry of a line shown as a drop-down list.</summary>
@@ -334,7 +395,6 @@ public partial class SettingsDialog
             Options("OverlayCorner", ("Top right", CornerTopRight), ("Top left", CornerTopLeft),
                     ("Bottom right", CornerBottomRight), ("Bottom left", CornerBottomLeft)),
             Percent("OverlayOpacity", OpacitySlider),
-            Flag("OverlayClickable", OverlayClickableCheck),
         };
 
         if (Extras is { } x)
@@ -345,6 +405,47 @@ public partial class SettingsDialog
                 Folder("SaveToFolder", () => x.SaveToFolder, v => x.SaveToFolder = v),
                 Folder("QuickSaveFolder", () => x.QuickSaveFolder, v => x.QuickSaveFolder = v),
                 Folder("PlaylistFolder", () => x.PlaylistFolder, v => x.PlaylistFolder = v),
+
+                // The background picture has its own window, so these have no
+                // control on this page to read. They go to the settings that
+                // window writes, carried here like the seekbar's colours.
+                Folder("BackgroundImage", () => x.BackgroundImage, v => x.BackgroundImage = v),
+                Folder("BackgroundImageFolder", () => x.BackgroundImageFolder,
+                       v => x.BackgroundImageFolder = v),
+                Extra("BackgroundImageSource", () => x.BackgroundImageSource,
+                      v => x.BackgroundImageSource = v,
+                      ("image", "A single picture"),
+                      ("folder", "A folder, picked at random")),
+                Ranged("BackgroundImageStrength", () => x.BackgroundImageStrength,
+                       v => x.BackgroundImageStrength = v, 0, 100),
+                Ranged("BackgroundImageBlur", () => x.BackgroundImageBlur,
+                       v => x.BackgroundImageBlur = v, 0, 40),
+                Ranged("BackgroundImageTint", () => x.BackgroundImageTint,
+                       v => x.BackgroundImageTint = v, 0, 100),
+                Flag("ShowConsoleLog", () => x.ShowConsoleLog, v => x.ShowConsoleLog = v),
+                Flag("ShowStatusbar", () => x.ShowStatusbar, v => x.ShowStatusbar = v),
+                Flag("ConsoleLogTimes", () => x.ConsoleLogTimes, v => x.ConsoleLogTimes = v),
+                Flag("StatusbarClock", () => x.ShowStatusbarClock, v => x.ShowStatusbarClock = v),
+                Flag("StatusbarFlash", () => x.StatusbarFlash, v => x.StatusbarFlash = v),
+                Ranged("StatusbarHeight", () => x.StatusbarHeight,
+                       v => x.StatusbarHeight = v, 22, 80),
+                Ranged("ConsoleLogHeight", () => x.ConsoleLogHeight,
+                       v => x.ConsoleLogHeight = v, 80, 400),
+
+                // The strip and the log take the same three answers the
+                // seekbar's parts take, so they use the same row.
+                Colour("StatusbarColor", () => x.StatusbarColor, v => x.StatusbarColor = v,
+                       () => ThemeService.Current.PrimaryButton),
+                Colour("StatusbarTextColor", () => x.StatusbarTextColor, v => x.StatusbarTextColor = v,
+                       () => ThemeService.Current.OnPrimaryButton),
+                Colour("ConsoleLogColor", () => x.ConsoleLogColor, v => x.ConsoleLogColor = v,
+                       () => ThemeService.Current.InsetBackground),
+                Colour("ConsoleLogTextColor", () => x.ConsoleLogTextColor, v => x.ConsoleLogTextColor = v,
+                       () => ThemeService.Current.TextBody),
+
+                Extra("BookmarkTextColor", () => x.BookmarkTextColor,
+                      v => x.BookmarkTextColor = v,
+                      ("theme", "Follow the theme"), ("black", "Black"), ("white", "White")),
 
                 Hotkey("TimestampHotkey", x),
                 Flag("BlockDuplicateMpcKeybind",
@@ -791,6 +892,56 @@ public partial class SettingsDialog
             },
             steps);
     }
+
+    /// <summary>
+    /// A slider holding a plain number, as a list of its stops.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Scale"/> is for the UI scale alone: it reads the slider as
+    /// a multiplier and writes percentages, so pointing it at a slider that
+    /// already counts in whole units asks for a list a hundred times longer
+    /// than the slider has stops.
+    /// </remarks>
+    private static AdvancedSetting Steps(string name, RangeBase slider, int by)
+    {
+        var stops = new List<AdvancedChoice>();
+        for (var v = (int)Math.Round(slider.Minimum); v <= (int)Math.Round(slider.Maximum); v += by)
+            stops.Add(new AdvancedChoice(v.ToString(CultureInfo.InvariantCulture),
+                                         v.ToString(CultureInfo.InvariantCulture)));
+
+        return new(name, $"{slider.Minimum:0} to {slider.Maximum:0}.",
+            () => ((int)Math.Round(slider.Value)).ToString(CultureInfo.InvariantCulture),
+            text =>
+            {
+                if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value)) return false;
+                if (stops.All(stop => stop.Key != text)) return false;
+                slider.Value = value;
+                return true;
+            },
+            stops);
+    }
+
+    /// <summary>
+    /// A number held somewhere other than a control on this page.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Number"/> reads a TextBox and <see cref="Steps"/> reads a
+    /// slider; this one reads whatever the getter is pointed at, for the
+    /// settings whose own window is somewhere else.
+    /// </remarks>
+    private static AdvancedSetting Ranged(string name, Func<double> get, Action<double> set,
+                                          double min, double max) =>
+        new(name, $"{min:0} to {max:0}.",
+            () => get().ToString("0.##", CultureInfo.InvariantCulture),
+            text =>
+            {
+                if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+                    return false;
+                if (value < min || value > max) return false;
+
+                set(value);
+                return true;
+            });
 
     /// <summary>The two entries of an on/off line's list.</summary>
     private static readonly AdvancedChoice[] OneAndZero =

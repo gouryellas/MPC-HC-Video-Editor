@@ -68,7 +68,7 @@
                     Click="Ok_Click" IsEnabled="False"
                     Background="{DynamicResource PrimaryButton}"
                     BorderBrush="{DynamicResource PrimaryButtonBorder}"
-                    Foreground="{DynamicResource OnAccent}"/>
+                    Foreground="{DynamicResource OnPrimaryButton}"/>
         </DockPanel>
 
         <!-- First, because none of it is discoverable: nothing on screen

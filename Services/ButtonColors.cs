@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Media;
 
 namespace MpcHcVideoEditor.Services;
@@ -191,7 +191,7 @@ public static class ButtonColors
             : DefaultFor(family);
 
         if (string.Equals(setting, NoColour, StringComparison.OrdinalIgnoreCase))
-            return new Look(theme.ControlBackground, theme.TextPrimary, theme.BorderBrush);
+            return new Look(ThemePalette.SolidHex(theme.ControlBackground), theme.TextPrimary, theme.BorderBrush);
 
         var fill = string.Equals(setting, FollowTheme, StringComparison.OrdinalIgnoreCase) || !IsColour(setting)
             ? ThemeColour(family, theme)
@@ -206,7 +206,7 @@ public static class ButtonColors
         ButtonFamily.Audio => theme.OperationAudio,
         ButtonFamily.Image => theme.OperationImage,
         ButtonFamily.Other => theme.OperationOther,
-        _ => theme.ControlBackground
+        _ => ThemePalette.SolidHex(theme.ControlBackground)
     };
 
     /// <summary>Whether a settings value is a colour this can use.</summary>

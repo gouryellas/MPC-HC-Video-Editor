@@ -35,6 +35,21 @@
 
     <Window.Resources>
         <helpers:BoolToVisibilityConverter x:Key="BoolToVis"/>
+
+        <!-- Both console grips: a transparent strip to grab, with a short
+             line down the middle so there is something to aim at. -->
+        <Style x:Key="ConsoleGripStyle" TargetType="Thumb">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Background="Transparent">
+                            <Border Height="1" VerticalAlignment="Center" Margin="40,0"
+                                    Background="{DynamicResource BorderBrush}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <helpers:InverseBoolToVisibilityConverter x:Key="NotBoolToVis"/>
         <helpers:ProgressToBrushConverter x:Key="ProgressBrush"/>
         <helpers:RotationToAngleConverter x:Key="RotationToAngle"/>
@@ -58,7 +73,7 @@
                               From="0" To="0.35" Duration="0:0:0.2" AutoReverse="True"/>
         </Storyboard>
 
-        <!-- The status strip says what just happened; these say how it went.
+        <!-- The status bar says what just happened; these say how it went.
              Up fast, held for most of three seconds, then faded out rather
              than switched off — the arrival is the event worth noticing and
              the departure is not, so only one of them is abrupt.
@@ -339,7 +354,7 @@
              pressed. The implicit style's disabled-foreground trigger cannot
              reach it either, the template naming its own colour.
 
-             PrimaryButton for the colour, which is the status strip's fill.
+             PrimaryButton for the colour, which is the status bar's fill.
              Not Accent: the menus keep light system chrome while the rest of
              the window is dark, and every theme's Accent is a pale tint meant
              to sit on that dark — on near-white it barely shows. PrimaryButton
@@ -1904,6 +1919,72 @@
                                Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
+                <Separator/>
+                <MenuItem Header="Personalization" Style="{StaticResource MenuSectionHeader}"/>
+                <MenuItem Header="Customize background…" Command="{Binding ChangeBackgroundPictureCommand}">
+                    <MenuItem.Icon>
+                        <Image Style="{StaticResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Reset background" Command="{Binding ResetBackgroundPictureCommand}">
+                    <MenuItem.Icon>
+                        <Image Style="{StaticResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <Separator/>
+                <MenuItem Header="Status bar" Style="{StaticResource MenuSectionHeader}"/>
+                <MenuItem Header="Customize status bar…" Command="{Binding CustomizeStatusbarCommand}">
+                    <MenuItem.Icon>
+                        <Image Style="{StaticResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-menu-customize_bars.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Change status bar colors…" Command="{Binding ChangeStatusbarColorsCommand}">
+                    <MenuItem.Icon>
+                        <Image Style="{StaticResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{Binding HideStatusbarHeader}" Command="{Binding ToggleStatusbarCommand}">
+                    <MenuItem.Icon>
+                        <Image Style="{StaticResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-eye_hide.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Reset status bar" Command="{Binding ResetStatusbarCommand}">
+                    <MenuItem.Icon>
+                        <Image Style="{StaticResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <Separator/>
+                <MenuItem Header="Console" Style="{StaticResource MenuSectionHeader}"/>
+                <MenuItem Header="Customize console…" Command="{Binding CustomizeConsoleCommand}">
+                    <MenuItem.Icon>
+                        <Image Style="{StaticResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-menu-customize_bars.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Change console colors…" Command="{Binding ChangeConsoleColorsCommand}">
+                    <MenuItem.Icon>
+                        <Image Style="{StaticResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="{Binding ConsoleLogHeader}" Command="{Binding ToggleConsoleLogCommand}">
+                    <MenuItem.Icon>
+                        <Image Style="{StaticResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-menu-list_view.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Reset console" Command="{Binding ResetConsoleCommand}">
+                    <MenuItem.Icon>
+                        <Image Style="{StaticResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
             </MenuItem>
             <!-- Its own menu rather than a section of Options. The tags are
                  a list the user maintains and switches between, which is a
@@ -2085,8 +2166,175 @@
              changing — see FlashStatusStrip, and PulseJobPanel above it, which
              does the same thing for the same reason. A BeginStoryboard in a
              Style trigger cannot resolve these names. -->
-        <Grid DockPanel.Dock="Bottom">
-            <Border Background="{DynamicResource PrimaryButton}"/>
+        <!-- The console log, under the strip that feeds it.
+
+             Docked below the status bar and before it in the markup, because
+             DockPanel gives the earlier child the outside edge: the log wants
+             the very bottom of the window, with the strip sitting on top of
+             it where it has always been.
+
+             A fixed 160: tall enough for the last eight or nine lines, which
+             is the run of an operation and its outcome, and short enough that
+             turning it on does not take the cut list apart. Anything older is
+             a scroll away rather than a resize away — a draggable splitter
+             here would be a third thing to arrange in a window that already
+             has a toolbar and a seekbar to arrange. -->
+        <Border DockPanel.Dock="Bottom" x:Name="ConsolePanel"
+                Height="{Binding ConsoleLogHeight}"
+                Background="{DynamicResource ConsoleLogFill}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                Visibility="{Binding ShowConsoleLog, Converter={StaticResource BoolToVis}}">
+            <Border.ContextMenu>
+                <!-- The Console section of the Options menu, in the same
+                     order, as the toolbar, the seekbar and the status bar
+                     each offer their own — less Copy and Clear, which
+                     are buttons in the log's own header a few pixels
+                     above. Two ways to do the same thing in one panel is
+                     one more than the panel needs. -->
+                <ContextMenu Style="{StaticResource ThemedMenu}">
+                    <ContextMenu.Resources>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource ThemedMenuItem}"/>
+                    </ContextMenu.Resources>
+                    <MenuItem Header="Customize console…" Command="{Binding CustomizeConsoleCommand}">
+                        <MenuItem.Icon>
+                            <Image Style="{StaticResource MenuIcon}"
+                                   Source="pack://application:,,,/Assets/icons/icon-menu-customize_bars.png"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="Change console colors…" Command="{Binding ChangeConsoleColorsCommand}">
+                        <MenuItem.Icon>
+                            <Image Style="{StaticResource MenuIcon}"
+                                   Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="{Binding ConsoleLogHeader}" Command="{Binding ToggleConsoleLogCommand}">
+                        <MenuItem.Icon>
+                            <Image Style="{StaticResource MenuIcon}"
+                                   Source="pack://application:,,,/Assets/icons/icon-menu-list_view.png"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="Reset console" Command="{Binding ResetConsoleCommand}">
+                        <MenuItem.Icon>
+                            <Image Style="{StaticResource MenuIcon}"
+                                   Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                </ContextMenu>
+            </Border.ContextMenu>
+            <DockPanel>
+                <!-- Drag the top edge to resize. A Thumb rather than a
+                     GridSplitter: the panel is docked, not in a Grid, and
+                     a splitter in a DockPanel resizes nothing.
+
+                     The height it starts at is the setting, so it is the
+                     same every time the program opens; dragging changes
+                     that setting, so the next run opens where it was left. -->
+                <Thumb x:Name="ConsoleGrip" DockPanel.Dock="Top" Height="5"
+                       Cursor="SizeNS" Tag="top"
+                       DragStarted="ConsoleGrip_DragStarted"
+                       DragDelta="ConsoleGrip_DragDelta"
+                       DragCompleted="ConsoleGrip_DragCompleted"
+                       Style="{StaticResource ConsoleGripStyle}"/>
+
+                <!-- And one along the bottom. The panel's own bottom edge is
+                     pinned to the window's, so this cannot drag the edge
+                     itself anywhere — what it does is resize from the other
+                     end: up for shorter, down for taller, which is the way
+                     round a bottom edge behaves everywhere else. Two grips
+                     for one job, because reaching for the nearer edge is
+                     what anybody does. -->
+                <Thumb x:Name="ConsoleGripBottom" DockPanel.Dock="Bottom" Height="5"
+                       Cursor="SizeNS" Tag="bottom"
+                       DragStarted="ConsoleGrip_DragStarted"
+                       DragDelta="ConsoleGrip_DragDelta"
+                       DragCompleted="ConsoleGrip_DragCompleted"
+                       Style="{StaticResource ConsoleGripStyle}"/>
+
+                <DockPanel DockPanel.Dock="Top" Margin="8,2,6,3">
+                    <TextBlock Text="CONSOLE LOG" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                    <Button DockPanel.Dock="Right" Content="Clear" Padding="8,1" Margin="4,0,0,0"
+                            FontSize="11" Command="{Binding ClearConsoleLogCommand}"/>
+                    <Button DockPanel.Dock="Right" Content="Copy all" Padding="8,1"
+                            FontSize="11" Command="{Binding CopyConsoleLogCommand}"/>
+                    <TextBlock/>
+                </DockPanel>
+
+                <ScrollViewer x:Name="ConsoleScroll" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,4">
+                    <ItemsControl ItemsSource="{Binding Console.Lines}" Margin="8,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding When}" FontFamily="Consolas" FontSize="11"
+                                               Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"
+                                               Visibility="{Binding DataContext.ConsoleLogTimes,
+                                                            RelativeSource={RelativeSource AncestorType=ItemsControl},
+                                                            Converter={StaticResource BoolToVis}}"/>
+                                    <TextBlock Text="{Binding Text}" FontFamily="Consolas" FontSize="11"
+                                               TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource ConsoleLogText}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Level}" Value="Ok">
+                                                        <Setter Property="Foreground" Value="{DynamicResource StatusOk}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Level}" Value="Failed">
+                                                        <Setter Property="Foreground" Value="{DynamicResource StatusError}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <Grid DockPanel.Dock="Bottom" x:Name="StatusStrip"
+              MinHeight="{Binding StatusbarHeight}"
+              Visibility="{Binding ShowStatusbar, Converter={StaticResource BoolToVis}}">
+            <!-- Word for word the Status bar section of the Options menu, in
+                 the same order, as the toolbar's and the seekbar's menus are
+                 for their own sections. -->
+            <Grid.ContextMenu>
+                <ContextMenu Style="{StaticResource ThemedMenu}">
+                    <ContextMenu.Resources>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource ThemedMenuItem}"/>
+                    </ContextMenu.Resources>
+                    <MenuItem Header="Status bar" Style="{StaticResource MenuSectionHeader}"/>
+                    <MenuItem Header="Customize status bar…" Command="{Binding CustomizeStatusbarCommand}">
+                        <MenuItem.Icon>
+                            <Image Style="{StaticResource MenuIcon}"
+                                   Source="pack://application:,,,/Assets/icons/icon-menu-customize_bars.png"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="Change status bar colors…" Command="{Binding ChangeStatusbarColorsCommand}">
+                        <MenuItem.Icon>
+                            <Image Style="{StaticResource MenuIcon}"
+                                   Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="{Binding HideStatusbarHeader}" Command="{Binding ToggleStatusbarCommand}">
+                        <MenuItem.Icon>
+                            <Image Style="{StaticResource MenuIcon}"
+                                   Source="pack://application:,,,/Assets/icons/icon-eye_hide.png"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="Reset status bar" Command="{Binding ResetStatusbarCommand}">
+                        <MenuItem.Icon>
+                            <Image Style="{StaticResource MenuIcon}"
+                                   Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+</ContextMenu>
+            </Grid.ContextMenu>
+
+            <Border Background="{DynamicResource StatusbarFill}"/>
 
             <Border x:Name="StatusOkFlash" Background="{DynamicResource StatusOk}"
                     Opacity="0" IsHitTestVisible="False">
@@ -2102,12 +2350,24 @@
                 </Border.Effect>
             </Border>
 
-            <Border Padding="10,6">
-                <!-- Marquee rather than TextBlock: "Created <name> — <warning>"
-                     runs past the end of the bar on a long file name, and the
-                     warning is the half that gets clipped. -->
-                <helpers:MarqueeText Text="{Binding StatusText}" Foreground="{DynamicResource OnAccent}" VerticalAlignment="Center"/>
-            </Border>
+            <DockPanel LastChildFill="True">
+                <!-- The clock, at the far right, and out of the way while an
+                     operation is using the room: the run has more to say
+                     there, and the time is the one reading nobody needs
+                     told twice. It comes back when the run ends. -->
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Clock}"
+                           Margin="10,6" VerticalAlignment="Center"
+                           FontFamily="Consolas"
+                           Foreground="{DynamicResource StatusbarText}"
+                           Visibility="{Binding ClockShown, Converter={StaticResource BoolToVis}}"/>
+
+                <Border Padding="10,6">
+                    <!-- Marquee rather than TextBlock: "Created <name> — <warning>"
+                         runs past the end of the bar on a long file name, and the
+                         warning is the half that gets clipped. -->
+                    <helpers:MarqueeText Text="{Binding StatusText}" Foreground="{DynamicResource StatusbarText}" VerticalAlignment="Center"/>
+                </Border>
+            </DockPanel>
         </Grid>
 
         <!-- Job progress. Sits above the status bar and only takes space while
@@ -3624,636 +3884,717 @@
                         </DataTemplate>
                     </Border.Resources>
 
-                    <DockPanel>
-                        <!-- The count reads CompletePairCount, not
-                             Bookmarks.Count as the old "n items" did: a lone
-                             opening timestamp still awaiting its close is a row
-                             in the list but not yet a cut, and counting it
-                             promised one more clip than a split would produce.
+                    <!-- The bookmark list, over whatever picture has been chosen for
+                         behind it.
+                    
+                         The panel keeps its own background, and the picture is laid
+                         over it at part opacity — so what shows through is the theme’s
+                         own panel colour mixed with the picture, not the picture on
+                         bare white. That is the whole reason one picture can sit under
+                         eleven themes without having been chosen for any of them.
+                    
+                         Blurred hard, and that is not decoration: an edge in the
+                         picture reads as an edge in the interface, and a timestamp
+                         sitting across one is the thing that makes a wallpaper look
+                         like a mistake. The blur is on the Image alone, so the rows
+                         above it cost nothing.
+                    
+                         Collapsed and empty until somebody picks a file. -->
+                    <Grid x:Name="BookmarkPanelArea" ClipToBounds="True">
+                        <!-- Right-click the thing it is behind, the way the
+                             toolbar and the seekbar offer their own. -->
+                        <Grid.ContextMenu>
+                            <ContextMenu Style="{StaticResource ThemedMenu}">
+                                <ContextMenu.Resources>
+                                    <Style TargetType="MenuItem" BasedOn="{StaticResource ThemedMenuItem}"/>
+                                </ContextMenu.Resources>
+                                <MenuItem Header="Customize background…"
+                                          Command="{Binding ChangeBackgroundPictureCommand}">
+                                    <MenuItem.Icon>
+                                        <Image Style="{StaticResource MenuIcon}"
+                                               Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                                <MenuItem Header="Reset background"
+                                          Command="{Binding ResetBackgroundPictureCommand}">
+                                    <MenuItem.Icon>
+                                        <Image Style="{StaticResource MenuIcon}"
+                                               Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
+                                    </MenuItem.Icon>
+                                </MenuItem>
+                            </ContextMenu>
+                        </Grid.ContextMenu>
 
-                             The only caption left. This used to be a grid of
-                             columns mirroring the row template, so a "PLAY
-                             SPEED" heading could sit over the sliders — but the
-                             reading beside each slider names what it is doing
-                             in the row itself, which is where it is read. -->
-                        <!-- The count, and the five views out at the right end
-                             of the same line. They go here rather than on a
-                             line of their own because the row was already
-                             there with nothing in the rest of it, and a
-                             switcher is read as belonging to the thing it is
-                             sitting over. The View menu still carries all five
-                             for whoever looks there first. -->
-                        <Grid DockPanel.Dock="Top" Margin="4,2,4,8">
-                            <!-- Hidden while a merge of whole files is on
-                                 screen. The count is of cuts, and during that
-                                 operation there are none — so it sat there
-                                 reading "Bookmarks: 0" directly above a list
-                                 of ten files, looking like the list's own
-                                 caption contradicting it.
+                        <Image x:Name="PanelWallpaper" Visibility="Collapsed"
+                               Stretch="UniformToFill" IsHitTestVisible="False"
+                               RenderOptions.BitmapScalingMode="HighQuality">
+                            <Image.Effect>
+                                <BlurEffect x:Name="PanelWallpaperBlur" Radius="16"
+                                            KernelType="Gaussian" RenderingBias="Performance"/>
+                            </Image.Effect>
+                        </Image>
 
-                                 Only the count goes. The switcher beside it
-                                 stays, because the merge list is drawn in
-                                 whichever of the five views is chosen and
-                                 changing your mind halfway through a long
-                                 merge is exactly when you would want to. -->
-                            <TextBlock Text="{Binding CompletePairCount, StringFormat='Bookmarks: {0}'}"
-                                       VerticalAlignment="Center"
-                                       FontWeight="SemiBold" Foreground="{DynamicResource TextDim}"
-                                       Visibility="{Binding MergeListVisible,
-                                                    Converter={StaticResource NotBoolToVis}}"/>
+                        <!-- The same picture with its colour taken out, faded
+                             in over the colour one, and the theme's accent
+                             washed over that.
 
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <!-- Only where the speed has nowhere else to be
-                                     set. The rows view gives every clip a
-                                     slider and a reading of its own, so there
-                                     the right-click is a shortcut nobody needs
-                                     telling about; the four storyboards have
-                                     no room for a slider and the menu is the
-                                     only way in, which is worth saying once at
-                                     the top rather than leaving to be found.
+                             Three layers rather than one shader: WPF has no
+                             blend modes without writing HLSL and shipping a
+                             compiled .ps, and stacking opacities arrives at
+                             the same place using primitives that already
+                             exist. Grey underneath the wash rather than the
+                             picture itself, because an accent laid straight
+                             over a green field reads as a stain, and over
+                             the grey of it reads as a duotone. -->
+                        <Image x:Name="PanelWallpaperGrey" Visibility="Collapsed"
+                               Stretch="UniformToFill" IsHitTestVisible="False"
+                               RenderOptions.BitmapScalingMode="HighQuality">
+                            <Image.Effect>
+                                <BlurEffect x:Name="PanelWallpaperGreyBlur" Radius="16"
+                                            KernelType="Gaussian" RenderingBias="Performance"/>
+                            </Image.Effect>
+                        </Image>
 
-                                     It goes with the count during a merge:
-                                     that list is whole files, and they have no
-                                     speed to change. -->
-                                <TextBlock Text="Right click on a clip to change the speed."
-                                           VerticalAlignment="Center" Margin="0,0,10,0"
-                                           Foreground="{DynamicResource TextDim}">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                            <Style.Triggers>
-                                                <MultiDataTrigger>
-                                                    <MultiDataTrigger.Conditions>
-                                                        <Condition Binding="{Binding StoryboardView}" Value="True"/>
-                                                        <Condition Binding="{Binding MergeListVisible}" Value="False"/>
-                                                    </MultiDataTrigger.Conditions>
-                                                    <Setter Property="Visibility" Value="Visible"/>
-                                                </MultiDataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-
-                                <ToggleButton Content="☰" Style="{StaticResource ViewToggle}"
-                                              IsChecked="{Binding CutsAsList, Mode=TwoWay}"/>
-
-                                <!-- A rule between the list and the four
-                                     storyboards: they are one choice of five,
-                                     but the storyboards are four of a kind. -->
-                                <Border Width="1" Margin="4,2" Background="{DynamicResource ControlHover}"/>
-
-                                <!-- Left to right in the View menu's order:
-                                     Slides, Compact, Film, Detailed. They are
-                                     the same five choices as that menu, and a
-                                     strip that runs in a different order than
-                                     the list of names for it is two things to
-                                     learn for one choice. -->
-                                <ToggleButton Content="▦" Style="{StaticResource ViewToggle}"
-                                              IsChecked="{Binding LayoutIsCards, Mode=TwoWay}"/>
-                                <ToggleButton Content="▩" Style="{StaticResource ViewToggle}"
-                                              IsChecked="{Binding LayoutIsContactSheet, Mode=TwoWay}"/>
-                                <ToggleButton Content="▤" Style="{StaticResource ViewToggle}"
-                                              IsChecked="{Binding LayoutIsDetail, Mode=TwoWay}"/>
-                                <ToggleButton Content="▭" Style="{StaticResource ViewToggle}"
-                                              IsChecked="{Binding LayoutIsFilmstrip, Mode=TwoWay}"/>
-                            </StackPanel>
-                        </Grid>
-
-                        <!-- The processing order, when there is one.
-                             Present only while it is set, because its absence
-                             is the ordinary state and a row saying "no order"
-                             would be a permanent fixture reporting that
-                             nothing is happening.
-
-                             It carries its own way out. The order is a small
-                             deliberate override, and the place somebody looks
-                             to be rid of it is the place that told them it was
-                             there — not back through a menu to a dialog to a
-                             button. -->
-                        <Border DockPanel.Dock="Top" Margin="4,0,4,6" Padding="8,4"
-                                CornerRadius="3"
-                                Background="{DynamicResource InsetBackground}"
-                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                Visibility="{Binding HasProcessingOrder, Converter={StaticResource BoolToVis}}">
-                            <DockPanel LastChildFill="True">
-                                <Button DockPanel.Dock="Right"
-                                        Command="{Binding DropProcessingOrderCommand}"
-                                        Style="{StaticResource HeaderIcon}"
-                                        ToolTip="Remove the processing order">
-                                    <Image Style="{StaticResource MenuIcon}"
-                                           Source="pack://application:,,,/Assets/icons/icon-menu-x.png"/>
-                                </Button>
-
-                                <TextBlock DockPanel.Dock="Left" Text="Processing order"
-                                           VerticalAlignment="Center" FontSize="11"
-                                           FontWeight="SemiBold" Margin="0,0,8,0"
-                                           Foreground="{DynamicResource TextMuted}"/>
-
-                                <!-- What the next operation will actually run,
-                                     which is the order narrowed to the ticked
-                                     cuts. The strip is read to answer "what
-                                     happens if I press Merge now", and an
-                                     order of 3, 1, 2 shown in full while only
-                                     cut 1 is ticked answers a question nobody
-                                     asked.
-
-                                     The whole order follows in brackets when
-                                     the ticks have shortened it, so the thing
-                                     that was set is still legible from the
-                                     thing that will run.
-
-                                     Clickable, and the tooltip says so: the
-                                     numbers are what somebody wants to change
-                                     when they are looking at them. -->
-                                <Button Command="{Binding SetProcessingOrderManualCommand}"
-                                        HorizontalAlignment="Left" Cursor="Hand"
-                                        Background="Transparent" BorderThickness="0" Padding="0"
-                                        ToolTip="Change the processing order">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding ProcessingRunDisplay}"
-                                                   VerticalAlignment="Center"
-                                                   FontFamily="Consolas" FontSize="12"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   Foreground="{DynamicResource Accent}"/>
-                                        <TextBlock VerticalAlignment="Center" Margin="8,0,0,0"
-                                                   FontSize="11"
-                                                   Foreground="{DynamicResource TextMuted}"
-                                                   Text="{Binding ProcessingOrderDisplay, StringFormat='of {0}'}"
-                                                   Visibility="{Binding ProcessingOrderIsNarrowed, Converter={StaticResource BoolToVis}}"/>
-                                    </StackPanel>
-                                </Button>
-                            </DockPanel>
-                        </Border>
-
-                        <!-- A box at the head of the column of boxes, checking
-                             and clearing the lot. The first two column widths
-                             repeat the row template's, and the 4px left margin
-                             repeats the ListViewItem padding, so this box sits
-                             exactly over the ones below it rather than merely
-                             near them. Change either there and this has to
-                             follow.
-
-                             Nothing else on the row: the headings that used to
-                             sit here named columns that now name themselves. -->
-                        <Grid DockPanel.Dock="Top" Margin="4,0,4,4"
-                              Visibility="{Binding ShowSelectAllHeader, Converter={StaticResource BoolToVis}}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="28"/>
-                                <ColumnDefinition Width="26"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-
-                            <!-- Bound to a bool?, but not three-state: the
-                                 indeterminate look is for showing a partly
-                                 ticked list, never something to click into.
-
-                                 The 2px is the ListView's own inner padding,
-                                 which the rows below sit inside and this row,
-                                 being outside the list entirely, does not. -->
-                            <CheckBox Grid.Column="1" IsThreeState="False"
-                                      IsChecked="{Binding AllBookmarksSelected, Mode=TwoWay}"
-                                      VerticalAlignment="Center" Margin="2,0,0,0"/>
-                        </Grid>
-
-                        <!-- Both views live here, one of them collapsed. A Grid
-                             rather than two children of the DockPanel: a
-                             DockPanel stretches its last child and docks every
-                             other one, so the rows list would be given its own
-                             width and shoved to the left edge the moment a
-                             second view was added after it. -->
-                        <Grid>
-                        <ListView ItemsSource="{Binding Session.Bookmarks}"
-                                  SelectedItem="{Binding SelectedBookmark}"
-                                  Background="Transparent" BorderThickness="0"
-                                  Foreground="{DynamicResource TextBody}"
-                                  Visibility="{Binding StoryboardView, Converter={StaticResource NotBoolToVis}}"
-                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                            <ListView.ItemContainerStyle>
-                                <Style TargetType="ListViewItem">
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                                    <Setter Property="Padding" Value="4,4"/>
-                                    <Setter Property="Background" Value="Transparent"/>
-                                    <Style.Triggers>
-                                        <Trigger Property="IsSelected" Value="True">
-                                            <Setter Property="Background" Value="{DynamicResource RowSelected}"/>
-                                        </Trigger>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter Property="Background" Value="{DynamicResource RowHover}"/>
-                                        </Trigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ListView.ItemContainerStyle>
-
-                            <ListView.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="28"/>
-                                            <ColumnDefinition Width="26"/>
-                                            <!-- Auto, not a fixed 34: the index is followed by
-                                                 exactly one space, and a fixed column would pad
-                                                 "[1]" out to the width of "[10]" instead. -->
-                                            <ColumnDefinition Width="Auto"/>
-                                            <!-- Auto, not star: the times and the length are
-                                                 the row, and a star column hands back
-                                                 whatever is left after everything else has
-                                                 taken its share — which on a narrow window
-                                                 was less than the text needed, so the
-                                                 closing "(4m 17s)" was simply cut in half.
-                                                 Sized to its content, it is never clipped,
-                                                 and the markers column below absorbs the
-                                                 slack instead. -->
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="90"/>
-                                            <ColumnDefinition Width="Auto" MinWidth="52"/>
-                                        </Grid.ColumnDefinitions>
-
-                                        <!-- One-click split: clicking this save icon
-                                             immediately FFmpeg-splits just this clip into
-                                             the quick save folder (File ▸ "Quick save: …"),
-                                             or next to the source video when that folder is
-                                             unset, using the active tag. It turns into a
-                                             check mark once the clip has been written —
-                                             see the RowQuickSave style. Only shown on
-                                             complete (valid) bookmarks. -->
-                                        <Button Grid.Column="0"
-                                                Style="{StaticResource RowQuickSave}"
-                                                Visibility="{Binding IsValid, Converter={StaticResource BoolToVis}}"
-                                                Command="{Binding DataContext.SplitSingleCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
-                                                CommandParameter="{Binding}"/>
-                                        <!-- Checkable on every row, including a bookmark that is
-                                             still open. It was disabled until a closing timestamp
-                                             arrived, which made a lone opening timestamp the one
-                                             row that could not be marked — and so the one row
-                                             "delete selected" could not reach. The actions that
-                                             need a real range filter for one themselves; see
-                                             Bookmark.IsSelected. -->
-                                        <CheckBox Grid.Column="1" IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                                  VerticalAlignment="Center"/>
-                                        <TextBlock Grid.Column="2" Text="{Binding Index, StringFormat=[{0}]}" Style="{StaticResource RowIndexNumber}"/>
-
-                                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <!-- Only present while chapter names are in use.
-                                                 With the setting off there is nothing to edit,
-                                                 and an empty box on every row would be a column
-                                                 of noise for the many sessions that are one cut
-                                                 and done.
-
-                                                 The space before the box is inside this panel
-                                                 rather than beside it, so it leaves with the box.
-                                                 A bare gap out in the row would survive the
-                                                 setting being turned off and push every row along
-                                                 by a space for a box that is not there. -->
-                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
-                                                        Visibility="{Binding DataContext.UseChapterNames, RelativeSource={RelativeSource AncestorType=ListView}, Converter={StaticResource BoolToVis}}">
-                                                <TextBlock Style="{StaticResource RowGap}"/>
-                                                <!-- Height and vertical padding are held down to
-                                                     the row's own text height. A taller box makes
-                                                     the whole row taller, and anything in it that
-                                                     is not centered then reads as lifted. -->
-                                                <TextBox Text="{Binding Label, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
-                                                         KeyDown="ChapterName_KeyDown"
-                                                         Width="90" Height="20" Padding="4,0"
-                                                         Background="{DynamicResource ControlBackground}"
-                                                         Foreground="{DynamicResource TextPrimary}"
-                                                         BorderBrush="{DynamicResource BorderBrush}"
-                                                         VerticalAlignment="Center"
-                                                         VerticalContentAlignment="Center"/>
-                                            </StackPanel>
-
-                                            <!-- [1] < 4s > - < 12s > (8s), one space between each
-                                                 of them. Nudging the opening mark by a second is
-                                                 the common correction — a cut that came in a
-                                                 second late — and retyping the whole timestamp
-                                                 was previously the only way to make it. -->
-                                            <TextBlock Style="{StaticResource RowGap}"/>
-                                            <Button Content="&lt;" Style="{StaticResource NudgeStartBack}"
-                                                    Click="NudgeArrow_Click" Tag="start-"/>
-                                            <TextBlock Style="{StaticResource RowGap}"/>
-                                            <!-- Centered like everything else in the row. Without
-                                                 this a TextBlock stretches to the row's full
-                                                 height and draws its text at the top of it, which
-                                                 goes unnoticed until something taller — the
-                                                 chapter name box — makes the row taller than one
-                                                 line, and then the two timestamps alone sit
-                                                 raised above the dash and the duration. -->
-                                            <TextBlock VerticalAlignment="Center"
-                                                       ToolTip="Click to seek MPC-HC to this time">
-                                                <Hyperlink Style="{StaticResource TimestampLink}"
-                                                           Tag="{Binding StartSeconds}"
-                                                           Click="TimestampHyperlink_Click">
-                                                    <Run Text="{Binding StartDisplay, Mode=OneWay}"/>
-                                                </Hyperlink>
-                                            </TextBlock>
-                                            <TextBlock Style="{StaticResource RowGap}"/>
-                                            <Button Content="&gt;" Style="{StaticResource NudgeStartForward}"
-                                                    Click="NudgeArrow_Click" Tag="start+"/>
-
-                                            <!-- Everything past the opening timestamp belongs to a
-                                                 range, and an open bookmark has not got one. It
-                                                 used to render the absent end as a number anyway —
-                                                 "40s - 0s (0s)" — which reads as a cut that starts
-                                                 at 40 seconds and runs backwards to nothing. An
-                                                 open bookmark is now just its start time, and the
-                                                 word after it says why there is nothing else. -->
-                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
-                                                        Visibility="{Binding IsIncomplete, Converter={StaticResource NotBoolToVis}}">
-                                                <TextBlock Style="{StaticResource RowGap}"/>
-                                                <TextBlock Text="-" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
-                                                <TextBlock Style="{StaticResource RowGap}"/>
-
-                                                <Button Content="&lt;" Style="{StaticResource NudgeEndBack}"
-                                                        Click="NudgeArrow_Click" Tag="end-"/>
-                                                <TextBlock Style="{StaticResource RowGap}"/>
-                                                <TextBlock VerticalAlignment="Center"
-                                                           ToolTip="Click to seek MPC-HC to this time">
-                                                    <Hyperlink Style="{StaticResource TimestampLink}"
-                                                               Tag="{Binding EndSeconds}"
-                                                               Click="TimestampHyperlink_Click">
-                                                        <Run Text="{Binding EndDisplay, Mode=OneWay}"/>
-                                                    </Hyperlink>
-                                                </TextBlock>
-                                                <TextBlock Style="{StaticResource RowGap}"/>
-                                                <Button Content="&gt;" Style="{StaticResource NudgeEndForward}"
-                                                        Click="NudgeArrow_Click" Tag="end+"/>
-
-                                                <TextBlock Style="{StaticResource RowGap}"/>
-                                                <TextBlock Text="{Binding EffectiveDurationDisplay, StringFormat=({0})}" Foreground="{DynamicResource ValueGreen}" VerticalAlignment="Center"/>
-
-                                                <!-- Which clip the running operation is on,
-                                                     moving down the list as it works. Here,
-                                                     at the end of the times, because that is
-                                                     what it is pointing at: a progress bar
-                                                     says how far along the whole job is, and
-                                                     this says which of these rows is being
-                                                     cut right now.
-
-                                                     Collapsed rather than hidden: every other
-                                                     mark on this row holds its width on
-                                                     purpose, but this one appears on a single
-                                                     row at a time and keeping a gap for it on
-                                                     all the others would be a column of empty
-                                                     space that is never filled. The marker
-                                                     sits after the length, where there is
-                                                     nothing to its right to be pushed along. -->
-                                                <Image Source="pack://application:,,,/Assets/icons/icon-step_tracker.png"
-                                                       Width="14" Height="14" Margin="6,0,0,0"
-                                                       VerticalAlignment="Center"
-                                                       RenderOptions.BitmapScalingMode="HighQuality"
-                                                       Visibility="{Binding IsCurrentStep, Converter={StaticResource BoolToVis}}">
-                                                    <!-- Two pixels down. Centered on the row
-                                                         it read high against the text beside
-                                                         it — the glyph's weight is above its
-                                                         middle, which centering the box it
-                                                         sits in cannot know about.
-
-                                                         A render transform rather than a
-                                                         margin, as the row number uses: a
-                                                         margin is laid out, so it would make
-                                                         the row taller and re-center
-                                                         everything in it. -->
-                                                    <Image.RenderTransform>
-                                                        <TranslateTransform Y="2"/>
-                                                    </Image.RenderTransform>
-                                                </Image>
-
-                                                <!-- Two more, for three in all with the one
-                                                     that follows this panel. Every other gap
-                                                     on the row is a space, a nudge arrow and
-                                                     another space — and the arrows are hidden
-                                                     rather than collapsed off-hover, so they
-                                                     hold their width and those gaps read far
-                                                     wider than the single space that used to
-                                                     separate the length from the markers.
-                                                     There is no arrow to put here, so the
-                                                     spaces stand in for one. -->
-                                                <TextBlock Style="{StaticResource RowGap}"/>
-                                                <TextBlock Style="{StaticResource RowGap}"/>
-                                            </StackPanel>
-                                            <TextBlock Style="{StaticResource RowGap}"/>
-                                            <TextBlock Text="incomplete" Foreground="{DynamicResource StatusError}" FontStyle="Italic" VerticalAlignment="Center"
-                                                       Visibility="{Binding IsIncomplete, Converter={StaticResource BoolToVis}}"/>
-                                        </StackPanel>
-
-                                        <!-- Flip, rotation and mute. The speed keeps its own two
-                                             columns, so it is not stated twice — the overlay
-                                             combines all four instead, where there is no room
-                                             for columns (see Bookmark.Prefix).
-
-                                             One line, trimmed, never wrapped. This is the star
-                                             column — it is handed whatever is left once every
-                                             other column has taken its share — so wrapping made
-                                             a row's height depend on how little was left over,
-                                             and "flipped · turned right · muted" came out as
-                                             four stacked words on a narrow window. A row is one
-                                             line tall; what does not fit ends in an ellipsis and
-                                             the tooltip says the rest. -->
-                                        <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Path Style="{StaticResource RotationMark}" Margin="0,0,3,0"
-                                                  Visibility="{Binding ShowsRotationMark, Converter={StaticResource BoolToVis}}"/>
-                                            <ItemsControl ItemsSource="{Binding EffectMarks}" FontSize="12"
-                                                      VerticalAlignment="Center"
-                                                      ItemsPanel="{StaticResource EffectMarksPanel}"
-                                                      ItemTemplate="{StaticResource EffectMarkTemplate}"/>
-                                        </StackPanel>
-
-                                        <Slider Grid.Column="5" Minimum="0.25" Maximum="2.0" TickFrequency="0.25"
-                                                IsSnapToTickEnabled="True" Value="{Binding Speed, Mode=TwoWay}"
-                                                VerticalAlignment="Center" Width="80"/>
-
-                                        <!-- The short reading — "normal", "1.5x" — rather
-                                             than the spelled-out one, which needs a column
-                                             half again as wide to say the same thing beside
-                                             a slider that already shows the direction. -->
-                                        <TextBlock Grid.Column="6" Text="{Binding SpeedShortDisplay}"
-                                                   Foreground="{DynamicResource LinkBlue}"
-                                                   VerticalAlignment="Center" HorizontalAlignment="Right"
-                                                   Margin="6,0,0,0"/>
-                                    </Grid>
-                                </DataTemplate>
-                            </ListView.ItemTemplate>
-                        </ListView>
-
-                        <!-- Storyboard: the same cuts, the same selection and
-                             the same checkboxes, read as pictures. A ListView
-                             rather than an ItemsControl so SelectedBookmark
-                             keeps working across both views — picking a card
-                             drives the clip preview exactly as picking a row
-                             does, and switching views leaves the selection
-                             where it was.
-
-                             Only one of the two is ever up, so the hidden one
-                             costs a visibility binding and nothing else. -->
-                        <ListView ItemsSource="{Binding Session.Bookmarks}"
-                                  SelectedItem="{Binding SelectedBookmark}"
-                                  Background="Transparent" BorderThickness="0"
-                                  Foreground="{DynamicResource TextBody}"
-                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                  PreviewMouseWheel="Storyboard_PreviewMouseWheel">
-                            <ListView.ItemContainerStyle>
-                                <Style TargetType="ListViewItem">
-                                    <Setter Property="Padding" Value="0"/>
-                                    <Setter Property="Margin" Value="4"/>
-                                    <Setter Property="ContextMenu" Value="{StaticResource ClipSpeedMenu}"/>
-                                    <Setter Property="Background" Value="Transparent"/>
-                                    <!-- Detail stretches its row to the full
-                                         width; the wrapping layouts size to
-                                         their own content, where this has
-                                         nothing to do. -->
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                                    <Style.Triggers>
-                                        <Trigger Property="IsSelected" Value="True">
-                                            <Setter Property="Background" Value="{DynamicResource RowSelected}"/>
-                                        </Trigger>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter Property="Background" Value="{DynamicResource RowHover}"/>
-                                        </Trigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ListView.ItemContainerStyle>
-
-                            <!-- Visibility, the template and the panel all come
-                                 from here rather than from attributes: a local
-                                 value beats a Style setter, so anything set
-                                 above would pin itself and the triggers below
-                                 would silently stop working. -->
-                            <ListView.Style>
-                                <Style TargetType="ListView">
-                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                    <Setter Property="ItemTemplate" Value="{StaticResource StoryboardCards}"/>
-                                    <Setter Property="ItemsPanel" Value="{StaticResource StoryboardWrap}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding StoryboardView}" Value="True">
-                                            <Setter Property="Visibility" Value="Visible"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding StoryboardLayout}"
-                                                     Value="{x:Static services:StoryboardLayout.ContactSheet}">
-                                            <Setter Property="ItemTemplate" Value="{StaticResource StoryboardContactSheet}"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding StoryboardLayout}"
-                                                     Value="{x:Static services:StoryboardLayout.Detail}">
-                                            <Setter Property="ItemTemplate" Value="{StaticResource StoryboardDetail}"/>
-                                            <Setter Property="ItemsPanel" Value="{StaticResource StoryboardStack}"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding StoryboardLayout}"
-                                                     Value="{x:Static services:StoryboardLayout.Filmstrip}">
-                                            <Setter Property="ItemTemplate" Value="{StaticResource StoryboardFilmstrip}"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ListView.Style>
-                        </ListView>
-
-                        <!-- The merge list, over both of them.
-
-                             Last in the Grid, so it paints over whichever cut
-                             view is up, and opaque rather than translucent:
-                             during a merge of whole files there are no cuts
-                             behind it to see, and a see-through panel over an
-                             empty list looks like a rendering fault.
-
-                             Over rather than instead of, because the cut views
-                             carry the selection and the scroll position of
-                             whatever was loaded before the merge, and covering
-                             them leaves both exactly as they were when the
-                             list comes down a few seconds later.
-
-                             It comes down with the progress panel. Nothing here
-                             knows that — the view model drops MergeListVisible
-                             when the job stops running, which is after the
-                             finished bar has held. -->
-                        <Border Background="{DynamicResource PanelBackground}"
-                                Visibility="{Binding MergeListVisible, Converter={StaticResource BoolToVis}}">
-                            <DockPanel>
-                                <!-- The same shape as the cut list's own
-                                     caption line: what this is on the left,
-                                     the reading on the right. -->
-                                <DockPanel DockPanel.Dock="Top" Margin="4,0,4,6" LastChildFill="False">
-                                    <TextBlock DockPanel.Dock="Left" Text="MERGING FILES"
-                                               FontSize="12" FontWeight="SemiBold"
-                                               VerticalAlignment="Center"
-                                               Foreground="{DynamicResource TextSecondary}"/>
-                                    <TextBlock DockPanel.Dock="Left" Text="{Binding MergeStepDisplay}"
-                                               FontSize="12" Margin="8,0,0,0"
-                                               VerticalAlignment="Center"
-                                               Foreground="{DynamicResource Accent}"/>
-
-                                    <!-- Blank until the probes have found
-                                         something to add up, rather than
-                                         showing a total of nothing. -->
-                                    <TextBlock DockPanel.Dock="Right"
-                                               Text="{Binding MergeTotalDisplay, StringFormat='total {0}'}"
-                                               FontSize="12" FontFamily="Consolas"
-                                               VerticalAlignment="Center"
-                                               Foreground="{DynamicResource TextMuted}"
-                                               Visibility="{Binding MergeTotalDisplay,
-                                                            Converter={StaticResource NonEmptyToVis}}"/>
-                                </DockPanel>
-
-                                <!-- An ItemsControl, not a ListView: there is
-                                     nothing here to select. A ListView would
-                                     give every row a selection highlight and a
-                                     focus rectangle for a list that cannot be
-                                     acted on, and the one row worth picking
-                                     out is already picked out by the step
-                                     mark. -->
-                                <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                              HorizontalScrollBarVisibility="Disabled">
-                                    <ItemsControl ItemsSource="{Binding MergeFiles}">
-                                        <ItemsControl.Style>
-                                            <Style TargetType="ItemsControl">
-                                                <!-- Rows is the default and
-                                                     also what Detail uses, so
-                                                     only the three picture
-                                                     layouts override it. -->
-                                                <Setter Property="ItemTemplate" Value="{StaticResource MergeRows}"/>
-                                                <Setter Property="ItemsPanel" Value="{StaticResource StoryboardStack}"/>
+                        <Border x:Name="PanelWallpaperTint" Visibility="Collapsed"
+                                IsHitTestVisible="False"
+                                Background="{DynamicResource Accent}"/>
+                    
+                        <DockPanel>
+                            <!-- The count reads CompletePairCount, not
+                                 Bookmarks.Count as the old "n items" did: a lone
+                                 opening timestamp still awaiting its close is a row
+                                 in the list but not yet a cut, and counting it
+                                 promised one more clip than a split would produce.
+    
+                                 The only caption left. This used to be a grid of
+                                 columns mirroring the row template, so a "PLAY
+                                 SPEED" heading could sit over the sliders — but the
+                                 reading beside each slider names what it is doing
+                                 in the row itself, which is where it is read. -->
+                            <!-- The count, and the five views out at the right end
+                                 of the same line. They go here rather than on a
+                                 line of their own because the row was already
+                                 there with nothing in the rest of it, and a
+                                 switcher is read as belonging to the thing it is
+                                 sitting over. The View menu still carries all five
+                                 for whoever looks there first. -->
+                            <Grid DockPanel.Dock="Top" Margin="4,2,4,8">
+                                <!-- Hidden while a merge of whole files is on
+                                     screen. The count is of cuts, and during that
+                                     operation there are none — so it sat there
+                                     reading "Bookmarks: 0" directly above a list
+                                     of ten files, looking like the list's own
+                                     caption contradicting it.
+    
+                                     Only the count goes. The switcher beside it
+                                     stays, because the merge list is drawn in
+                                     whichever of the five views is chosen and
+                                     changing your mind halfway through a long
+                                     merge is exactly when you would want to. -->
+                                <TextBlock Text="{Binding CompletePairCount, StringFormat='Bookmarks: {0}'}"
+                                           VerticalAlignment="Center"
+                                           FontWeight="SemiBold" Foreground="{DynamicResource TextDim}"
+                                           Visibility="{Binding MergeListVisible,
+                                                        Converter={StaticResource NotBoolToVis}}"/>
+    
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <!-- Only where the speed has nowhere else to be
+                                         set. The rows view gives every clip a
+                                         slider and a reading of its own, so there
+                                         the right-click is a shortcut nobody needs
+                                         telling about; the four storyboards have
+                                         no room for a slider and the menu is the
+                                         only way in, which is worth saying once at
+                                         the top rather than leaving to be found.
+    
+                                         It goes with the count during a merge:
+                                         that list is whole files, and they have no
+                                         speed to change. -->
+                                    <TextBlock Text="Right click on a clip to change the speed."
+                                               VerticalAlignment="Center" Margin="0,0,10,0"
+                                               Foreground="{DynamicResource TextDim}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
                                                 <Style.Triggers>
                                                     <MultiDataTrigger>
                                                         <MultiDataTrigger.Conditions>
                                                             <Condition Binding="{Binding StoryboardView}" Value="True"/>
-                                                            <Condition Binding="{Binding StoryboardLayout}"
-                                                                       Value="{x:Static services:StoryboardLayout.Cards}"/>
+                                                            <Condition Binding="{Binding MergeListVisible}" Value="False"/>
+                                                            <!-- And only with a clip to right-click.
+                                                                 HasValidBookmarks is a complete pair,
+                                                                 which is the same thing a speed can be
+                                                                 set on. -->
+                                                            <Condition Binding="{Binding HasValidBookmarks}" Value="True"/>
                                                         </MultiDataTrigger.Conditions>
-                                                        <Setter Property="ItemTemplate" Value="{StaticResource MergeCards}"/>
-                                                        <Setter Property="ItemsPanel" Value="{StaticResource StoryboardWrap}"/>
-                                                    </MultiDataTrigger>
-                                                    <MultiDataTrigger>
-                                                        <MultiDataTrigger.Conditions>
-                                                            <Condition Binding="{Binding StoryboardView}" Value="True"/>
-                                                            <Condition Binding="{Binding StoryboardLayout}"
-                                                                       Value="{x:Static services:StoryboardLayout.ContactSheet}"/>
-                                                        </MultiDataTrigger.Conditions>
-                                                        <Setter Property="ItemTemplate" Value="{StaticResource MergeContactSheet}"/>
-                                                        <Setter Property="ItemsPanel" Value="{StaticResource StoryboardWrap}"/>
-                                                    </MultiDataTrigger>
-                                                    <MultiDataTrigger>
-                                                        <MultiDataTrigger.Conditions>
-                                                            <Condition Binding="{Binding StoryboardView}" Value="True"/>
-                                                            <Condition Binding="{Binding StoryboardLayout}"
-                                                                       Value="{x:Static services:StoryboardLayout.Detail}"/>
-                                                        </MultiDataTrigger.Conditions>
-                                                        <Setter Property="ItemTemplate" Value="{StaticResource MergeDetail}"/>
-                                                    </MultiDataTrigger>
-                                                    <MultiDataTrigger>
-                                                        <MultiDataTrigger.Conditions>
-                                                            <Condition Binding="{Binding StoryboardView}" Value="True"/>
-                                                            <Condition Binding="{Binding StoryboardLayout}"
-                                                                       Value="{x:Static services:StoryboardLayout.Filmstrip}"/>
-                                                        </MultiDataTrigger.Conditions>
-                                                        <Setter Property="ItemTemplate" Value="{StaticResource MergeFilmstrip}"/>
-                                                        <Setter Property="ItemsPanel" Value="{StaticResource StoryboardWrap}"/>
+                                                        <Setter Property="Visibility" Value="Visible"/>
                                                     </MultiDataTrigger>
                                                 </Style.Triggers>
                                             </Style>
-                                        </ItemsControl.Style>
-                                    </ItemsControl>
-                                </ScrollViewer>
-                            </DockPanel>
-                        </Border>
-                        </Grid>
-                    </DockPanel>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+    
+                                    <ToggleButton Content="☰" Style="{StaticResource ViewToggle}"
+                                                  IsChecked="{Binding CutsAsList, Mode=TwoWay}"/>
+    
+                                    <!-- A rule between the list and the four
+                                         storyboards: they are one choice of five,
+                                         but the storyboards are four of a kind. -->
+                                    <Border Width="1" Margin="4,2" Background="{DynamicResource ControlHover}"/>
+    
+                                    <!-- Left to right in the View menu's order:
+                                         Slides, Compact, Film, Detailed. They are
+                                         the same five choices as that menu, and a
+                                         strip that runs in a different order than
+                                         the list of names for it is two things to
+                                         learn for one choice. -->
+                                    <ToggleButton Content="▦" Style="{StaticResource ViewToggle}"
+                                                  IsChecked="{Binding LayoutIsCards, Mode=TwoWay}"/>
+                                    <ToggleButton Content="▩" Style="{StaticResource ViewToggle}"
+                                                  IsChecked="{Binding LayoutIsContactSheet, Mode=TwoWay}"/>
+                                    <ToggleButton Content="▤" Style="{StaticResource ViewToggle}"
+                                                  IsChecked="{Binding LayoutIsDetail, Mode=TwoWay}"/>
+                                    <ToggleButton Content="▭" Style="{StaticResource ViewToggle}"
+                                                  IsChecked="{Binding LayoutIsFilmstrip, Mode=TwoWay}"/>
+                                </StackPanel>
+                            </Grid>
+    
+                            <!-- The processing order, when there is one.
+                                 Present only while it is set, because its absence
+                                 is the ordinary state and a row saying "no order"
+                                 would be a permanent fixture reporting that
+                                 nothing is happening.
+    
+                                 It carries its own way out. The order is a small
+                                 deliberate override, and the place somebody looks
+                                 to be rid of it is the place that told them it was
+                                 there — not back through a menu to a dialog to a
+                                 button. -->
+                            <Border DockPanel.Dock="Top" Margin="4,0,4,6" Padding="8,4"
+                                    CornerRadius="3"
+                                    Background="{DynamicResource InsetBackground}"
+                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                    Visibility="{Binding HasProcessingOrder, Converter={StaticResource BoolToVis}}">
+                                <DockPanel LastChildFill="True">
+                                    <Button DockPanel.Dock="Right"
+                                            Command="{Binding DropProcessingOrderCommand}"
+                                            Style="{StaticResource HeaderIcon}"
+                                            ToolTip="Remove the processing order">
+                                        <Image Style="{StaticResource MenuIcon}"
+                                               Source="pack://application:,,,/Assets/icons/icon-menu-x.png"/>
+                                    </Button>
+    
+                                    <TextBlock DockPanel.Dock="Left" Text="Processing order"
+                                               VerticalAlignment="Center" FontSize="11"
+                                               FontWeight="SemiBold" Margin="0,0,8,0"
+                                               Foreground="{DynamicResource TextMuted}"/>
+    
+                                    <!-- What the next operation will actually run,
+                                         which is the order narrowed to the ticked
+                                         cuts. The strip is read to answer "what
+                                         happens if I press Merge now", and an
+                                         order of 3, 1, 2 shown in full while only
+                                         cut 1 is ticked answers a question nobody
+                                         asked.
+    
+                                         The whole order follows in brackets when
+                                         the ticks have shortened it, so the thing
+                                         that was set is still legible from the
+                                         thing that will run.
+    
+                                         Clickable, and the tooltip says so: the
+                                         numbers are what somebody wants to change
+                                         when they are looking at them. -->
+                                    <Button Command="{Binding SetProcessingOrderManualCommand}"
+                                            HorizontalAlignment="Left" Cursor="Hand"
+                                            Background="Transparent" BorderThickness="0" Padding="0"
+                                            ToolTip="Change the processing order">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding ProcessingRunDisplay}"
+                                                       VerticalAlignment="Center"
+                                                       FontFamily="Consolas" FontSize="12"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource Accent}"/>
+                                            <TextBlock VerticalAlignment="Center" Margin="8,0,0,0"
+                                                       FontSize="11"
+                                                       Foreground="{DynamicResource TextMuted}"
+                                                       Text="{Binding ProcessingOrderDisplay, StringFormat='of {0}'}"
+                                                       Visibility="{Binding ProcessingOrderIsNarrowed, Converter={StaticResource BoolToVis}}"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DockPanel>
+                            </Border>
+    
+                            <!-- A box at the head of the column of boxes, checking
+                                 and clearing the lot. The first two column widths
+                                 repeat the row template's, and the 4px left margin
+                                 repeats the ListViewItem padding, so this box sits
+                                 exactly over the ones below it rather than merely
+                                 near them. Change either there and this has to
+                                 follow.
+    
+                                 Nothing else on the row: the headings that used to
+                                 sit here named columns that now name themselves. -->
+                            <Grid DockPanel.Dock="Top" Margin="4,0,4,4"
+                                  Visibility="{Binding ShowSelectAllHeader, Converter={StaticResource BoolToVis}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="28"/>
+                                    <ColumnDefinition Width="26"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+    
+                                <!-- Bound to a bool?, but not three-state: the
+                                     indeterminate look is for showing a partly
+                                     ticked list, never something to click into.
+    
+                                     The 2px is the ListView's own inner padding,
+                                     which the rows below sit inside and this row,
+                                     being outside the list entirely, does not. -->
+                                <CheckBox Grid.Column="1" IsThreeState="False"
+                                          IsChecked="{Binding AllBookmarksSelected, Mode=TwoWay}"
+                                          VerticalAlignment="Center" Margin="2,0,0,0"/>
+                            </Grid>
+    
+                            <!-- Both views live here, one of them collapsed. A Grid
+                                 rather than two children of the DockPanel: a
+                                 DockPanel stretches its last child and docks every
+                                 other one, so the rows list would be given its own
+                                 width and shoved to the left edge the moment a
+                                 second view was added after it. -->
+                            <Grid>
+                            <ListView ItemsSource="{Binding Session.Bookmarks}"
+                                      SelectedItem="{Binding SelectedBookmark}"
+                                      Background="Transparent" BorderThickness="0"
+                                      Foreground="{DynamicResource TextBody}"
+                                      Visibility="{Binding StoryboardView, Converter={StaticResource NotBoolToVis}}"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="Padding" Value="4,4"/>
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource RowSelected}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource RowHover}"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+    
+                                <ListView.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="28"/>
+                                                <ColumnDefinition Width="26"/>
+                                                <!-- Auto, not a fixed 34: the index is followed by
+                                                     exactly one space, and a fixed column would pad
+                                                     "[1]" out to the width of "[10]" instead. -->
+                                                <ColumnDefinition Width="Auto"/>
+                                                <!-- Auto, not star: the times and the length are
+                                                     the row, and a star column hands back
+                                                     whatever is left after everything else has
+                                                     taken its share — which on a narrow window
+                                                     was less than the text needed, so the
+                                                     closing "(4m 17s)" was simply cut in half.
+                                                     Sized to its content, it is never clipped,
+                                                     and the markers column below absorbs the
+                                                     slack instead. -->
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="90"/>
+                                                <ColumnDefinition Width="Auto" MinWidth="52"/>
+                                            </Grid.ColumnDefinitions>
+    
+                                            <!-- One-click split: clicking this save icon
+                                                 immediately FFmpeg-splits just this clip into
+                                                 the quick save folder (File ▸ "Quick save: …"),
+                                                 or next to the source video when that folder is
+                                                 unset, using the active tag. It turns into a
+                                                 check mark once the clip has been written —
+                                                 see the RowQuickSave style. Only shown on
+                                                 complete (valid) bookmarks. -->
+                                            <Button Grid.Column="0"
+                                                    Style="{StaticResource RowQuickSave}"
+                                                    Visibility="{Binding IsValid, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.SplitSingleCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                                    CommandParameter="{Binding}"/>
+                                            <!-- Checkable on every row, including a bookmark that is
+                                                 still open. It was disabled until a closing timestamp
+                                                 arrived, which made a lone opening timestamp the one
+                                                 row that could not be marked — and so the one row
+                                                 "delete selected" could not reach. The actions that
+                                                 need a real range filter for one themselves; see
+                                                 Bookmark.IsSelected. -->
+                                            <CheckBox Grid.Column="1" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                      VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Index, StringFormat=[{0}]}" Style="{StaticResource RowIndexNumber}"/>
+    
+                                            <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <!-- Only present while chapter names are in use.
+                                                     With the setting off there is nothing to edit,
+                                                     and an empty box on every row would be a column
+                                                     of noise for the many sessions that are one cut
+                                                     and done.
+    
+                                                     The space before the box is inside this panel
+                                                     rather than beside it, so it leaves with the box.
+                                                     A bare gap out in the row would survive the
+                                                     setting being turned off and push every row along
+                                                     by a space for a box that is not there. -->
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                                            Visibility="{Binding DataContext.UseChapterNames, RelativeSource={RelativeSource AncestorType=ListView}, Converter={StaticResource BoolToVis}}">
+                                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                                    <!-- Height and vertical padding are held down to
+                                                         the row's own text height. A taller box makes
+                                                         the whole row taller, and anything in it that
+                                                         is not centered then reads as lifted. -->
+                                                    <TextBox Text="{Binding Label, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                                             KeyDown="ChapterName_KeyDown"
+                                                             Width="90" Height="20" Padding="4,0"
+                                                             Background="{DynamicResource ControlBackground}"
+                                                             Foreground="{DynamicResource TextPrimary}"
+                                                             BorderBrush="{DynamicResource BorderBrush}"
+                                                             VerticalAlignment="Center"
+                                                             VerticalContentAlignment="Center"/>
+                                                </StackPanel>
+    
+                                                <!-- [1] < 4s > - < 12s > (8s), one space between each
+                                                     of them. Nudging the opening mark by a second is
+                                                     the common correction — a cut that came in a
+                                                     second late — and retyping the whole timestamp
+                                                     was previously the only way to make it. -->
+                                                <TextBlock Style="{StaticResource RowGap}"/>
+                                                <Button Content="&lt;" Style="{StaticResource NudgeStartBack}"
+                                                        Click="NudgeArrow_Click" Tag="start-"/>
+                                                <TextBlock Style="{StaticResource RowGap}"/>
+                                                <!-- Centered like everything else in the row. Without
+                                                     this a TextBlock stretches to the row's full
+                                                     height and draws its text at the top of it, which
+                                                     goes unnoticed until something taller — the
+                                                     chapter name box — makes the row taller than one
+                                                     line, and then the two timestamps alone sit
+                                                     raised above the dash and the duration. -->
+                                                <TextBlock VerticalAlignment="Center"
+                                                           ToolTip="Click to seek MPC-HC to this time">
+                                                    <Hyperlink Style="{StaticResource TimestampLink}"
+                                                               Tag="{Binding StartSeconds}"
+                                                               Click="TimestampHyperlink_Click">
+                                                        <Run Text="{Binding StartDisplay, Mode=OneWay}"/>
+                                                    </Hyperlink>
+                                                </TextBlock>
+                                                <TextBlock Style="{StaticResource RowGap}"/>
+                                                <Button Content="&gt;" Style="{StaticResource NudgeStartForward}"
+                                                        Click="NudgeArrow_Click" Tag="start+"/>
+    
+                                                <!-- Everything past the opening timestamp belongs to a
+                                                     range, and an open bookmark has not got one. It
+                                                     used to render the absent end as a number anyway —
+                                                     "40s - 0s (0s)" — which reads as a cut that starts
+                                                     at 40 seconds and runs backwards to nothing. An
+                                                     open bookmark is now just its start time, and the
+                                                     word after it says why there is nothing else. -->
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                                            Visibility="{Binding IsIncomplete, Converter={StaticResource NotBoolToVis}}">
+                                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                                    <TextBlock Text="-" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                                                    <TextBlock Style="{StaticResource RowGap}"/>
+    
+                                                    <Button Content="&lt;" Style="{StaticResource NudgeEndBack}"
+                                                            Click="NudgeArrow_Click" Tag="end-"/>
+                                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                                    <TextBlock VerticalAlignment="Center"
+                                                               ToolTip="Click to seek MPC-HC to this time">
+                                                        <Hyperlink Style="{StaticResource TimestampLink}"
+                                                                   Tag="{Binding EndSeconds}"
+                                                                   Click="TimestampHyperlink_Click">
+                                                            <Run Text="{Binding EndDisplay, Mode=OneWay}"/>
+                                                        </Hyperlink>
+                                                    </TextBlock>
+                                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                                    <Button Content="&gt;" Style="{StaticResource NudgeEndForward}"
+                                                            Click="NudgeArrow_Click" Tag="end+"/>
+    
+                                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                                    <TextBlock Text="{Binding EffectiveDurationDisplay, StringFormat=({0})}" Foreground="{DynamicResource ValueGreen}" VerticalAlignment="Center"/>
+    
+                                                    <!-- Which clip the running operation is on,
+                                                         moving down the list as it works. Here,
+                                                         at the end of the times, because that is
+                                                         what it is pointing at: a progress bar
+                                                         says how far along the whole job is, and
+                                                         this says which of these rows is being
+                                                         cut right now.
+    
+                                                         Collapsed rather than hidden: every other
+                                                         mark on this row holds its width on
+                                                         purpose, but this one appears on a single
+                                                         row at a time and keeping a gap for it on
+                                                         all the others would be a column of empty
+                                                         space that is never filled. The marker
+                                                         sits after the length, where there is
+                                                         nothing to its right to be pushed along. -->
+                                                    <Image Source="pack://application:,,,/Assets/icons/icon-step_tracker.png"
+                                                           Width="14" Height="14" Margin="6,0,0,0"
+                                                           VerticalAlignment="Center"
+                                                           RenderOptions.BitmapScalingMode="HighQuality"
+                                                           Visibility="{Binding IsCurrentStep, Converter={StaticResource BoolToVis}}">
+                                                        <!-- Two pixels down. Centered on the row
+                                                             it read high against the text beside
+                                                             it — the glyph's weight is above its
+                                                             middle, which centering the box it
+                                                             sits in cannot know about.
+    
+                                                             A render transform rather than a
+                                                             margin, as the row number uses: a
+                                                             margin is laid out, so it would make
+                                                             the row taller and re-center
+                                                             everything in it. -->
+                                                        <Image.RenderTransform>
+                                                            <TranslateTransform Y="2"/>
+                                                        </Image.RenderTransform>
+                                                    </Image>
+    
+                                                    <!-- Two more, for three in all with the one
+                                                         that follows this panel. Every other gap
+                                                         on the row is a space, a nudge arrow and
+                                                         another space — and the arrows are hidden
+                                                         rather than collapsed off-hover, so they
+                                                         hold their width and those gaps read far
+                                                         wider than the single space that used to
+                                                         separate the length from the markers.
+                                                         There is no arrow to put here, so the
+                                                         spaces stand in for one. -->
+                                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                                </StackPanel>
+                                                <TextBlock Style="{StaticResource RowGap}"/>
+                                                <TextBlock Text="incomplete" Foreground="{DynamicResource StatusError}" FontStyle="Italic" VerticalAlignment="Center"
+                                                           Visibility="{Binding IsIncomplete, Converter={StaticResource BoolToVis}}"/>
+                                            </StackPanel>
+    
+                                            <!-- Flip, rotation and mute. The speed keeps its own two
+                                                 columns, so it is not stated twice — the overlay
+                                                 combines all four instead, where there is no room
+                                                 for columns (see Bookmark.Prefix).
+    
+                                                 One line, trimmed, never wrapped. This is the star
+                                                 column — it is handed whatever is left once every
+                                                 other column has taken its share — so wrapping made
+                                                 a row's height depend on how little was left over,
+                                                 and "flipped · turned right · muted" came out as
+                                                 four stacked words on a narrow window. A row is one
+                                                 line tall; what does not fit ends in an ellipsis and
+                                                 the tooltip says the rest. -->
+                                            <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Path Style="{StaticResource RotationMark}" Margin="0,0,3,0"
+                                                      Visibility="{Binding ShowsRotationMark, Converter={StaticResource BoolToVis}}"/>
+                                                <ItemsControl ItemsSource="{Binding EffectMarks}" FontSize="12"
+                                                          VerticalAlignment="Center"
+                                                          ItemsPanel="{StaticResource EffectMarksPanel}"
+                                                          ItemTemplate="{StaticResource EffectMarkTemplate}"/>
+                                            </StackPanel>
+    
+                                            <Slider Grid.Column="5" Minimum="0.25" Maximum="2.0" TickFrequency="0.25"
+                                                    IsSnapToTickEnabled="True" Value="{Binding Speed, Mode=TwoWay}"
+                                                    VerticalAlignment="Center" Width="80"/>
+    
+                                            <!-- The short reading — "normal", "1.5x" — rather
+                                                 than the spelled-out one, which needs a column
+                                                 half again as wide to say the same thing beside
+                                                 a slider that already shows the direction. -->
+                                            <TextBlock Grid.Column="6" Text="{Binding SpeedShortDisplay}"
+                                                       Foreground="{DynamicResource LinkBlue}"
+                                                       VerticalAlignment="Center" HorizontalAlignment="Right"
+                                                       Margin="6,0,0,0"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+    
+                            <!-- Storyboard: the same cuts, the same selection and
+                                 the same checkboxes, read as pictures. A ListView
+                                 rather than an ItemsControl so SelectedBookmark
+                                 keeps working across both views — picking a card
+                                 drives the clip preview exactly as picking a row
+                                 does, and switching views leaves the selection
+                                 where it was.
+    
+                                 Only one of the two is ever up, so the hidden one
+                                 costs a visibility binding and nothing else. -->
+                            <ListView ItemsSource="{Binding Session.Bookmarks}"
+                                      SelectedItem="{Binding SelectedBookmark}"
+                                      Background="Transparent" BorderThickness="0"
+                                      Foreground="{DynamicResource TextBody}"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                      PreviewMouseWheel="Storyboard_PreviewMouseWheel">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="Padding" Value="0"/>
+                                        <Setter Property="Margin" Value="4"/>
+                                        <Setter Property="ContextMenu" Value="{StaticResource ClipSpeedMenu}"/>
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <!-- Detail stretches its row to the full
+                                             width; the wrapping layouts size to
+                                             their own content, where this has
+                                             nothing to do. -->
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource RowSelected}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource RowHover}"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListView.ItemContainerStyle>
+    
+                                <!-- Visibility, the template and the panel all come
+                                     from here rather than from attributes: a local
+                                     value beats a Style setter, so anything set
+                                     above would pin itself and the triggers below
+                                     would silently stop working. -->
+                                <ListView.Style>
+                                    <Style TargetType="ListView">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Setter Property="ItemTemplate" Value="{StaticResource StoryboardCards}"/>
+                                        <Setter Property="ItemsPanel" Value="{StaticResource StoryboardWrap}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding StoryboardView}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding StoryboardLayout}"
+                                                         Value="{x:Static services:StoryboardLayout.ContactSheet}">
+                                                <Setter Property="ItemTemplate" Value="{StaticResource StoryboardContactSheet}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding StoryboardLayout}"
+                                                         Value="{x:Static services:StoryboardLayout.Detail}">
+                                                <Setter Property="ItemTemplate" Value="{StaticResource StoryboardDetail}"/>
+                                                <Setter Property="ItemsPanel" Value="{StaticResource StoryboardStack}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding StoryboardLayout}"
+                                                         Value="{x:Static services:StoryboardLayout.Filmstrip}">
+                                                <Setter Property="ItemTemplate" Value="{StaticResource StoryboardFilmstrip}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListView.Style>
+                            </ListView>
+    
+                            <!-- The merge list, over both of them.
+    
+                                 Last in the Grid, so it paints over whichever cut
+                                 view is up, and opaque rather than translucent:
+                                 during a merge of whole files there are no cuts
+                                 behind it to see, and a see-through panel over an
+                                 empty list looks like a rendering fault.
+    
+                                 Over rather than instead of, because the cut views
+                                 carry the selection and the scroll position of
+                                 whatever was loaded before the merge, and covering
+                                 them leaves both exactly as they were when the
+                                 list comes down a few seconds later.
+    
+                                 It comes down with the progress panel. Nothing here
+                                 knows that — the view model drops MergeListVisible
+                                 when the job stops running, which is after the
+                                 finished bar has held. -->
+                            <Border Background="{DynamicResource PanelBackground}"
+                                    Visibility="{Binding MergeListVisible, Converter={StaticResource BoolToVis}}">
+                                <DockPanel>
+                                    <!-- The same shape as the cut list's own
+                                         caption line: what this is on the left,
+                                         the reading on the right. -->
+                                    <DockPanel DockPanel.Dock="Top" Margin="4,0,4,6" LastChildFill="False">
+                                        <TextBlock DockPanel.Dock="Left" Text="MERGING FILES"
+                                                   FontSize="12" FontWeight="SemiBold"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextSecondary}"/>
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding MergeStepDisplay}"
+                                                   FontSize="12" Margin="8,0,0,0"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Accent}"/>
+    
+                                        <!-- Blank until the probes have found
+                                             something to add up, rather than
+                                             showing a total of nothing. -->
+                                        <TextBlock DockPanel.Dock="Right"
+                                                   Text="{Binding MergeTotalDisplay, StringFormat='total {0}'}"
+                                                   FontSize="12" FontFamily="Consolas"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextMuted}"
+                                                   Visibility="{Binding MergeTotalDisplay,
+                                                                Converter={StaticResource NonEmptyToVis}}"/>
+                                    </DockPanel>
+    
+                                    <!-- An ItemsControl, not a ListView: there is
+                                         nothing here to select. A ListView would
+                                         give every row a selection highlight and a
+                                         focus rectangle for a list that cannot be
+                                         acted on, and the one row worth picking
+                                         out is already picked out by the step
+                                         mark. -->
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl ItemsSource="{Binding MergeFiles}">
+                                            <ItemsControl.Style>
+                                                <Style TargetType="ItemsControl">
+                                                    <!-- Rows is the default and
+                                                         also what Detail uses, so
+                                                         only the three picture
+                                                         layouts override it. -->
+                                                    <Setter Property="ItemTemplate" Value="{StaticResource MergeRows}"/>
+                                                    <Setter Property="ItemsPanel" Value="{StaticResource StoryboardStack}"/>
+                                                    <Style.Triggers>
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding StoryboardView}" Value="True"/>
+                                                                <Condition Binding="{Binding StoryboardLayout}"
+                                                                           Value="{x:Static services:StoryboardLayout.Cards}"/>
+                                                            </MultiDataTrigger.Conditions>
+                                                            <Setter Property="ItemTemplate" Value="{StaticResource MergeCards}"/>
+                                                            <Setter Property="ItemsPanel" Value="{StaticResource StoryboardWrap}"/>
+                                                        </MultiDataTrigger>
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding StoryboardView}" Value="True"/>
+                                                                <Condition Binding="{Binding StoryboardLayout}"
+                                                                           Value="{x:Static services:StoryboardLayout.ContactSheet}"/>
+                                                            </MultiDataTrigger.Conditions>
+                                                            <Setter Property="ItemTemplate" Value="{StaticResource MergeContactSheet}"/>
+                                                            <Setter Property="ItemsPanel" Value="{StaticResource StoryboardWrap}"/>
+                                                        </MultiDataTrigger>
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding StoryboardView}" Value="True"/>
+                                                                <Condition Binding="{Binding StoryboardLayout}"
+                                                                           Value="{x:Static services:StoryboardLayout.Detail}"/>
+                                                            </MultiDataTrigger.Conditions>
+                                                            <Setter Property="ItemTemplate" Value="{StaticResource MergeDetail}"/>
+                                                        </MultiDataTrigger>
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding StoryboardView}" Value="True"/>
+                                                                <Condition Binding="{Binding StoryboardLayout}"
+                                                                           Value="{x:Static services:StoryboardLayout.Filmstrip}"/>
+                                                            </MultiDataTrigger.Conditions>
+                                                            <Setter Property="ItemTemplate" Value="{StaticResource MergeFilmstrip}"/>
+                                                            <Setter Property="ItemsPanel" Value="{StaticResource StoryboardWrap}"/>
+                                                        </MultiDataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ItemsControl.Style>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Border>
+                            </Grid>
+                        </DockPanel>
+                    </Grid>
                 </Border>
 
                 <!-- Right panel. Named so the window can refuse to be shortened

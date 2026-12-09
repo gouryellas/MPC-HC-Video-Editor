@@ -22,6 +22,12 @@
 /// Whether this is a light theme. The menu strip and a few controls follow the
 /// system's own light chrome, so they need the opposite treatment.
 /// </param>
+/// <param name="FixedColors">
+/// Whether the per-element colour pickers are refused. True for the themes
+/// built out of gradients: those are a finish rather than a set of colours,
+/// and a single flat colour dropped into the middle of one does not read as
+/// a choice, it reads as a hole.
+/// </param>
 public sealed record ThemePalette(
     string Key,
     string Display,
@@ -94,7 +100,21 @@ public sealed record ThemePalette(
     // The icon, drawn from these rather than shipped per theme.
     string IconBackground,
     string IconBody,
-    string IconDetail)
+    string IconDetail,
+
+    bool FixedColors = false,
+
+    /// <summary>
+    /// Text on a button painted with <see cref="PrimaryButton"/>.
+    /// </summary>
+    /// <remarks>
+    /// Its own role because <see cref="OnAccent"/> is not it. OnAccent is
+    /// text on the accent, which in most themes is a bright colour, so it is
+    /// usually dark — and the primary button is the accent darkened, so the
+    /// pair came out dark on dark in seven themes. White suits every theme
+    /// whose button is dark, which is all but one.
+    /// </remarks>
+    string OnPrimaryButton = "#FFFFFF")
 {
     // The colored action buttons on the toolbar. The same four colors in every
     // theme, which is why they are here rather than on the constructor above.
@@ -243,8 +263,35 @@ public sealed record ThemePalette(
     /// have to step over a light one to compare two of them.
     /// </remarks>
     public static IReadOnlyList<ThemePalette> All =>
-        new[] { Graphite, Midnight, Obsidian, Black, Moss, Orchid,
-                Rosewood, Harbor, Ember, Daylight, Parchment };
+        new[] { Graphite, Midnight, Obsidian, Black, Crimson, Moss, Fern,
+                Orchid, Dusk, Rosewood, Harbor, Lagoon, Ember,
+                ChromeTrim, Daylight, Parchment, Heirloom };
+
+    /// <summary>
+    /// Marks a gradient. Anything else in a palette slot is a plain colour.
+    /// </summary>
+    public const string GradientPrefix = "linear:";
+
+    /// <summary>
+    /// One colour standing for a palette value, gradient or not.
+    /// </summary>
+    /// <remarks>
+    /// The middle stop, which for a chrome ramp is the bright band and reads
+    /// as the colour of the metal. For the handful of places that paint with
+    /// a Color rather than a Brush — an icon, a drawn range — and cannot take
+    /// a gradient at all.
+    /// </remarks>
+    public static string SolidHex(string spec)
+    {
+        if (!spec.StartsWith(GradientPrefix, StringComparison.Ordinal)) return spec;
+
+        var stops = spec[GradientPrefix.Length..].Split(',', StringSplitOptions.RemoveEmptyEntries);
+        if (stops.Length == 0) return "#808080";
+
+        var middle = stops[stops.Length / 2];
+        var at = middle.IndexOf('@');
+        return (at < 0 ? middle : middle[..at]).Trim();
+    }
 
     /// <summary>Falls back to <see cref="Graphite"/> for an unknown key.</summary>
     public static ThemePalette FromKey(string? key) =>
@@ -526,5 +573,178 @@ public sealed record ThemePalette(
         StatusOk: "#7FC97E", StatusError: "#F2615C", StatusWarn: "#E8B45C",
         OverlayBackground: "#F0000000", ToastBackground: "#FF0A0A0A",
         IconBackground: "#0C0C0C", IconBody: "#FFFFFF", IconDetail: "#9A9A9A");
+
+    /// <summary>Chrome furniture over dark glass.</summary>
+    /// <remarks>
+    /// The metal is kept to the things you press — the menu strip, the
+    /// controls, the seekbar rail — and the panel the rows sit on stays dark
+    /// and flat. Polished chrome everywhere is handsome and tiring; the text
+    /// spends all day on the panel, and the panel is the one surface that
+    /// should not shine.
+    /// </remarks>
+    public static ThemePalette ChromeTrim { get; } = new(
+        Key: "chrome-trim", Display: "Chrome trim — metal over dark glass", IsLight: false,
+        TimelineTrack: "linear:#2B3238@0,#8FA0AE@0.42,#C8D6E2@0.48,#3A444D@0.52,#9AA9B6@1",
+        InsetBackground: "#13181C",
+        WindowBackground: "#1B1F23",
+        PanelBackground: "linear:#252B30@0,#1E2429@0.5,#2A3137@1",
+        ControlBackground: "linear:#7E8B97@0,#EAF2F8@0.42,#FFFFFF@0.48,#8C99A6@0.52,#E3EBF2@1",
+        ControlHover: "linear:#8E9BA7@0,#F7FBFF@0.42,#FFFFFF@0.48,#9BA8B4@0.52,#EEF4F9@1",
+        RowHover: "#272E35",
+        RowSelected: "linear:#2F4356@0,#24384A@0.5,#334A5E@1",
+        MenuBarBackground: "linear:#B9C4CE@0,#F2F7FB@0.45,#FFFFFF@0.5,#A6B2BD@0.55,#D9E1E8@1",
+        MenuBarForeground: "#12171C",
+        BorderBrush: "#8A98A5",
+        TextPrimary: "#EDF2F6", TextBody: "#DCE4EB", TextDim: "#C3CDD6",
+        TextSecondary: "#95A2AD", TextMuted: "#78848E",
+        Accent: "#CFE0EE", AccentBright: "#E6F0F8",
+        PrimaryButton: "linear:#7E8B97@0,#EAF2F8@0.42,#FFFFFF@0.48,#8C99A6@0.52,#E3EBF2@1",
+        PrimaryButtonBorder: "#7D8B98",
+        TimelinePosition: "#CFE0EE",
+        OnAccent: "#12171C",
+        LinkBlue: "#9FC4F0", ValueYellow: "#E2C27C", ValueGreen: "#9FCB9B",
+        StatusOk: "#7FC97E", StatusError: "#F2615C", StatusWarn: "#E8B45C",
+        OverlayBackground: "#F01B1F23", ToastBackground: "#FF181C20",
+        IconBackground: "#21262A", IconBody: "#CFE0EE", IconDetail: "#8A98A5",
+        FixedColors: true,
+
+        // The only theme whose primary button is a pale metal rather than a
+        // darkened accent, so the only one that needs dark text on it.
+        OnPrimaryButton: "#12171C");
+
+    /// <summary>Dark fern with a bone accent.</summary>
+    /// <remarks>
+    /// Taken from a palette of #0F1F17, #1E3A2E, #3E5A3F, #8B7F67, #C7C8B8
+    /// and #3D4337 — those six are the surfaces and the accent here, near
+    /// enough unchanged. Greener and far more muted than Moss, which is a
+    /// forest green lit by gold; this one has no bright colour in it at all
+    /// and leans on the bone for its contrast.
+    /// </remarks>
+    public static ThemePalette Fern { get; } = new(
+        Key: "fern", Display: "Fern — dark fern, bone accent", IsLight: false,
+        TimelineTrack: "#0A1710", InsetBackground: "#0C1A13",
+        WindowBackground: "#0F1F17", PanelBackground: "#1E3A2E",
+        ControlBackground: "#3E5A3F", ControlHover: "#4C6B4C",
+        RowHover: "#27452F", RowSelected: "#4A5A3C",
+        MenuBarBackground: "#EDEFE8", MenuBarForeground: "#0F1F17",
+        BorderBrush: "#3A5440",
+        TextPrimary: "#E8EDE4", TextBody: "#D4DCCF", TextDim: "#C7C8B8",
+        TextSecondary: "#A9B49F", TextMuted: "#8B9683",
+        Accent: "#C7C8B8", AccentBright: "#DEDFD2",
+        PrimaryButton: "#4A5A3C", PrimaryButtonBorder: "#6B7F55",
+        TimelinePosition: "#8B7F67",
+        OnAccent: "#141F15",
+        LinkBlue: "#9FB9A4", ValueYellow: "#D6C68E", ValueGreen: "#A9C98F",
+        StatusOk: "#8FC47E", StatusError: "#DE7068", StatusWarn: "#D8B162",
+        OverlayBackground: "#F00F1F17", ToastBackground: "#FF0D1B14",
+        IconBackground: "#1E3A2E", IconBody: "#C7C8B8", IconDetail: "#8B7F67");
+
+    /// <summary>Deep lagoon with an amber accent.</summary>
+    /// <remarks>
+    /// From #071618, #0E3A4D, #1F7A7A, #6CC5B8, #E9F5EC and #F2B848. Harbor
+    /// is also teal, but its surfaces sit at one depth and it takes a coral;
+    /// this runs from near-black through a blue teal to a green one, and the
+    /// amber is the single warm thing in it.
+    /// </remarks>
+    public static ThemePalette Lagoon { get; } = new(
+        Key: "lagoon", Display: "Lagoon — deep teal, amber accent", IsLight: false,
+        TimelineTrack: "#05100F", InsetBackground: "#081C1E",
+        WindowBackground: "#071618", PanelBackground: "#0E3A4D",
+        ControlBackground: "#124E5E", ControlHover: "#19677A",
+        RowHover: "#113F4E", RowSelected: "#1F7A7A",
+        MenuBarBackground: "#E9F5EC", MenuBarForeground: "#071618",
+        BorderBrush: "#17596B",
+        TextPrimary: "#E9F5EC", TextBody: "#D2E4DB", TextDim: "#BBD4CB",
+        TextSecondary: "#93B1AC", TextMuted: "#78948F",
+        Accent: "#F2B848", AccentBright: "#FFD06A",
+        // Brighter than the usual "accent, darkened" this slot takes. The
+        // status bar is painted with it across the whole window width, and
+        // a dark gold that size against teal — near enough its complement —
+        // reads as a dirty pane rather than a filled bar.
+        PrimaryButton: "#B5831F", PrimaryButtonBorder: "#D9A639",
+        TimelinePosition: "#6CC5B8",
+        OnAccent: "#1A1205",
+        LinkBlue: "#6CC5B8", ValueYellow: "#F2CE86", ValueGreen: "#8FD4A8",
+        StatusOk: "#6CC58C", StatusError: "#EF6B62", StatusWarn: "#F2B848",
+        OverlayBackground: "#F0071618", ToastBackground: "#FF061315",
+        IconBackground: "#0E3A4D", IconBody: "#F2B848", IconDetail: "#6CC5B8");
+
+    /// <summary>Cream paper with a wine accent.</summary>
+    /// <remarks>
+    /// From #5B0E2E, #6B6F45, #A9B08D, #D8C7B4, #F4EFE6 and #3E2A22 — the
+    /// cream is the paper, the wine is the accent and the olive carries the
+    /// readings. Warm like Parchment and nothing like it otherwise: Parchment
+    /// is a tan with rust on it, this is a near-white with a very dark red.
+    /// </remarks>
+    public static ThemePalette Heirloom { get; } = new(
+        Key: "heirloom", Display: "Heirloom — cream paper, wine accent", IsLight: true,
+        TimelineTrack: "#C9BCA6", InsetBackground: "#E2D7C6",
+        WindowBackground: "#F4EFE6", PanelBackground: "#EDE5D8",
+        ControlBackground: "#D8C7B4", ControlHover: "#C7B29B",
+        RowHover: "#E7DCCB", RowSelected: "#DCC4CC",
+        MenuBarBackground: "#EAE1D2", MenuBarForeground: "#3E2A22",
+        BorderBrush: "#C3B4A0",
+        TextPrimary: "#2B1C16", TextBody: "#3E2A22", TextDim: "#54392D",
+        TextSecondary: "#6E5443", TextMuted: "#8C7360",
+        Accent: "#5B0E2E", AccentBright: "#78183E",
+        PrimaryButton: "#5B0E2E", PrimaryButtonBorder: "#430A22",
+        TimelinePosition: "#6B6F45",
+        OnAccent: "#FBF6EF",
+        LinkBlue: "#2C5F8A", ValueYellow: "#7A5A12", ValueGreen: "#4C5329",
+        StatusOk: "#4C6B2E", StatusError: "#9B2520", StatusWarn: "#8A5A08",
+        OverlayBackground: "#F0F4EFE6", ToastBackground: "#FFF8F4EC",
+        IconBackground: "#3E2A22", IconBody: "#8E2449", IconDetail: "#5B0E2E");
+
+    /// <summary>Near-black with a crimson accent.</summary>
+    /// <remarks>
+    /// The interface in the first reference: an almost colourless dark shell
+    /// with one hot red running through it. Rosewood is a wine theme — its
+    /// surfaces carry the red — where here the surfaces are neutral and the
+    /// red appears only on what is live.
+    /// </remarks>
+    public static ThemePalette Crimson { get; } = new(
+        Key: "crimson", Display: "Crimson — near-black, hot red accent", IsLight: false,
+        TimelineTrack: "#0C0A0B", InsetBackground: "#100D0F",
+        WindowBackground: "#141013", PanelBackground: "#1C171A",
+        ControlBackground: "#2A2226", ControlHover: "#362B30",
+        RowHover: "#231C20", RowSelected: "#4A1624",
+        MenuBarBackground: "#F2EEEF", MenuBarForeground: "#141013",
+        BorderBrush: "#342A2E",
+        TextPrimary: "#F2EDEF", TextBody: "#DED5D8", TextDim: "#C6BBBF",
+        TextSecondary: "#9E9296", TextMuted: "#80767A",
+        Accent: "#C0203A", AccentBright: "#E03A54",
+        PrimaryButton: "#8E1328", PrimaryButtonBorder: "#C0203A",
+        TimelinePosition: "#C0203A",
+        OnAccent: "#FFF0F2",
+        LinkBlue: "#E06A7E", ValueYellow: "#DCB873", ValueGreen: "#9FC48F",
+        StatusOk: "#79BE72", StatusError: "#FF5A5A", StatusWarn: "#E0A253",
+        OverlayBackground: "#F0141013", ToastBackground: "#FF120F11",
+        IconBackground: "#1C171A", IconBody: "#C0203A", IconDetail: "#8E1328");
+
+    /// <summary>Night violet running to a sunset orange.</summary>
+    /// <remarks>
+    /// The purple-to-orange ramp in the references, read as surfaces at the
+    /// dark end and the accent at the light one. Orchid is violet too, but
+    /// its accent is a magenta from the same side of the wheel; the whole
+    /// point of this one is the warm accent against the cold surface.
+    /// </remarks>
+    public static ThemePalette Dusk { get; } = new(
+        Key: "dusk", Display: "Dusk — night violet, sunset orange accent", IsLight: false,
+        TimelineTrack: "#120F1E", InsetBackground: "#171327",
+        WindowBackground: "#1B1631", PanelBackground: "#272043",
+        ControlBackground: "#3A2F5C", ControlHover: "#493C70",
+        RowHover: "#302751", RowSelected: "#6B3A6A",
+        MenuBarBackground: "#F0ECF5", MenuBarForeground: "#1B1631",
+        BorderBrush: "#453868",
+        TextPrimary: "#F2EBF2", TextBody: "#DED4E2", TextDim: "#C6B9CE",
+        TextSecondary: "#A294B0", TextMuted: "#84768F",
+        Accent: "#F2994A", AccentBright: "#FFB06A",
+        PrimaryButton: "#9C5424", PrimaryButtonBorder: "#C76E32",
+        TimelinePosition: "#C06C9E",
+        OnAccent: "#1E1206",
+        LinkBlue: "#A98CE0", ValueYellow: "#F2C98A", ValueGreen: "#A6CE94",
+        StatusOk: "#86C87C", StatusError: "#EF6B7E", StatusWarn: "#F2994A",
+        OverlayBackground: "#F01B1631", ToastBackground: "#FF18142B",
+        IconBackground: "#272043", IconBody: "#F2994A", IconDetail: "#C06C9E");
 
 }

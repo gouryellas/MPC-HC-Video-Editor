@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -18,8 +18,9 @@ namespace MpcHcVideoEditor.Views;
 /// what the "Press X" hint at the bottom of the card can therefore be trusted
 /// to mean.
 ///
-/// <see cref="SetClickable"/> opts the card into taking mouse input, so the
-/// timestamps can seek the player. It never takes focus either way.
+/// The card is click-through with two holes in it — the timestamps and the
+/// lock — so the corner it sits in still works as if it were not there. See
+/// the hit test. It never takes focus either way.
 /// </summary>
 public partial class MinimalWindow : Window
 {
@@ -89,54 +90,256 @@ public partial class MinimalWindow : Window
             else _topmostTimer.Stop();
         };
 
+        _autoLock.Tick += (_, _) => Latch(true);
+
         // The extended styles cannot be set before there is a handle to set
-        // them on, and SetClickable can be called before the first Show.
-        SourceInitialized += (_, _) => ApplyExtendedStyle();
+        // them on, and the lock can be set before the first Show.
+        SourceInitialized += (_, _) =>
+        {
+            ApplyExtendedStyle();
+            ShowLock();
+
+            if (PresentationSource.FromVisual(this) is HwndSource source)
+                source.AddHook(HitTest);
+        };
     }
 
-    /// <summary>
-    /// Whether the card takes mouse input. Mirrors the OverlayClickable
-    /// setting; re-applied on every show.
-    /// </summary>
-    private bool _clickable;
+    private bool _locked = true;
+
+    /// <summary>Where the user left it, or null for never dragged.</summary>
+    private double? _droppedLeft;
+    private double? _droppedTop;
+
+    /// <summary>Raised after a drag, with the new position to remember.</summary>
+    public event Action<double, double>? Moved;
+
+    /// <summary>Raised when the lock is pressed, with the new state.</summary>
+    public event Action<bool>? LockChanged;
 
     /// <summary>
-    /// Opts the card into taking clicks, so its timestamps can seek.
+    /// Pins the card where it is, or lets it be picked up.
     /// </summary>
     /// <remarks>
-    /// Two switches, because either one alone leaves the window half-deaf.
-    /// <see cref="UIElement.IsHitTestVisible"/> governs whether WPF routes
-    /// input to the elements inside; WS_EX_TRANSPARENT governs whether the
-    /// window is offered the click by Windows in the first place. The default
-    /// is both off — clicks land on the video underneath, which is what makes
-    /// the overlay something you can work over rather than around.
-    ///
-    /// Turning it on costs exactly that: the card stops passing clicks
-    /// through, so the corner it occupies no longer pauses the video. The
-    /// transparent pane around the card is unaffected — this window is
-    /// layered, and Windows skips fully transparent pixels when deciding who
-    /// gets a click, so only the card itself (and the soft edge of its drop
-    /// shadow) ever catches one.
-    ///
-    /// WS_EX_NOACTIVATE stays on regardless, and is what keeps this safe to
-    /// turn on at all: the click is delivered without the window being
-    /// activated, so the player keeps the foreground. That matters more here
-    /// than it looks — the poll in MainViewModel treats the player losing
-    /// focus as the user asking for the full window back, so a click that
-    /// activated this window would tear the overlay down out from under the
-    /// pointer.
+    /// Unlocked it takes every click, which is what dragging needs.
+    /// Locked it goes back to being click-through but for the timestamps
+    /// and the lock itself — see the hit test below, because carving holes
+    /// in a window is not something a window style can express.
     /// </remarks>
-    public void SetClickable(bool clickable)
+    public void SetLocked(bool locked, double? left, double? top)
     {
-        _clickable = clickable;
-        IsHitTestVisible = clickable;
+        _locked = locked;
+        _droppedLeft = left;
+        _droppedTop = top;
+
+        ShowLock();
+        IsHitTestVisible = true;
         ApplyExtendedStyle();
+        Countdown();
+    }
+
+    /// <summary>How long the card stays loose before it locks itself.</summary>
+    private static readonly TimeSpan AutoLock = TimeSpan.FromSeconds(5);
+
+    private readonly DispatcherTimer _autoLock = new() { Interval = AutoLock };
+
+    /// <summary>
+    /// Starts, restarts or stops the wait before the card locks itself.
+    /// </summary>
+    /// <remarks>
+    /// An unlocked card takes every click, so everything underneath it stops
+    /// working — and the one thing somebody unlocks it to do, they are done
+    /// with in a second or two. Leaving it unlocked is therefore almost
+    /// always something forgotten rather than something meant, and the window
+    /// that eats clicks is a poor place to leave a mistake lying around.
+    ///
+    /// The wait restarts after every drop, so a fiddly bit of positioning is
+    /// not interrupted halfway through by the card going stiff.
+    /// </remarks>
+    private void Countdown()
+    {
+        _autoLock.Stop();
+        if (!_locked) _autoLock.Start();
+    }
+
+    private void ShowLock()
+    {
+        if (LockButton is null) return;
+
+        LockButton.Content = _locked ? "🔒" : "🔓";
+        LockButton.Tag = _locked ? "Unlock to move the overlay" : "Lock the overlay in place";
+        LockButton.ToolTip = LockButton.Tag;
+    }
+
+    private void Lock_Click(object sender, RoutedEventArgs e) => Latch(!_locked);
+
+    /// <summary>Sets the lock and tells everyone who needs to know.</summary>
+    private void Latch(bool locked)
+    {
+        _locked = locked;
+        ShowLock();
+        ApplyExtendedStyle();
+        Countdown();
+        LockChanged?.Invoke(_locked);
     }
 
     /// <summary>
-    /// Writes the window's extended styles for the current
-    /// <see cref="_clickable"/> state. A no-op until there is a handle;
-    /// SourceInitialized calls it again once there is.
+    /// Picks the card up. Only while unlocked.
+    /// </summary>
+    /// <remarks>
+    /// Not from a timestamp: those seek the player, and a click that both
+    /// seeks and starts a drag does the wrong one of the two about half the
+    /// time. Not from the lock either, which has its own job.
+    /// </remarks>
+    private void Card_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (_locked) return;
+        if (e.OriginalSource is not DependencyObject hit) return;
+
+        // The lock has its own job.
+        if (LockButton is not null && LockButton.IsAncestorOf(hit)) return;
+
+        // And so does a timestamp: it seeks the player. Pressing one must
+        // not start a drag, because DragMove captures the mouse and the
+        // release never arrives as a click — the seek would simply stop
+        // happening while the card was unlocked.
+        //
+        // Found by the Tag holding a time, which is the same thing
+        // Timestamp_Click reads. Matching on the type or the name instead
+        // would be a second rule to keep in step with that one.
+        if (Seekable(hit)) return;
+
+        try
+        {
+            DragMove();
+        }
+        catch (InvalidOperationException ex)
+        {
+            // DragMove throws if the button is already up — a click fast
+            // enough that the release beat the handler.
+            Helpers.Diagnostics.Swallowed("Overlay.Drag", ex);
+            return;
+        }
+
+        _droppedLeft = Left;
+        _droppedTop = Top;
+        Moved?.Invoke(Left, Top);
+
+        // Still being positioned, so the wait begins again from here.
+        Countdown();
+    }
+
+    private const int WmNcHitTest = 0x0084;
+    private const int HtTransparent = -1;
+    private const int HtClient = 1;
+
+    /// <summary>
+    /// Answers the mouse per point rather than per window.
+    /// </summary>
+    /// <remarks>
+    /// The card is click-through, always, with two holes in it: the
+    /// timestamps, which seek the player, and the lock. Everything else
+    /// goes to the video underneath, so the corner of the screen the card
+    /// sits in still pauses and still seeks as if it were not there.
+    ///
+    /// Unlocked, the whole card takes the mouse instead — it has to, or
+    /// there would be nothing to take hold of to drag it.
+    ///
+    /// HTTRANSPARENT is the per-point form of WS_EX_TRANSPARENT: Windows
+    /// carries on looking for a window underneath, including one belonging
+    /// to the player.
+    /// </remarks>
+    private IntPtr HitTest(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg != WmNcHitTest) return IntPtr.Zero;
+
+        // Unlocked: all of it, so there is something to grab.
+        if (!_locked) return IntPtr.Zero;
+
+        if (OverLock(lParam) || OverTimestamp(lParam))
+        {
+            handled = true;
+            return new IntPtr(HtClient);
+        }
+
+        handled = true;
+        return new IntPtr(HtTransparent);
+    }
+
+    /// <summary>
+    /// Whether this element, or one it sits in, is a timestamp.
+    /// </summary>
+    /// <remarks>
+    /// A Tag holding a time is what <see cref="Timestamp_Click"/> acts on,
+    /// so it is what this asks about too.
+    /// </remarks>
+    private static bool Seekable(DependencyObject? from)
+    {
+        for (var at = from; at is not null; at = VisualTreeHelper.GetParent(at))
+            if (at is FrameworkElement { Tag: double }) return true;
+
+        return false;
+    }
+
+    /// <summary>The screen point packed into lParam.</summary>
+    /// <remarks>
+    /// Low and high words, read signed: a point on a monitor left of the
+    /// primary one is negative, and read unsigned it lands nowhere.
+    /// </remarks>
+    private static Point ScreenPoint(IntPtr lParam)
+    {
+        var packed = lParam.ToInt32();
+        return new Point((short)(packed & 0xFFFF), (short)(packed >> 16));
+    }
+
+    /// <summary>Whether a screen point lands on the lock.</summary>
+    private bool OverLock(IntPtr lParam)
+    {
+        if (LockButton is null || !LockButton.IsVisible) return false;
+
+        try
+        {
+            var at = LockButton.PointFromScreen(ScreenPoint(lParam));
+
+            // A little larger than the glyph: it is a dozen pixels across
+            // and the thing somebody is aiming at on a card that otherwise
+            // is not there as far as the mouse is concerned.
+            const double reach = 6;
+
+            return at.X >= -reach && at.Y >= -reach
+                && at.X <= LockButton.ActualWidth + reach
+                && at.Y <= LockButton.ActualHeight + reach;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Whether a screen point lands on a timestamp.</summary>
+    /// <remarks>
+    /// Asked of the visual tree rather than of a list kept alongside it:
+    /// the rows come and go with the bookmarks, and a list would be a
+    /// second thing to keep in step with them.
+    /// </remarks>
+    private bool OverTimestamp(IntPtr lParam)
+    {
+        try
+        {
+            var at = PointFromScreen(ScreenPoint(lParam));
+            var hit = VisualTreeHelper.HitTest(this, at);
+
+            return hit is not null && Seekable(hit.VisualHit);
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Writes the window's extended styles for the
+    /// card. A no-op until there is a handle; SourceInitialized calls it
+    /// again once there is.
     /// </summary>
     /// <remarks>
     /// WS_EX_NOACTIVATE keeps the window from taking focus; WS_EX_TOOLWINDOW
@@ -149,10 +352,14 @@ public partial class MinimalWindow : Window
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero) return;
 
-        var style = GetWindowLong(hwnd, GwlExStyle) | WsExNoActivate | WsExToolWindow;
+        // WS_EX_TRANSPARENT is all or nothing, and the lock has to stay
+        // reachable on a card that is otherwise passing clicks through. So
+        // the window is never transparent as a style, and the hit test
+        // answers per point instead — see the hook below.
+        var style = (GetWindowLong(hwnd, GwlExStyle) | WsExNoActivate | WsExToolWindow)
+                    & ~WsExTransparent;
 
-        SetWindowLong(hwnd, GwlExStyle,
-            _clickable ? style & ~WsExTransparent : style | WsExTransparent);
+        SetWindowLong(hwnd, GwlExStyle, style);
     }
 
     /// <summary>
@@ -218,6 +425,19 @@ public partial class MinimalWindow : Window
     public void PositionInCorner(OverlayCorner corner)
     {
         const double margin = 16;
+
+        // Dragged, and so no longer a corner's business. Re-parking it on
+        // every show would make the setting look broken: the card would
+        // jump back the moment the player was focused again.
+        if (_droppedLeft is { } x && _droppedTop is { } y)
+        {
+            ApplyPaneHeight(ScreenFit.WorkAreaBeside(
+                AnchorWindowProvider?.Invoke() ?? IntPtr.Zero, this).Height);
+
+            Left = x;
+            Top = y;
+            return;
+        }
 
         // The monitor the player is on, not the primary one. The overlay exists
         // to sit in the corner of the video, and on a second screen it was

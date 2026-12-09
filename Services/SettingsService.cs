@@ -413,6 +413,144 @@ public class AppSettings
     /// </remarks>
     public bool OpenPlaysInPlayer { get; set; } = true;
 
+    /// <summary>
+    /// A picture to show behind the bookmark list, or empty for none.
+    /// </summary>
+    /// <remarks>
+    /// Off unless somebody sets one. It is laid down blurred and under a
+    /// wash of the theme's own panel colour, which is what lets any picture
+    /// sit under any theme without being chosen to match it — see
+    /// <c>BackgroundImageStrength</c>.
+    /// </remarks>
+    public string BackgroundImage { get; set; } = "";
+
+    /// <summary>
+    /// How much of the picture shows through, 0 to 100.
+    /// </summary>
+    /// <remarks>
+    /// Read as the opposite of the wash over it: 0 is the panel colour alone
+    /// and the picture invisible, 100 is as much picture as this is willing
+    /// to show. The top of the range is deliberately short of the raw
+    /// picture — text has to stay readable at every setting, and a slider
+    /// whose far end is unusable is a slider with a broken end.
+    /// </remarks>
+    public double BackgroundImageStrength { get; set; } = 35;
+
+    /// <summary>How hard the picture is blurred, 0 to 40.</summary>
+    /// <remarks>
+    /// High by default. The blur is not an effect, it is what stops an edge
+    /// in the picture reading as an edge in the interface.
+    /// </remarks>
+    public double BackgroundImageBlur { get; set; } = 16;
+
+    /// <summary>
+    /// How far the picture is pushed towards the theme's own colour, 0 to 100.
+    /// </summary>
+    /// <remarks>
+    /// 0 leaves it as it was taken. Turning it up fades the picture to grey
+    /// and washes the theme's accent over it, so at 100 it is a monochrome
+    /// in the accent — the same picture reading as part of whichever theme
+    /// is on, instead of a photograph that happens to be behind the rows.
+    /// It follows the theme live: changing theme re-tints it.
+    /// </remarks>
+    public double BackgroundImageTint { get; set; }
+
+    /// <summary>
+    /// What colour the text over the bookmark list is forced to.
+    /// </summary>
+    /// <remarks>
+    /// "theme" leaves it alone, which is what it has always been and stays
+    /// the default. "black" and "white" override it for that one panel and
+    /// nothing else: a picture behind the rows can leave the theme's own
+    /// text colour stranded, and which way to go depends on the picture
+    /// rather than on the theme.
+    /// </remarks>
+    public string BookmarkTextColor { get; set; } = "theme";
+
+    /// <summary>
+    /// A folder to pick the background picture from, or empty for none.
+    /// </summary>
+    /// <remarks>
+    /// Set, it wins over <see cref="BackgroundImage"/>: one of the pictures
+    /// in it is chosen at random each time the program starts, and holds for
+    /// that session. The folder is re-read at every start rather than its
+    /// contents being remembered, so pictures added to it are in the running
+    /// from the next launch without anything being set again.
+    /// </remarks>
+    public string BackgroundImageFolder { get; set; } = "";
+
+    /// <summary>
+    /// Which of the two the editor obeys: "image" or "folder".
+    /// </summary>
+    /// <remarks>
+    /// Both paths are kept, and this says which one is in use. It used to
+    /// be decided by a rule — a folder beat a picture — which meant the
+    /// window held two settings with nothing saying which was live, and
+    /// choosing one had to wipe the other to be sure. Keeping both and
+    /// naming the active one lets somebody switch back without going and
+    /// finding the file again.
+    /// </remarks>
+    public string BackgroundImageSource { get; set; } = "image";
+
+    /// <summary>Whether the console log sits under the status bar.</summary>
+    /// <remarks>
+    /// Off by default. It is a thing you turn on when something has gone
+    /// wrong or when you want to see what a long run actually did, not a
+    /// permanent fixture taking a strip of the window from everybody.
+    /// </remarks>
+    public bool ShowConsoleLog { get; set; }
+
+    /// <summary>Whether the status bar is shown at all.</summary>
+    public bool ShowStatusbar { get; set; } = true;
+
+    /// <summary>How tall the status bar is, in pixels.</summary>
+    /// <remarks>
+    /// The bar sized itself to its text before this, which is fine until
+    /// somebody wants it bigger — it is the one line of the window read from
+    /// across a room.
+    /// </remarks>
+    public double StatusbarHeight { get; set; } = 30;
+
+    /// <summary>Whether the clock sits at the right-hand end of the bar.</summary>
+    /// <remarks>
+    /// It gives up that spot while an operation is running, because the
+    /// operation has more to say there and a clock is the one thing on
+    /// screen nobody needs told twice. It comes back when the run ends.
+    /// </remarks>
+    public bool ShowStatusbarClock { get; set; } = true;
+
+    /// <summary>Whether the status bar flashes on an outcome.</summary>
+    /// <remarks>
+    /// The green or red wash over the bar when something finishes or fails.
+    /// Off, the bar still says what happened — it just says it without the
+    /// flash. The crawl of a long message is not covered by this: that is
+    /// how the end of a sentence gets read at all, not an effect.
+    /// </remarks>
+    public bool StatusbarFlash { get; set; } = true;
+
+    /// <summary>How tall the console log is, in pixels.</summary>
+    public double ConsoleLogHeight { get; set; } = 160;
+
+    /// <summary>Whether each console line is stamped with the time.</summary>
+    public bool ConsoleLogTimes { get; set; } = true;
+
+    /// <summary>Colours for the status bar and the log, or "theme".</summary>
+    /// <remarks>
+    /// The same three answers the seekbar's parts take — follow the theme,
+    /// no colour, or a hex — read by the same <see cref="SeekbarAppearance"/>
+    /// helpers, so a colour picked here and one picked there behave alike.
+    /// </remarks>
+    public string StatusbarColor { get; set; } = SeekbarAppearance.FollowTheme;
+
+    /// <inheritdoc cref="StatusbarColor"/>
+    public string StatusbarTextColor { get; set; } = SeekbarAppearance.FollowTheme;
+
+    /// <inheritdoc cref="StatusbarColor"/>
+    public string ConsoleLogColor { get; set; } = SeekbarAppearance.FollowTheme;
+
+    /// <inheritdoc cref="StatusbarColor"/>
+    public string ConsoleLogTextColor { get; set; } = SeekbarAppearance.FollowTheme;
+
     /// <summary>How long a toast holds before fading, in seconds.</summary>
     public double ToastSeconds { get; set; } = 2.2;
 
@@ -442,24 +580,36 @@ public class AppSettings
     /// </summary>
     public double UiScale { get; set; } = 1.0;
 
-    /// <summary>
-    /// Lets the overlay's timestamps be clicked to seek the player.
-    /// </summary>
+
+    /// <summary>Whether the overlay is pinned where it is.</summary>
     /// <remarks>
-    /// On by default. The trade is real — with this off the overlay is
-    /// click-through and a click anywhere over it reaches the video underneath,
-    /// and with it on that corner of the screen no longer pauses the video —
-    /// but a list of times that does nothing when you click one is the
-    /// surprising half of that trade. Someone who wants the corner back can
-    /// turn it off; someone who clicks a timestamp expecting to go there
-    /// cannot discover a setting they do not know exists.
+    /// Locked by default, which is how it has always behaved: parked in the
+    /// corner <see cref="OverlayCorner"/> names, passing clicks through to
+    /// the video. The lock on its header unlocks it, and then it can be
+    /// dragged anywhere and the corner stops applying — a window that snaps
+    /// back the moment it is let go is a window that cannot be moved.
     ///
-    /// Turning the default around does not move anyone already running: the
-    /// settings file carries every key, so a build that has written one keeps
-    /// whatever is in it. Only a file older than this property — or a fresh
-    /// install — takes the new default.
+    /// Not a setting on the Overlay page. It is a thing you reach for while
+    /// looking at the overlay, which is never the moment you are in
+    /// Settings.
     /// </remarks>
-    public bool OverlayClickable { get; set; } = true;
+    public bool OverlayLocked { get; set; } = true;
+
+    /// <summary>Where it was dragged to, or null for never.</summary>
+    /// <remarks>
+    /// Kept so it opens where it was left. Null rather than 0 because 0,0 is
+    /// a real position — the top-left of the primary screen — and the
+    /// difference between "there" and "nowhere yet" has to survive a save.
+    ///
+    /// Null rather than NaN, which is the obvious sentinel for a coordinate
+    /// and is the one thing this file must never hold: JSON cannot write a
+    /// NaN, so a single one here fails every save for the rest of the run.
+    /// SettingsDurabilityTests keeps that from happening twice.
+    /// </remarks>
+    public double? OverlayLeft { get; set; }
+
+    /// <inheritdoc cref="OverlayLeft"/>
+    public double? OverlayTop { get; set; }
 
     public string QuickSaveFolder { get; set; } = "";
     public string PlaylistFolder { get; set; } = "";

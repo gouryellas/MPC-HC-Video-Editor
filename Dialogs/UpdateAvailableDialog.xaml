@@ -127,7 +127,7 @@
             <Button Content="Open the releases page" Click="Releases_Click" IsDefault="True"
                     Background="{DynamicResource PrimaryButton}"
                     BorderBrush="{DynamicResource PrimaryButtonBorder}"
-                    Foreground="{DynamicResource OnAccent}"/>
+                    Foreground="{DynamicResource OnPrimaryButton}"/>
         </StackPanel>
     </Grid>
 </Window>

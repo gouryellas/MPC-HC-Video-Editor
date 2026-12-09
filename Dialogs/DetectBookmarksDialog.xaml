@@ -168,7 +168,7 @@
                     MinWidth="78"
                     Background="{DynamicResource PrimaryButton}"
                     BorderBrush="{DynamicResource PrimaryButtonBorder}"
-                    Foreground="{DynamicResource OnAccent}"/>
+                    Foreground="{DynamicResource OnPrimaryButton}"/>
         </Grid>
 
         <!-- The stage under way and how far through the video it is, then

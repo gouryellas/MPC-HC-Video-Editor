@@ -120,7 +120,6 @@ public partial class SettingsDialog : Window
     private double _originalUiScale;
 
     /// <summary>Whether the overlay's timestamps seek when clicked.</summary>
-    public bool OverlayClickable { get; private set; }
     public int MaxHistory { get; private set; }
 
     /// <summary>
@@ -241,7 +240,6 @@ public partial class SettingsDialog : Window
         OverlayOpacity = current.OverlayOpacity;
         UiScale = current.UiScale;
         _originalUiScale = Helpers.UiScale.Current;
-        OverlayClickable = current.OverlayClickable;
         MaxHistory = current.MaxHistory;
 
         _originalFfmpegFolder = FfmpegFolder;
@@ -342,7 +340,6 @@ public partial class SettingsDialog : Window
         }).IsChecked = true;
 
         OpacitySlider.Value = Math.Clamp(current.OverlayOpacity, 0.3, 1.0);
-        OverlayClickableCheck.IsChecked = current.OverlayClickable;
         OpacitySlider.ValueChanged += (_, _) => ShowOpacity();
         ShowOpacity();
 
@@ -655,7 +652,6 @@ public partial class SettingsDialog : Window
         ToastSeconds = toastSeconds;
         OverlayOpacity = OpacitySlider.Value;
         UiScale = Math.Round(UiScaleSlider.Value, 2);
-        OverlayClickable = OverlayClickableCheck.IsChecked == true;
 
         FfmpegFolder = FfmpegBox.Text?.Trim() ?? "";
         FfmpegFolderChanged = !string.Equals(FfmpegFolder, _originalFfmpegFolder,

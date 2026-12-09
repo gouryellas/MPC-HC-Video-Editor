@@ -1,0 +1,63 @@
+using System.Windows;
+using MpcHcVideoEditor.Services;
+
+namespace MpcHcVideoEditor.Dialogs;
+
+/// <summary>
+/// What the console log shows, and how big it is.
+/// </summary>
+/// <remarks>
+/// Its own window rather than a section of the status bar's, because the log
+/// is its own thing with its own section in the menu. The colours are next
+/// door in <see cref="ConsoleColorsDialog"/>, the same way the bar and the
+/// seekbar each divide the question.
+/// </remarks>
+public partial class CustomizeConsoleDialog : Window
+{
+    /// <summary>Whether the console log is shown.</summary>
+    public bool ShowConsoleLog { get; private set; }
+
+    /// <summary>Whether its lines carry the time.</summary>
+    public bool ConsoleLogTimes { get; private set; }
+
+    /// <summary>How tall it is, in pixels.</summary>
+    public double ConsoleLogHeight { get; private set; }
+
+    public CustomizeConsoleDialog(AppSettings current)
+    {
+        InitializeComponent();
+
+        ShowConsoleCheck.IsChecked = current.ShowConsoleLog;
+        ConsoleTimesCheck.IsChecked = current.ConsoleLogTimes;
+        HeightSlider.Value = current.ConsoleLogHeight;
+
+        foreach (var box in new[] { ShowConsoleCheck, ConsoleTimesCheck })
+        {
+            box.Checked += (_, _) => Push();
+            box.Unchecked += (_, _) => Push();
+        }
+
+        HeightSlider.ValueChanged += (_, _) => Push();
+    }
+
+    /// <summary>Shows the settings as they stand on the window behind.</summary>
+    /// <remarks>
+    /// The log itself is the preview, full size and a few pixels away.
+    /// Nothing is written until Save; the caller puts it back on Cancel.
+    /// </remarks>
+    private void Push() => Preview?.Invoke(ShowConsoleCheck.IsChecked == true,
+                                           ConsoleTimesCheck.IsChecked == true,
+                                           Math.Round(HeightSlider.Value));
+
+    /// <summary>Set by the caller, to redraw the real log as this changes.</summary>
+    public Action<bool, bool, double>? Preview { get; init; }
+
+    private void Ok_Click(object sender, RoutedEventArgs e)
+    {
+        ShowConsoleLog = ShowConsoleCheck.IsChecked == true;
+        ConsoleLogTimes = ConsoleTimesCheck.IsChecked == true;
+        ConsoleLogHeight = Math.Round(HeightSlider.Value);
+
+        DialogResult = true;
+    }
+}

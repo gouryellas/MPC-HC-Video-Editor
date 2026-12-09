@@ -43,7 +43,7 @@
                       Content="Do this for all remaining files"/>
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="Overwrite" Width="90" Margin="4" Click="Overwrite_Click" Background="{DynamicResource PrimaryButton}" Foreground="{DynamicResource OnAccent}" Padding="8,4"/>
+                <Button Content="Overwrite" Width="90" Margin="4" Click="Overwrite_Click" Background="{DynamicResource PrimaryButton}" Foreground="{DynamicResource OnPrimaryButton}" Padding="8,4"/>
                 <Button Content="Increment" Width="90" Margin="4" Click="Increment_Click" Padding="8,4"/>
                 <Button Content="Rename…" Width="90" Margin="4" Click="Rename_Click" Padding="8,4"/>
                 <Button Content="Cancel" Width="80" Margin="4" Click="Cancel_Click" Padding="8,4"/>
