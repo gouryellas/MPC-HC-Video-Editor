@@ -3,6 +3,56 @@
 Every released version, newest first. Generated from the published
 GitHub releases; Help ▸ About shows this same file.
 
+## 5.9.0 — 2026-12-09
+
+### (New) Personalization
+
+- You can add a custom image to the bookmark area, if you'd like. There are some sliders to adjust it such as strength, blur, and tint. Choose either a single image or a folder that picks a random one from it each time the editor opens.
+- Right click the bookmark area to customize it.
+
+### (New) Console log
+
+- Keeps a record of actions performed in the editor. Enable it in the view menu.
+- Right click on the console area to customize it.
+
+### Overlay
+
+- Click the unlock button to move the overlay. It's moveable and stays that way until you hit lock again or 5 seconds of inactivity have passed. It will then automatically lock itself.
+- This window is click-through at all times now except for the lock button and the seeking ability by clicking on the timestamps.
+- Hitting 'X' to restore the editor wasn't exactly behaving correctly. Should now.
+
+### Settings and how they save
+
+- Before you would have to hit save to save the settings in File > Settings. Now, everything automatically saves.
+- The keybinding tab still has a save button though.
+
+### File > Open
+
+- Opens a video in MPC-HC and loads it in the editor at the same time. If you don't want it to play the video too, there is an option to disable that.
+
+### Nudge arrows
+
+- The nudge arrows that adjusted a timestamp +/- 1 second only showed in the first view mode. Now they show in every view mode.
+
+### Themes
+
+- Added 12 new themes. Black looks particularly good.
+- Parchment was too close to Daylight, so it's a proper tan now.
+- Some right click menus will now match their theme colors instead of being white as a default.
+
+### Status bar
+
+- Right click on the status bar to customize it. You can show a clock, change the colors, adjust the height, and enable/disable flashing effects.
+
+### Also
+
+- Show and hide for the toolbar, seekbar, status bar and console all moved into the View menu under Layout.
+- Shorter explanation text throughout Settings. "Where deleted files go" is now Deletion handling.
+
+### Readme and About
+
+- Updated and also noted that this editor is based on clsid2's fork of MPC-HC
+
 ## 5.8.7 — 2026-12-04
 
 ### (New) Actions > Sort Images

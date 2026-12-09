@@ -267,51 +267,43 @@ public partial class MinimalWindow : Window
     }
 
     /// <summary>
-    /// Picks the card up. Only while unlocked.
+    /// How the card is moved: by telling Windows it is a title bar.
     /// </summary>
     /// <remarks>
-    /// Not from a timestamp: those seek the player, and a click that both
-    /// seeks and starts a drag does the wrong one of the two about half the
-    /// time. Not from the lock either, which has its own job.
+    /// Two attempts came before this one, and both failed the same way —
+    /// this window never activates, and nearly everything about dragging in
+    /// Windows assumes a window that does.
+    ///
+    /// <c>DragMove</c> throws unless Windows agrees the button is down when
+    /// it is called, which the press after an unlock often did not satisfy,
+    /// so the first drag did nothing. Taking the mouse by hand fared worse:
+    /// <c>SetCapture</c> is only granted to a foreground window, and this
+    /// one is behind the player, so capture was refused on most presses —
+    /// a drag that worked, then three that did not, then one that did.
+    ///
+    /// Answering the hit test with HTCAPTION asks for none of that. The card
+    /// is a title bar while it is unlocked, and Windows runs its own move
+    /// loop on it, exactly as it would for any window being dragged by its
+    /// bar. Nothing here has to be told the button is down, and nothing has
+    /// to be granted anything. The move loop announces itself at both ends
+    /// (see WM_ENTERSIZEMOVE below), which is where the position is kept and
+    /// where the wait before the auto-lock is paused and restarted.
     /// </remarks>
-    private void Card_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        if (_locked) return;
-        if (e.OriginalSource is not DependencyObject hit) return;
+    private const int HtCaption = 2;
 
-        // The lock has its own job.
-        if (LockButton is not null && LockButton.IsAncestorOf(hit)) return;
+    private const int WmEnterSizeMove = 0x0231;
+    private const int WmExitSizeMove = 0x0232;
 
-        // Timestamps are not spared here, as they are in the hit test. That
-        // rule exists so seeking survives while the card is locked; unlocked,
-        // the times are blurred past reading and the whole face is the
-        // handle, so a press on one is a press meant for the card.
-
-        // Held is not idle. DragMove runs a nested message loop that goes on
-        // pumping the dispatcher, so without this a slow, careful bit of
-        // positioning would lock the card in the middle of being moved.
-        _autoLock.Stop();
-
-        try
-        {
-            DragMove();
-        }
-        catch (InvalidOperationException ex)
-        {
-            // DragMove throws if the button is already up — a click fast
-            // enough that the release beat the handler.
-            Helpers.Diagnostics.Swallowed("Overlay.Drag", ex);
-            Countdown();
-            return;
-        }
-
-        _droppedLeft = Left;
-        _droppedTop = Top;
-        Moved?.Invoke(Left, Top);
-
-        // Let go of, not finished with: the five seconds start again here.
-        Countdown();
-    }
+    /// <summary>
+    /// The right-click a title bar answers with the window menu.
+    /// </summary>
+    /// <remarks>
+    /// Swallowed, because the card is only pretending to be a title bar.
+    /// Move, Size, Minimize and Close over a bookmark list are four things
+    /// that do not apply and one that would take the overlay away with no
+    /// way back from where the pointer is.
+    /// </remarks>
+    private const int WmNcRButtonUp = 0x00A5;
 
     private const int WmNcHitTest = 0x0084;
     private const int HtTransparent = -1;
@@ -335,10 +327,41 @@ public partial class MinimalWindow : Window
     /// </remarks>
     private IntPtr HitTest(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        // Windows is about to move the card, and will say so again when it
+        // has finished. Held is not idle, so the wait stops for the length
+        // of it.
+        if (msg == WmEnterSizeMove)
+        {
+            _autoLock.Stop();
+            return IntPtr.Zero;
+        }
+
+        if (msg == WmExitSizeMove)
+        {
+            _droppedLeft = Left;
+            _droppedTop = Top;
+            Moved?.Invoke(Left, Top);
+
+            // Let go of, not finished with: the five seconds start again.
+            Countdown();
+            return IntPtr.Zero;
+        }
+
+        if (msg == WmNcRButtonUp && !_locked)
+        {
+            handled = true;
+            return IntPtr.Zero;
+        }
+
         if (msg != WmNcHitTest) return IntPtr.Zero;
 
-        // Unlocked: all of it, so there is something to grab.
-        if (!_locked) return IntPtr.Zero;
+        if (!_locked)
+        {
+            // The lock stays a button, or there is no way to put the card
+            // down again. Everything else is the handle.
+            handled = true;
+            return new IntPtr(OverLock(lParam) ? HtClient : HtCaption);
+        }
 
         if (OverLock(lParam) || OverTimestamp(lParam))
         {

@@ -220,7 +220,84 @@ public partial class MainWindow : Window
         // Before the window is drawn, so it never appears at a size it is about
         // to be moved out of, and late enough to have a handle — which is what
         // ScreenFit needs to ask about the right monitor.
-        SourceInitialized += (_, _) => RestorePlacement();
+        SourceInitialized += (_, _) =>
+        {
+            RestorePlacement();
+
+            if (PresentationSource.FromVisual(this) is HwndSource source)
+                source.AddHook(WidenEdges);
+        };
+    }
+
+    // ------------------------------------------------------------------
+    // Grabbing the edges
+    // ------------------------------------------------------------------
+
+    private const int WmNcHitTest = 0x0084;
+    private const int HtClient = 1;
+    private const int HtTop = 12;
+    private const int HtBottom = 15;
+
+    /// <summary>How far in from the top and bottom edges takes the resize.</summary>
+    /// <remarks>
+    /// Windows gives a plain window about four pixels of edge, which is a
+    /// hard thing to hit and an easy thing to miss on the way to the status
+    /// bar or the console's own grip. Eight is still a border rather than a
+    /// margin, and it is the difference between resizing on the first try
+    /// and resizing on the third.
+    /// </remarks>
+    private const double EdgeReach = 8;
+
+    /// <summary>
+    /// Hands the top and bottom edges a wider band to be grabbed by.
+    /// </summary>
+    /// <remarks>
+    /// Only where Windows already said the pointer is over the client area:
+    /// the corners, the sides and the title bar keep their own answers, so
+    /// a diagonal resize still works and the caption is still a caption.
+    /// </remarks>
+    private IntPtr WidenEdges(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg != WmNcHitTest || WindowState != WindowState.Normal) return IntPtr.Zero;
+        if (ResizeMode is ResizeMode.NoResize or ResizeMode.CanMinimize) return IntPtr.Zero;
+
+        var packed = lParam.ToInt32();
+        var screen = new Point((short)(packed & 0xFFFF), (short)(packed >> 16));
+
+        // Measured against the client area, not the window. PointFromScreen
+        // answers in the root visual's coordinates, which start below the
+        // title bar and inside the frame — so ActualHeight, which counts
+        // both, puts the bottom band thirty-odd pixels past where the
+        // pointer can ever reach, and the window kept its four-pixel edge.
+        if (Content is not FrameworkElement root) return IntPtr.Zero;
+
+        Point at;
+        try
+        {
+            at = root.PointFromScreen(screen);
+        }
+        catch (InvalidOperationException)
+        {
+            return IntPtr.Zero;
+        }
+
+        // Nowhere near the sides, where the corner answers are the ones
+        // worth having.
+        if (at.X < EdgeReach || at.X > root.ActualWidth - EdgeReach) return IntPtr.Zero;
+
+        if (at.Y >= 0 && at.Y < EdgeReach)
+        {
+            handled = true;
+            return new IntPtr(HtTop);
+        }
+
+        if (at.Y <= root.ActualHeight && at.Y > root.ActualHeight - EdgeReach)
+        {
+            handled = true;
+            return new IntPtr(HtBottom);
+        }
+
+        return IntPtr.Zero;
     }
 
     // ------------------------------------------------------------------
@@ -351,6 +428,9 @@ public partial class MainWindow : Window
     /// one the user cannot satisfy, and WPF would grow the window to meet it.
     /// </para>
     /// </remarks>
+    /// <summary>The floor the XAML sets, which no measurement goes under.</summary>
+    private const double StartingMinHeight = 560;
+
     private void UpdateMinimumSize()
     {
         if (!IsLoaded) return;
@@ -400,7 +480,20 @@ public partial class MainWindow : Window
 
             var scale = Helpers.UiScale.Current;
             var chrome = ActualHeight - SidePanel.ActualHeight * scale;
-            MinHeight = Math.Min(content * scale + chrome, work.Height);
+
+            // Capped well short of the screen, where it used to be capped at
+            // the screen. A panel with enough in it pushed the minimum up to
+            // the whole work area, and a window whose smallest size is the
+            // height of the screen cannot be resized vertically at all: the
+            // edge takes the pointer, the cursor changes, and nothing moves.
+            //
+            // The panel scrolls, which is the real answer to not fitting —
+            // see the ScrollViewer it sits in. The minimum is there to spare
+            // somebody the scrollbar where the screen allows, not to hold
+            // the window open at a size they did not ask for.
+            var ceiling = Math.Max(StartingMinHeight, work.Height * 0.7);
+
+            MinHeight = Math.Min(content * scale + chrome, ceiling);
         }
     }
 
