@@ -260,6 +260,17 @@
                                 <Setter Property="Foreground" Value="{DynamicResource StatusOk}"/>
                             </MultiDataTrigger>
 
+                            <!-- The same green for a numbered tag, which a
+                                 flat button says with its text as it has no
+                                 fill to say it with. -->
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsFlat, FallbackValue=False, TargetNullValue=False}" Value="True"/>
+                                    <Condition Binding="{Binding StyleKey}" Value="NumberedTagButton"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Foreground" Value="{DynamicResource StatusOk}"/>
+                            </MultiDataTrigger>
+
                             <!-- And "no tag" in red rather than green, since
                                  it is the one tag that says output keeps the
                                  source's own name. Green reads as "a tag is
@@ -327,6 +338,22 @@
             <Setter Property="Background" Value="{DynamicResource Accent}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBright}"/>
             <Setter Property="Foreground" Value="{DynamicResource OnAccent}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <!-- A tag that is on while several are allowed. Green rather than
+             the accent, and the accent is kept for the single-tag case: one
+             of a set is a choice, where several at once are switches, and
+             the two should not look like the same thing.
+
+             The number in front of the label says where this tag falls in
+             the name, which is the order Manage tags lists them in. White
+             text because the green is a status colour in every theme and
+             carries no companion role for text sitting on it. -->
+        <Style x:Key="NumberedTagButton" TargetType="Button" BasedOn="{StaticResource DarkButton}">
+            <Setter Property="Background" Value="{DynamicResource StatusOk}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource StatusOk}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
 
@@ -1979,12 +2006,23 @@
                      of making the reader wonder what the difference in colour
                      is telling them. -->
                 <MenuItem Header="{Binding SuffixExampleDisplay}" IsEnabled="False"/>
-                <MenuItem Header="List" Style="{StaticResource MenuSectionHeader}"/>
+                <!-- The "Tags" heading is built with the list under it.
+                     See RefreshSuffixMenu. -->
                 <Separator x:Name="SuffixListStartSeparator" Visibility="Collapsed"/>
                 <!-- Your tags are inserted here at runtime -->
                 <Separator x:Name="SuffixListEndSeparator" Visibility="Collapsed"/>
-                <Separator/>
-                <MenuItem Header="Manage…" Command="{Binding ManageSuffixesCommand}">
+                <MenuItem Header="Options" Style="{StaticResource MenuSectionHeader}"/>
+                <!-- A command rather than a tag, which is why it sits here
+                     and not in the list above: "[no tag]" used to be an
+                     entry among the tags, reading as one more of the set
+                     when what it does is switch the rest of them off. -->
+                <MenuItem Header="Clear all tags" Command="{Binding ClearActiveSuffixCommand}">
+                    <MenuItem.Icon>
+                        <Image Style="{StaticResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-menu-x.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Header="Manage tags…" Command="{Binding ManageSuffixesCommand}">
                     <MenuItem.Icon>
                         <Image Style="{StaticResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-naming_tag.png"/>
@@ -4163,7 +4201,8 @@
                                  width and shoved to the left edge the moment a
                                  second view was added after it. -->
                             <Grid>
-                            <ListView ItemsSource="{Binding Session.Bookmarks}"
+                            <ListView x:Name="BookmarkRows"
+                                      ItemsSource="{Binding Session.Bookmarks}"
                                       SelectedItem="{Binding SelectedBookmark}"
                                       Background="Transparent" BorderThickness="0"
                                       Foreground="{DynamicResource TextBody}"
@@ -4426,7 +4465,8 @@
     
                                  Only one of the two is ever up, so the hidden one
                                  costs a visibility binding and nothing else. -->
-                            <ListView ItemsSource="{Binding Session.Bookmarks}"
+                            <ListView x:Name="BookmarkTiles"
+                                      ItemsSource="{Binding Session.Bookmarks}"
                                       SelectedItem="{Binding SelectedBookmark}"
                                       Background="Transparent" BorderThickness="0"
                                       Foreground="{DynamicResource TextBody}"
@@ -4610,6 +4650,35 @@
                          with room for it the scrollbar never appears. -->
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <TextBlock Text="CURRENT DIRECTORY" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
+                            <Button Style="{StaticResource HeaderIcon}"
+                                    Command="{Binding OpenVideoFolderCommand}"
+                                    ToolTip="Open this folder">
+                                <Image Style="{StaticResource MenuIcon}"
+                                       Source="pack://application:,,,/Assets/icons/icon-folder-video_open.png"/>
+                            </Button>
+                        </StackPanel>
+
+                        <!-- The same red-for-nothing rule the fields below
+                             follow. A folder is long, so it wraps rather than
+                             being cut: which folder it is lives at the end of
+                             it, and that is the end an ellipsis eats. -->
+                        <TextBlock Text="{Binding Session.VideoFolder}" TextWrapping="Wrap"
+                                   FontSize="12" Margin="0,0,0,16">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource StatusError}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Session.HasVideo}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource TextBody}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                             <TextBlock Text="CURRENT VIDEO" FontSize="12" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
@@ -4802,8 +4871,11 @@
                                     Command="{Binding OpenBookmarkFileCommand}"
                                     Visibility="{Binding HasBookmarksFile, Converter={StaticResource NotBoolToVis}}"
                                     ToolTip="Open a bookmark file">
+                                <!-- A page, not a folder: what this opens is a
+                                     file, and the folder icon beside it was
+                                     saying the opposite. -->
                                 <Image Style="{StaticResource MenuIcon}"
-                                       Source="pack://application:,,,/Assets/icons/icon-menu-folder_open.png"/>
+                                       Source="pack://application:,,,/Assets/icons/icon-chapters.png"/>
                             </Button>
                         </StackPanel>
                         <!-- Green says "this is loaded and fine". A placeholder
@@ -4847,7 +4919,7 @@
                                     Visibility="{Binding HasLoadedPlaylist, Converter={StaticResource NotBoolToVis}}"
                                     ToolTip="Open a playlist">
                                 <Image Style="{StaticResource MenuIcon}"
-                                       Source="pack://application:,,,/Assets/icons/icon-menu-folder_open.png"/>
+                                       Source="pack://application:,,,/Assets/icons/icon-chapters.png"/>
                             </Button>
                         </StackPanel>
                         <TextBlock Text="{Binding PlaylistFileName}" TextWrapping="Wrap" FontSize="14" Margin="0,0,0,18">

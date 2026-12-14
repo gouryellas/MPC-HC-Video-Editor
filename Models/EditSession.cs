@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -22,6 +22,7 @@ public class EditSession : INotifyPropertyChanged
             OnPropertyChanged();
             OnPropertyChanged(nameof(VideoFileName));
             OnPropertyChanged(nameof(HasVideo));
+            OnPropertyChanged(nameof(VideoFolder));
         }
     }
 
@@ -54,6 +55,23 @@ public class EditSession : INotifyPropertyChanged
     public string VideoFileName => string.IsNullOrEmpty(VideoPath)
         ? "<none>"
         : System.IO.Path.GetFileName(VideoPath);
+
+    /// <summary>The folder the loaded video is in, for the side panel.</summary>
+    /// <remarks>
+    /// The path as it stands, not shortened. The panel wraps it, and a
+    /// folder named by its last part alone is half an answer when two
+    /// projects both have a "clips" in them.
+    /// </remarks>
+    public string VideoFolder
+    {
+        get
+        {
+            if (string.IsNullOrEmpty(VideoPath)) return "<none>";
+
+            var folder = System.IO.Path.GetDirectoryName(VideoPath);
+            return string.IsNullOrEmpty(folder) ? "<none>" : folder;
+        }
+    }
 
     public bool HasVideo => !string.IsNullOrEmpty(VideoPath) && File.Exists(VideoPath);
 

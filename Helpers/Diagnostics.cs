@@ -147,6 +147,21 @@ public static class Diagnostics
 
         if (frame is not null) sb.Append(" — ").Append(frame);
 
+        // And the top of the stack when none of it is ours. A resource or a
+        // template that fails while WPF is building something throws with
+        // no frame of this program anywhere in it, so the line said only
+        // that something somewhere had gone wrong — which is not a thing
+        // anybody can act on.
+        else if (ex.StackTrace is { } stack)
+        {
+            var top = stack
+                .Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+                .Take(4)
+                .Select(l => l.Trim());
+
+            sb.Append("  — ").Append(string.Join("  /  ", top));
+        }
+
         return sb.ToString();
     }
 

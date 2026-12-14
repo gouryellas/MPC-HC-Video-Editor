@@ -31,6 +31,7 @@ public partial class ManageSuffixesDialog : Window
         SuffixList.ItemsSource = _suffixes;
         UpdateEmptyHint();
         _suffixes.CollectionChanged += (_, _) => UpdateEmptyHint();
+
     }
 
     private void UpdateEmptyHint()
@@ -92,16 +93,50 @@ public partial class ManageSuffixesDialog : Window
         if (dragged == null) return;
 
         if (sender is not ListBox lb) return;
-        var target = FindAncestor<ListBoxItem>((DependencyObject)e.OriginalSource);
-        if (target?.DataContext is not SuffixEntry targetEntry) return;
 
         int from = _suffixes.IndexOf(dragged);
-        int to = _suffixes.IndexOf(targetEntry);
-        if (from < 0 || to < 0 || from == to) return;
+        if (from < 0) return;
+
+        var to = DropIndex(lb, e);
+        if (to < 0 || to == from) return;
 
         _suffixes.Move(from, to);
         lb.SelectedIndex = to;
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// Which row a drop landed on, counting the space past the last one.
+    /// </summary>
+    /// <remarks>
+    /// This used to ask the dropped-on element for its ListBoxItem and give
+    /// up when there was not one — which is the case whenever the pointer
+    /// is below the last row, over the panel's own empty space. With two
+    /// tags that is most of the window, and dragging the first one under
+    /// the second meant dropping exactly there: the commonest reorder there
+    /// is did nothing at all.
+    ///
+    /// Measured against the rows instead. Past the end of them is the end
+    /// of the list, which is what dropping there plainly means.
+    /// </remarks>
+    private int DropIndex(ListBox list, DragEventArgs e)
+    {
+        var at = e.GetPosition(list);
+        var last = -1;
+
+        for (int i = 0; i < _suffixes.Count; i++)
+        {
+            if (list.ItemContainerGenerator.ContainerFromIndex(i) is not ListBoxItem row) continue;
+            if (!row.IsVisible) continue;
+
+            var top = row.TranslatePoint(new Point(0, 0), list).Y;
+
+            if (at.Y < top + row.ActualHeight) return i;
+            last = i;
+        }
+
+        // Below everything: the end of the list.
+        return last;
     }
 
     // ----- Buttons -----

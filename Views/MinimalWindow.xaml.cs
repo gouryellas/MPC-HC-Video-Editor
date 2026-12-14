@@ -116,6 +116,66 @@ public partial class MinimalWindow : Window
     public event Action<bool>? LockChanged;
 
     /// <summary>
+    /// Raised when a remembered position has been given up as unreachable.
+    /// </summary>
+    public event Action? Dropped;
+
+    /// <summary>
+    /// Brings the card back onto the monitor it is on, if it is hanging off.
+    /// </summary>
+    /// <remarks>
+    /// The card, not the window. The window is a full-height pane with the
+    /// card parked at the top or bottom of it, so clamping the window would
+    /// leave about a hundred pixels of vertical travel and the drag would
+    /// feel broken. What has to stay on screen is the thing you can see.
+    ///
+    /// Called after every placement and at the end of every drag, so there
+    /// is no route — a remembered position, a corner on a monitor that has
+    /// gone, or a drag carried past the edge — that ends with the overlay
+    /// somewhere nobody can look at it.
+    /// </remarks>
+    private void KeepOnScreen()
+    {
+        if (double.IsNaN(Left) || double.IsNaN(Top)) return;
+        if (Panel is not { ActualWidth: > 0, ActualHeight: > 0 }) return;
+
+        var work = ScreenFit.WorkArea(this);
+        if (work.Width <= 0 || work.Height <= 0) return;
+
+        // Where the card itself sits, which is the window's corner plus
+        // whatever the pane puts in front of it.
+        var corner = Panel.TranslatePoint(new Point(0, 0), this);
+
+        var left = Left + corner.X;
+        var top = Top + corner.Y;
+
+        var nudgeX = 0.0;
+        var nudgeY = 0.0;
+
+        if (left < work.Left) nudgeX = work.Left - left;
+        else if (left + Panel.ActualWidth > work.Right)
+            nudgeX = work.Right - (left + Panel.ActualWidth);
+
+        if (top < work.Top) nudgeY = work.Top - top;
+        else if (top + Panel.ActualHeight > work.Bottom)
+            nudgeY = work.Bottom - (top + Panel.ActualHeight);
+
+        if (nudgeX == 0 && nudgeY == 0) return;
+
+        Left += nudgeX;
+        Top += nudgeY;
+
+        // Remembered as corrected, or the next show would put it back where
+        // it could not be seen and correct it again.
+        if (_droppedLeft is not null || _droppedTop is not null)
+        {
+            _droppedLeft = Left;
+            _droppedTop = Top;
+            Moved?.Invoke(Left, Top);
+        }
+    }
+
+    /// <summary>
     /// Pins the card where it is, or lets it be picked up.
     /// </summary>
     /// <remarks>
@@ -295,15 +355,30 @@ public partial class MinimalWindow : Window
     private const int WmExitSizeMove = 0x0232;
 
     /// <summary>
-    /// The right-click a title bar answers with the window menu.
+    /// Every way a title bar can be asked for the window menu, or for the
+    /// maximize a double-click on one means.
     /// </summary>
     /// <remarks>
-    /// Swallowed, because the card is only pretending to be a title bar.
-    /// Move, Size, Minimize and Close over a bookmark list are four things
-    /// that do not apply and one that would take the overlay away with no
-    /// way back from where the pointer is.
+    /// All swallowed, because the card is only pretending to be a title
+    /// bar. Move, Size and Minimize over a bookmark list do not apply, and
+    /// Close takes the overlay away with no way back from where the
+    /// pointer is — the menu opens under the cursor with Close a few
+    /// pixels from it, so a second right-click lands on it and the card is
+    /// simply gone.
+    ///
+    /// The single-click message alone was not enough: one right-click did
+    /// nothing, as intended, and two in quick succession arrive as the
+    /// double-click message instead, which went to DefWindowProc and
+    /// opened the menu after all.
     /// </remarks>
-    private const int WmNcRButtonUp = 0x00A5;
+    private static readonly int[] CaptionClicks =
+    {
+        0x00A4,   // WM_NCRBUTTONDOWN
+        0x00A5,   // WM_NCRBUTTONUP
+        0x00A6,   // WM_NCRBUTTONDBLCLK
+        0x00A3,   // WM_NCLBUTTONDBLCLK — maximize, on a window that cannot
+        0x007B,   // WM_CONTEXTMENU — whatever still asks after all that
+    };
 
     private const int WmNcHitTest = 0x0084;
     private const int HtTransparent = -1;
@@ -340,6 +415,12 @@ public partial class MinimalWindow : Window
         {
             _droppedLeft = Left;
             _droppedTop = Top;
+
+            // Windows lets a window be dragged off the edge; the card is
+            // pulled back before the position is kept, so what is saved is
+            // somewhere it can be seen.
+            KeepOnScreen();
+
             Moved?.Invoke(Left, Top);
 
             // Let go of, not finished with: the five seconds start again.
@@ -347,7 +428,7 @@ public partial class MinimalWindow : Window
             return IntPtr.Zero;
         }
 
-        if (msg == WmNcRButtonUp && !_locked)
+        if (!_locked && Array.IndexOf(CaptionClicks, msg) >= 0)
         {
             handled = true;
             return IntPtr.Zero;
@@ -537,14 +618,36 @@ public partial class MinimalWindow : Window
         // Dragged, and so no longer a corner's business. Re-parking it on
         // every show would make the setting look broken: the card would
         // jump back the moment the player was focused again.
-        if (_droppedLeft is { } x && _droppedTop is { } y)
+        //
+        // Unless where it was dropped is nowhere any more. A second monitor
+        // unplugged, a screen that changed resolution, or a drag that ended
+        // past the edge all leave a remembered position that is off every
+        // screen there is — and the card then shows up perfectly, out of
+        // sight, which reads as the overlay having stopped working.
+        if (_droppedLeft is { } x && _droppedTop is { } y
+            && ScreenFit.IsOnScreen(x, y, Width, Height))
         {
             ApplyPaneHeight(ScreenFit.WorkAreaBeside(
                 AnchorWindowProvider?.Invoke() ?? IntPtr.Zero, this).Height);
 
             Left = x;
             Top = y;
+
+            // Measured against the card rather than the saved figures: a
+            // position that is mostly on screen still has to end with all
+            // of the card on it.
+            KeepOnScreen();
             return;
+        }
+
+        // Somewhere unreachable is the same as never having been dragged:
+        // forgotten, so the corner has it again and it comes back on screen
+        // by itself rather than needing the settings file edited.
+        if (_droppedLeft is not null || _droppedTop is not null)
+        {
+            _droppedLeft = null;
+            _droppedTop = null;
+            Dropped?.Invoke();
         }
 
         // The monitor the player is on, not the primary one. The overlay exists
@@ -576,6 +679,11 @@ public partial class MinimalWindow : Window
         Panel.VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Bottom;
 
         Top = top ? screen.Top + margin : screen.Bottom - paneHeight - margin;
+
+        // The corner is worked out from the monitor the player is on, which
+        // is right until the player is on a monitor that has just gone. The
+        // last word either way.
+        KeepOnScreen();
     }
 
     /// <summary>

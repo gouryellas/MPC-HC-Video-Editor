@@ -223,6 +223,26 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _settings.Save();
     }
 
+    /// <summary>
+    /// Forgets where the overlay was dropped, once there is no such place.
+    /// </summary>
+    /// <remarks>
+    /// A position on a monitor that has since been unplugged is kept
+    /// faithfully and puts the card where nobody can see it. Forgetting it
+    /// sends the overlay back to its corner for good rather than only for
+    /// this run.
+    /// </remarks>
+    public void ForgetOverlayPlace()
+    {
+        if (_settings.Current.OverlayLeft is null && _settings.Current.OverlayTop is null) return;
+
+        _settings.Current.OverlayLeft = null;
+        _settings.Current.OverlayTop = null;
+        _settings.Save();
+
+        StatusText = "Overlay was off screen \u2014 put back in its corner";
+    }
+
     /// <summary>Whether the status bar is shown.</summary>
     public bool ShowStatusbar
     {
@@ -820,19 +840,59 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ToolTip = "Write output filenames with no tag at all",
             Command = new RelayCommand(ClearNamingTag)
         };
+
+        // What the name will actually carry, as one button — the whole
+        // bracket, however many tags are on.
+        //
+        // Added by BuildToolbar rather than placed from the Customize
+        // window: it is the answer to "what will this file be called",
+        // which is worth having in front of you without asking for it.
+        yield return new ToolbarItem
+        {
+            Key = CombinedTagKey,
+            Group = "Naming tags",
+            Label = "[no tag]",
+            ToolTip = "Every tag that is on, which is what this file's name will carry",
+            Command = ManageSuffixesCommand
+        };
     }
 
-    /// <summary>Makes a tag the active one, as the Options menu does.</summary>
+    /// <summary>The button showing every tag at once.</summary>
+    private const string CombinedTagKey = "tag:combined";
+
+    /// <summary>
+    /// Whether there is a combination of tags worth a button of its own.
+    /// </summary>
+    /// <remarks>
+    /// Two or more, on now. It briefly remembered the last one as well, so
+    /// that narrowing the name to a single tag left one press back to the
+    /// pair — but a button reading [cs][test] while only [test] was on is
+    /// a button describing something that is not true, which is worse than
+    /// the ticking it saved. The way back is the menu.
+    /// </remarks>
+    private bool HasTagCombination => _settings.GetActiveSuffixTexts().Count > 1;
+
+    /// <summary>
+    /// Names files with this tag and no other.
+    /// </summary>
+    /// <remarks>
+    /// Not a toggle, which is what the menu's entries are. A button
+    /// labelled <c>[done]</c> is a statement of what the file will be
+    /// called, and pressing it should make that statement true rather
+    /// than adding [done] to whatever else happens to be on.
+    /// </remarks>
     private void ApplyNamingTag(string text)
     {
-        _settings.SetActiveSuffix(text);
-        _settings.Save();
+        _settings.UseOnlySuffix(text);
         UpdateActiveSuffixDisplay();
         StatusText = $"Naming tag: [{text}]";
     }
 
     private void ClearNamingTag()
     {
+        // Every switch down, not only the single tag: "[no tag]" means a
+        // name with no bracket on it, whichever mode put the brackets there.
+        _settings.Current.ActiveSuffixTexts.Clear();
         _settings.ClearActiveSuffix();
         _settings.Save();
         UpdateActiveSuffixDisplay();
@@ -884,6 +944,24 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 item.IsFlat = flat;
                 ToolbarItems.Add(item);
             }
+
+        // Appended rather than laid out. Every other button is on the row
+        // because somebody put it there; this one is the answer to "what
+        // will the file be called", which is worth having in front of you
+        // for as long as the question has more than one word in it.
+        //
+        // And only once it has. With no combination to offer it read
+        // "[no tags]", sitting beside the "[no tag]" button and saying
+        // the same thing twice in slightly different words.
+        if (HasTagCombination
+            && catalogue.FirstOrDefault(c => c.Key == CombinedTagKey) is { } combined
+            && ToolbarItems.All(i => i.Key != CombinedTagKey))
+        {
+            var item = combined.Clone();
+            item.IsCompact = compact;
+            item.IsFlat = flat;
+            ToolbarItems.Add(item);
+        }
 
         // The row is new, so whichever tag is active has to be lit again, and
         // the play/pause button has to be pointed at the right one of its two.
@@ -2837,6 +2915,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         AddCurrentToPlaylistCommand.NotifyCanExecuteChanged();
         AddClipsToPlaylistCommand.NotifyCanExecuteChanged();
         RevealVideoCommand.NotifyCanExecuteChanged();
+        OpenVideoFolderCommand.NotifyCanExecuteChanged();
 
         // Both gate on facts this key already tracks, and neither was being
         // told. It went unnoticed while they were menu entries, which are
@@ -3027,8 +3106,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     private void UpdateActiveSuffixDisplay()
     {
-        var text = _settings.GetActiveSuffixText();
+        var tags = _settings.GetActiveSuffixTexts();
+        var text = string.Join(", ", tags);
+
         OnPropertyChanged(nameof(ActiveSuffixText));
+        OnPropertyChanged(nameof(ActiveSuffixTexts));
 
         // Brackets are an output detail, not part of the tag's name — the
         // menu shows "done", the example below it shows where the brackets
@@ -3036,7 +3118,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
         ActiveSuffixDisplay = text.Length == 0
             ? "Current rename tag: none"
             : $"Current rename tag: {text}";
-        SuffixExampleDisplay = BuildSuffixExample(text);
+        SuffixExampleDisplay = BuildSuffixExample(string.Concat(tags));
+
+        // The combined button comes and goes with the combination it
+        // offers, so the row is rebuilt when that changes.
+        if (HasTagCombination != ToolbarItems.Any(i => i.Key == CombinedTagKey))
+        {
+            BuildToolbar();
+            return;
+        }
 
         RefreshNamingTagButtons();
     }
@@ -3058,18 +3148,41 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void RefreshNamingTagButtons()
     {
         const string prefix = "tag:";
-        var active = _settings.GetActiveSuffixText();
+
+        // Green says "this button is what the next file will be called",
+        // which exactly one button on the row can be true of: a single
+        // tag's button when it is the only tag on, the combined one when
+        // there are several. Lighting both — which it used to — leaves
+        // the reader working out which of two green answers is the real
+        // one.
+        var active = _settings.GetActiveSuffixTexts();
+        var only = active.Count == 1 ? active[0] : null;
 
         foreach (var item in ToolbarItems)
         {
             if (!item.Key.StartsWith(prefix, StringComparison.Ordinal)) continue;
 
             var tag = item.Key[prefix.Length..];
-            var lit = tag == "none"
-                ? active.Length == 0
-                : string.Equals(tag, active, StringComparison.Ordinal);
 
-            item.StyleKey = lit ? "ActiveTagButton" : null;
+            if (tag == "none")
+            {
+                item.StyleKey = active.Count == 0 ? "ActiveTagButton" : null;
+                continue;
+            }
+
+            if (item.Key == CombinedTagKey)
+            {
+                // Only ever the tags that are on, which is why it is always
+                // the green one while it exists at all.
+                item.Label = string.Concat(active.Select(t => $"[{t}]"));
+                item.StyleKey = "NumberedTagButton";
+                continue;
+            }
+
+            item.Label = $"[{tag}]";
+            item.StyleKey = string.Equals(tag, only, StringComparison.Ordinal)
+                ? "NumberedTagButton"
+                : null;
         }
     }
 
@@ -5236,10 +5349,23 @@ public partial class MainViewModel : ObservableObject, IDisposable
     ///
     /// Null clears the lot, which is what the end of an operation wants.
     /// </remarks>
+    /// <summary>
+    /// Raised with the row an operation has reached, or null at the end.
+    /// </summary>
+    /// <remarks>
+    /// For the window to scroll it into view. An event rather than a
+    /// property because the answer is "put this on screen now", which is a
+    /// thing to do once and not a state anything binds to — and the mark
+    /// itself already lives on the rows.
+    /// </remarks>
+    public event Action<Bookmark?>? StepChanged;
+
     private void MarkStep(Bookmark? current)
     {
         foreach (var b in Session.Bookmarks)
             b.IsCurrentStep = ReferenceEquals(b, current);
+
+        StepChanged?.Invoke(current);
     }
 
     /// <summary>Takes the step marker off every row.</summary>
@@ -5608,12 +5734,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </remarks>
     private string SuffixBracket(int counter = 1)
     {
-        var suffix = _settings.GetActiveSuffixText();
+        var tags = _settings.GetActiveSuffixTexts();
 
-        if (suffix.Length == 0)
+        if (tags.Count == 0)
             return counter <= 1 ? string.Empty : $"[{counter}]";
 
-        return counter <= 1 ? $"[{suffix}]" : $"[{suffix}{counter}]";
+        // Several tags are several brackets, in the order Manage tags
+        // lists them. The number for a collision goes on the last one
+        // rather than on each: it counts the file, not the tags.
+        var brackets = string.Concat(tags.Select(t => $"[{t}]"));
+
+        if (counter <= 1) return brackets;
+
+        return brackets[..^1] + counter + "]";
     }
 
     /// <summary>
@@ -10980,20 +11113,22 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Sets the given suffix as the active one (the one applied to new
-    /// video outputs). Wired to the click handler on each dynamic menu
-    /// item in the Suffix menu.
+    /// Turns one tag on or off, while several are allowed.
     /// </summary>
     [RelayCommand]
-    private void SetActiveSuffix(SuffixEntry? entry)
+    private void ToggleSuffix(SuffixEntry? entry)
     {
-        if (entry == null) return;
-        if (_settings.SetActiveSuffix(entry.Text))
-        {
-            UpdateActiveSuffixDisplay();
-            StatusText = $"Active tag: {entry.Display}";
-        }
+        if (entry is null) return;
+
+        _settings.ToggleSuffix(entry.Text);
+        UpdateActiveSuffixDisplay();
+
+        var on = ActiveSuffixTexts.Contains(entry.Text, StringComparer.OrdinalIgnoreCase);
+        StatusText = on ? $"Tag on: {entry.Display}" : $"Tag off: {entry.Display}";
     }
+
+    /// <summary>Every tag currently lit, in the order they will be written.</summary>
+    public IReadOnlyList<string> ActiveSuffixTexts => _settings.GetActiveSuffixTexts();
 
     /// <summary>
     /// Stops output names carrying a naming tag. The "None" entry in the Options
@@ -11016,6 +11151,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ClearActiveSuffix()
     {
+        _settings.Current.ActiveSuffixTexts.Clear();
         _settings.ClearActiveSuffix();
         UpdateActiveSuffixDisplay();
         StatusText = "No naming tag — output keeps the source's name, " +
@@ -13086,6 +13222,30 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (!CanRevealVideo) return;
         RevealInExplorer(Session.VideoPath);
+    }
+
+    /// <summary>Opens the folder the video is in.</summary>
+    /// <remarks>
+    /// The folder itself, where <see cref="RevealVideo"/> opens it with the
+    /// video picked out. Next to a line naming the folder, the folder is
+    /// what the button beside it should open.
+    /// </remarks>
+    [RelayCommand(CanExecute = nameof(CanRevealVideo))]
+    private void OpenVideoFolder()
+    {
+        if (!CanRevealVideo) return;
+
+        var folder = System.IO.Path.GetDirectoryName(Session.VideoPath);
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Helpers.Diagnostics.Swallowed("OpenVideoFolder", ex);
+        }
     }
 
     /// <summary>

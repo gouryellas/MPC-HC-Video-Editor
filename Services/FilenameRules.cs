@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -395,7 +395,7 @@ public sealed class WordMatch : IEqualityComparer<string>
 }
 
 /// <summary>
-/// The six things a line of a rule can say.
+/// The things a line of a rule can say.
 /// </summary>
 /// <remarks>
 /// Written out rather than an enum because they are also the entries in a
@@ -406,16 +406,38 @@ public static class RuleActions
 {
     public const string IfFound = "if these are found";
     public const string IfNotFound = "if these are NOT found";
+
+    /// <summary>
+    /// A condition that asks nothing, and so is always true.
+    /// </summary>
+    /// <remarks>
+    /// A rule needs a condition to be usable, which left no way to write
+    /// one that simply applies — "every file, lowercase" had to be faked
+    /// by naming a word every file happens to contain. This says it.
+    /// </remarks>
+    public const string Always = "apply to all";
+
     public const string Order = "the order is";
     public const string Delete = "delete these";
     public const string DeleteFound = "delete the found words";
     public const string Change = "change these";
     public const string ChangeTo = "change to";
 
+    /// <summary>The three that act on the whole name rather than on words.</summary>
+    public const string Lowercase = "convert to lowercase";
+    public const string Uppercase = "convert to uppercase";
+    public const string Acronym = "convert to acronym";
+
     public static readonly IReadOnlyList<string> All = new[]
     {
-        IfFound, IfNotFound, Order, Delete, DeleteFound, Change, ChangeTo
+        IfFound, IfNotFound, Always,
+        Order, Delete, DeleteFound, Change, ChangeTo,
+        Lowercase, Uppercase, Acronym
     };
+
+    /// <summary>Whether this line recases the finished name.</summary>
+    public static bool IsCasing(string? action) =>
+        Is(action, Lowercase) || Is(action, Uppercase) || Is(action, Acronym);
 
     /// <summary>
     /// Whether this phrase stands on its own, with no words after it.
@@ -427,14 +449,15 @@ public static class RuleActions
     /// strike them out is the same list written twice, and the second
     /// copy is the one that falls out of step.
     /// </remarks>
-    public static bool Wordless(string? action) => Is(action, DeleteFound);
+    public static bool Wordless(string? action) =>
+        Is(action, DeleteFound) || Is(action, Always) || IsCasing(action);
 
     public static bool Is(string? action, string what) =>
         string.Equals(action, what, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether this line asks a question rather than doing something.</summary>
     public static bool IsCondition(string? action) =>
-        Is(action, IfFound) || Is(action, IfNotFound);
+        Is(action, IfFound) || Is(action, IfNotFound) || Is(action, Always);
 
     /// <summary>
     /// Whether this line does something, as opposed to asking or to not
@@ -448,7 +471,7 @@ public static class RuleActions
     /// </remarks>
     public static bool IsDoing(string? action) =>
         Is(action, Order) || Is(action, Delete) || Is(action, DeleteFound)
-        || Is(action, Change) || Is(action, ChangeTo);
+        || Is(action, Change) || Is(action, ChangeTo) || IsCasing(action);
 }
 
 /// <summary>
@@ -521,6 +544,8 @@ public sealed class RuleLine
     /// </summary>
     public bool Holds(IReadOnlyCollection<string> words, WordMatch match)
     {
+        if (RuleActions.Is(Action, RuleActions.Always)) return true;
+
         // Folded left to right, with no precedence: "a and b or c" is read
         // as "(a and b) or c". Giving "and" the tighter grip would be the
         // arithmetic convention, but nobody writing three dropdowns is
@@ -594,7 +619,9 @@ public sealed class RenameRule
         .ToList();
 
     private IEnumerable<RuleLine> Conditionals =>
-        Lines.Where(l => RuleActions.IsCondition(l.Action) && l.Terms.Count > 0);
+        Lines.Where(l => RuleActions.IsCondition(l.Action)
+                         && (l.Terms.Count > 0
+                             || RuleActions.Is(l.Action, RuleActions.Always)));
 
     private IEnumerable<RuleLine> Doings =>
         Lines.Where(l => RuleActions.IsDoing(l.Action)
@@ -623,6 +650,19 @@ public sealed class RenameRule
     /// </summary>
     public IReadOnlyList<string>? Order =>
         Doings.FirstOrDefault(l => RuleActions.Is(l.Action, RuleActions.Order))?.Used;
+
+    /// <summary>
+    /// The first recasing this rule gives, or null if it gives none.
+    /// </summary>
+    /// <remarks>
+    /// Not done in <see cref="Edit"/> with the rest. Those act on words,
+    /// and these act on the finished name: an acronym of the words one at
+    /// a time is "b-b-b" where the thing being asked for is "bbb". So the
+    /// rule names it and <see cref="FilenameRules.Restructure"/> applies
+    /// it last, after the ordering has settled what the name is.
+    /// </remarks>
+    public string? Casing =>
+        Doings.FirstOrDefault(l => RuleActions.IsCasing(l.Action))?.Action;
 
     /// <summary>
     /// Carries out the deletions and the swaps, in the order they are
@@ -733,7 +773,12 @@ public sealed class RenameRule
     {
         get
         {
-            if (Conditions.Count == 0) return "This rule has no word to look for yet.";
+            // A rule that applies to everything has no word to look for and
+            // is finished all the same.
+            var everything = Lines.Any(l => RuleActions.Is(l.Action, RuleActions.Always));
+
+            if (Conditions.Count == 0 && !everything)
+                return "This rule has no word to look for yet.";
 
             var said = new List<string>();
 
@@ -744,7 +789,15 @@ public sealed class RenameRule
 
                 if (RuleActions.Wordless(line.Action))
                 {
-                    said.Add("delete the words it looked for");
+                    said.Add(line.Action switch
+                    {
+                        RuleActions.Always => "For every file",
+                        RuleActions.Lowercase => "put the name in lowercase",
+                        RuleActions.Uppercase => "put the name in uppercase",
+                        RuleActions.Acronym => "shorten the name to its initials",
+                        _ => "delete the words it looked for"
+                    });
+
                     continue;
                 }
 
@@ -976,6 +1029,18 @@ public static class FilenameRules
         ['ø'] = "o", ['æ'] = "ae", ['œ'] = "oe", ['ß'] = "ss",
         ['đ'] = "d", ['ð'] = "d", ['þ'] = "th", ['ł'] = "l",
         ['ı'] = "i", ['ħ'] = "h", ['ŋ'] = "n", ['ŧ'] = "t",
+
+        // Three marks that are words rather than punctuation, and dropping
+        // them loses one: "tom & jerry" came out "tom-jerry", "r&b" came
+        // out "rb", "take #2" came out "take-2" and "live @ the pier"
+        // came out "live-the-pier".
+        //
+        // Spelled with a space on each side so the separator rules put the
+        // dashes in — "r&b" is three parts and arrives as "r-and-b", the
+        // same as if it had been typed with the spaces.
+        ['&'] = " and ",
+        ['#'] = " number ",
+        ['@'] = " at ",
     };
 
     /// <summary>
@@ -1252,6 +1317,7 @@ public static class FilenameRules
         // are applied to both lists so a swap the rule above made is what
         // the rule below asks about.
         IReadOnlyList<string>? lead = null;
+        string? casing = null;
 
         foreach (var rule in vocabulary.Rules)
         {
@@ -1260,6 +1326,10 @@ public static class FilenameRules
             rule.Edit(words, match);
             rule.Edit(asFound, match);
             lead ??= rule.Order;
+
+            // As with the ordering: a name can only be cased one way, so
+            // the rule written first decides.
+            casing ??= rule.Casing;
         }
 
         // Then the general scrub, once the rules have all had their say.
@@ -1316,10 +1386,45 @@ public static class FilenameRules
         if (person is not null) ordered.Add(person);
         ordered.AddRange(words);
 
-        var result = string.Join("-", ordered).Trim('-');
+        var result = Recase(string.Join("-", ordered).Trim('-'), casing);
+
+        // The tags are left as they were written. A naming tag is a mark
+        // the program puts on a file and reads back off it, not part of
+        // what the file is called.
         foreach (var tag in tags) result += "[" + tag + "]";
 
         return result.Length == 0 ? cleaned : result;
+    }
+
+    /// <summary>
+    /// Recases a finished name, or hands it back untouched.
+    /// </summary>
+    /// <remarks>
+    /// Lowercase is where every name already arrives — the cleanup folds
+    /// the whole thing down before any rule sees it — so that one is only
+    /// ever a no-op today. It is offered anyway, as the other half of a
+    /// pair: a list where you can ask for upper but not for lower reads as
+    /// a missing feature, not as a guarantee about the cleanup.
+    ///
+    /// The acronym takes the first letter of every part, counting a
+    /// first_last pair as two: "sarah_williams-wedding" is "sww".
+    /// </remarks>
+    private static string Recase(string name, string? casing)
+    {
+        if (name.Length == 0 || casing is null) return name;
+
+        if (RuleActions.Is(casing, RuleActions.Lowercase)) return name.ToLowerInvariant();
+        if (RuleActions.Is(casing, RuleActions.Uppercase)) return name.ToUpperInvariant();
+        if (!RuleActions.Is(casing, RuleActions.Acronym)) return name;
+
+        var initials = new StringBuilder();
+
+        foreach (var part in name.Split(new[] { '-', '_' }, StringSplitOptions.RemoveEmptyEntries))
+            initials.Append(part[0]);
+
+        // A name with nothing to take an initial from keeps what it had.
+        // Better a name that was not shortened than a file called ".mp4".
+        return initials.Length > 0 ? initials.ToString() : name;
     }
 
 

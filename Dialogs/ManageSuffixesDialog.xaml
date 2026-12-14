@@ -1,4 +1,4 @@
-<Window x:Class="MpcHcVideoEditor.Dialogs.ManageSuffixesDialog"
+﻿<Window x:Class="MpcHcVideoEditor.Dialogs.ManageSuffixesDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:models="clr-namespace:MpcHcVideoEditor.Models"
@@ -10,6 +10,7 @@
         ShowInTaskbar="False"
         ResizeMode="CanResize">
     <Window.Resources>
+
         <Style TargetType="Button">
             <Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
@@ -51,8 +52,14 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" Foreground="{DynamicResource TextSecondary}" FontSize="12" Margin="0,0,0,8" TextWrapping="Wrap"
-                   Text="Naming tags are added to the name of every video this program writes, as [tag].&#x0a;Drag rows to reorder. Double-click to rename. Letters and numbers only, max 50 chars."/>
+        <StackPanel Grid.Row="0" Margin="0,0,0,8">
+            <TextBlock Foreground="{DynamicResource TextSecondary}" FontSize="12" TextWrapping="Wrap"
+                       Text="Naming tags are added to the name of every video this program writes, as [tag].&#x0a;Drag rows to reorder. Double-click to rename. Letters and numbers only, max 50 chars."/>
+
+            <TextBlock Foreground="{DynamicResource TextSecondary}" FontSize="12"
+                       TextWrapping="Wrap" Margin="0,8,0,0"
+                       Text="The tag order is determined by the order set here when more than one tag is on."/>
+        </StackPanel>
 
         <Border Grid.Row="1" Background="{DynamicResource PanelBackground}" CornerRadius="6" Padding="6" Margin="0,0,0,10">
             <ListBox x:Name="SuffixList"
@@ -93,6 +100,7 @@
                             <TextBlock Grid.Column="0" Text="⋮⋮" Foreground="{DynamicResource TextMuted}"
                                        VerticalAlignment="Center" Margin="0,0,8,0"
                                        ToolTip="Drag to reorder"/>
+
                             <TextBlock Grid.Column="1" Text="{Binding Display}"
                                        Foreground="{DynamicResource Accent}" FontWeight="SemiBold" FontSize="14"
                                        VerticalAlignment="Center"/>

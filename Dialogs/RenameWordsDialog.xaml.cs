@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -621,11 +621,15 @@ public sealed class SavedLineRow
     {
         RuleActions.IfFound => "if",
         RuleActions.IfNotFound => "if not",
+        RuleActions.Always => "all",
         RuleActions.Order => "order",
         RuleActions.Delete => "delete",
         RuleActions.DeleteFound => "delete found",
         RuleActions.Change => "change",
         RuleActions.ChangeTo => "change to",
+        RuleActions.Lowercase => "lowercase",
+        RuleActions.Uppercase => "uppercase",
+        RuleActions.Acronym => "acronym",
         _ => Action
     };
 

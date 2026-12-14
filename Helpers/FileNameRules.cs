@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 
 namespace MpcHcVideoEditor.Helpers;
 
@@ -20,7 +20,7 @@ public static class FileNameRules
         "Filenames may contain letters, numbers, dashes (-), underscores (_), " +
         "square brackets ([ ]) and parentheses ( ). Spaces become dashes " +
         "automatically, and none of those punctuation characters may repeat " +
-        "back to back.";
+        "back to back. & becomes and, # becomes number, @ becomes at.";
 
     /// <summary>
     /// The punctuation a filename may contain.
@@ -305,7 +305,16 @@ public static class FileNameRules
     {
         if (string.IsNullOrWhiteSpace(name)) return "output";
 
-        name = NormalizeLookalikes(name);
+        // Words rather than characters: dropped, "tom & jerry" would come
+        // back "tom-jerry" and "take #2" would come back "take-2". Spaced
+        // on both sides so the whitespace rule below puts the dashes in,
+        // and spelled as the rename rules spell them, so a name typed here
+        // and a name renamed arrive at the same place.
+        name = NormalizeLookalikes(name)
+            .Replace("&", " and ")
+            .Replace("#", " number ")
+            .Replace("@", " at ");
+
         var sb = new StringBuilder(name.Length);
 
         foreach (var raw in name)

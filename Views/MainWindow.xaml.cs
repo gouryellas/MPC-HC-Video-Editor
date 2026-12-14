@@ -235,10 +235,9 @@ public partial class MainWindow : Window
 
     private const int WmNcHitTest = 0x0084;
     private const int HtClient = 1;
-    private const int HtTop = 12;
     private const int HtBottom = 15;
 
-    /// <summary>How far in from the top and bottom edges takes the resize.</summary>
+    /// <summary>How far in from the bottom edge takes the resize.</summary>
     /// <remarks>
     /// Windows gives a plain window about four pixels of edge, which is a
     /// hard thing to hit and an easy thing to miss on the way to the status
@@ -249,12 +248,19 @@ public partial class MainWindow : Window
     private const double EdgeReach = 8;
 
     /// <summary>
-    /// Hands the top and bottom edges a wider band to be grabbed by.
+    /// Hands the bottom edge a wider band to be grabbed by.
     /// </summary>
     /// <remarks>
+    /// The bottom only. The client area starts immediately under the title
+    /// bar, so its first eight pixels are the menu — a band there lands on
+    /// File and Edit rather than on the window's edge, and the menu stops
+    /// taking clicks along its top. Windows' own frame above the client
+    /// area already resizes from the top; there is nothing in the way of it
+    /// up there, which is why only the bottom needed the help.
+    ///
     /// Only where Windows already said the pointer is over the client area:
-    /// the corners, the sides and the title bar keep their own answers, so
-    /// a diagonal resize still works and the caption is still a caption.
+    /// the corners and the sides keep their own answers, so a diagonal
+    /// resize still works.
     /// </remarks>
     private IntPtr WidenEdges(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
@@ -284,12 +290,6 @@ public partial class MainWindow : Window
         // Nowhere near the sides, where the corner answers are the ones
         // worth having.
         if (at.X < EdgeReach || at.X > root.ActualWidth - EdgeReach) return IntPtr.Zero;
-
-        if (at.Y >= 0 && at.Y < EdgeReach)
-        {
-            handled = true;
-            return new IntPtr(HtTop);
-        }
 
         if (at.Y <= root.ActualHeight && at.Y > root.ActualHeight - EdgeReach)
         {
@@ -897,6 +897,7 @@ public partial class MainWindow : Window
 
             // Where it was put, kept so it opens there next time.
             _minimal.Moved += (left, top) => _vm?.RememberOverlayPlace(left, top);
+            _minimal.Dropped += () => _vm?.ForgetOverlayPlace();
             _minimal.LockChanged += locked => _overlayLocked = locked;
         }
 
@@ -1059,6 +1060,7 @@ public partial class MainWindow : Window
         foreach (var suf in _vm.Suffixes)
             HookSuffixEntry(suf);
         _vm.PropertyChanged += Vm_PropertyChanged;
+        _vm.StepChanged += CentreOnStep;
 
         // Playlists: rebuild the Playlist menu whenever the ViewModel
         // signals a change (playlist created/deleted, entry added/removed,
@@ -1530,7 +1532,11 @@ public partial class MainWindow : Window
     /// </summary>
     private void Vm_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.ActiveSuffixDisplay))
+        // On the set itself, not on the example line beside it. The line
+        // does not always change when the set does — and when it did not,
+        // the menu was left holding the ticks and the handlers from before.
+        if (e.PropertyName is nameof(MainViewModel.ActiveSuffixDisplay)
+                           or nameof(MainViewModel.ActiveSuffixTexts))
             RefreshSuffixMenu();
 
         if (e.PropertyName == nameof(MainViewModel.StatusLevel))
@@ -1545,6 +1551,75 @@ public partial class MainWindow : Window
             Dispatcher.BeginInvoke(RefreshPlaylistsMenu);
     }
 
+
+    /// <summary>
+    /// Scrolls the row an operation has reached into the middle of the list.
+    /// </summary>
+    /// <remarks>
+    /// A long run works its way down a list taller than the pane, and the
+    /// row being cut walks off the bottom of it within a few clips — so
+    /// the one thing worth watching is the one thing not on screen. Centred
+    /// rather than merely brought into view, which would park it against
+    /// whichever edge it came in at and show nothing of what is coming.
+    ///
+    /// Whichever list is up: the rows and the storyboards are two controls
+    /// over the same bookmarks, and only one of them is ever visible.
+    /// </remarks>
+    private void CentreOnStep(Bookmark? step)
+    {
+        if (step is null) return;
+
+        Centre(BookmarkRows, step);
+        Centre(BookmarkTiles, step);
+    }
+
+    private static void Centre(ListView? list, object item)
+    {
+        if (list is null || !list.IsVisible) return;
+
+        // Realises the container, which a virtualised list has not made yet
+        // for a row that is off screen — there is nothing to measure until
+        // it exists.
+        list.ScrollIntoView(item);
+
+        // After the layout that brought it in, or its position is read from
+        // where it was before the scroll.
+        list.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (Scroller(list) is not { } view) return;
+
+            // Virtualised lists scroll by item and measure their viewport in
+            // items; the storyboards, which wrap, scroll by pixel. The same
+            // sum in the wrong units lands the row anywhere but the middle.
+            if (view.CanContentScroll)
+            {
+                var index = list.Items.IndexOf(item);
+                if (index < 0) return;
+
+                view.ScrollToVerticalOffset(index - (view.ViewportHeight - 1) / 2);
+                return;
+            }
+
+            if (list.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement row) return;
+
+            var top = row.TransformToAncestor(view).Transform(new Point(0, 0)).Y;
+            var middle = view.VerticalOffset + top - (view.ViewportHeight - row.ActualHeight) / 2;
+
+            view.ScrollToVerticalOffset(Math.Max(0, Math.Min(middle, view.ScrollableHeight)));
+        }));
+    }
+
+    /// <summary>The scroll viewer a list built for itself.</summary>
+    private static ScrollViewer? Scroller(DependencyObject from)
+    {
+        if (from is ScrollViewer found) return found;
+
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++)
+            if (Scroller(VisualTreeHelper.GetChild(from, i)) is { } view)
+                return view;
+
+        return null;
+    }
 
     /// <summary>
     /// Colours the status bar for the level the ViewModel has just set.
@@ -1626,57 +1701,58 @@ public partial class MainWindow : Window
         // one line has them and the rest do not reads as one odd line rather
         // than as a set of alternatives. It is bracketed in the toolbar for
         // the same reason.
-        var noneActive = _vm.ActiveSuffixText.Length == 0;
-        var noneItem = new MenuItem
-        {
-            Header = ExplainedHeader("[no tag]",
-                "Write output under the source's own name, with no tag added. " +
-                "Saved beside the source that means the same filename, so you will be " +
-                "asked whether to replace it."),
-            Icon = MenuIcon(noneActive ? "check_mark" : "menu-naming_tag"),
-            FontWeight = noneActive ? FontWeights.SemiBold : FontWeights.Normal,
+        var lit = _vm.ActiveSuffixTexts;
 
-            // A choice, so the menu stays open to show it took.
+        suffixMenu.Items.Insert(insertAt++, Section("Tags"));
+
+        // Every tag is a switch, and the name carries whichever are on.
+        // There was briefly a mode here — the list read as a set of
+        // alternatives until a box in Manage tags was ticked, and then as
+        // two lists under two headings. Almost all of the complexity was
+        // the difference between the two rather than the several tags, and
+        // the example line above already says what the name will be.
+        foreach (var entry in _vm.Suffixes)
+        {
+            var on = lit.Contains(entry.Text, StringComparer.OrdinalIgnoreCase);
+            suffixMenu.Items.Insert(insertAt++, TagItem(entry, on));
+        }
+
+    }
+
+    /// <summary>A heading over a run of menu entries.</summary>
+    private MenuItem Section(string text) => new()
+    {
+        Header = text,
+        Style = TryFindResource("MenuSectionHeader") as Style
+    };
+
+    /// <summary>One tag in the Tags menu, as a switch.</summary>
+    private MenuItem TagItem(SuffixEntry entry, bool isActive)
+    {
+        // Bracketed, which is how the tag reads in a filename and how it is
+        // written everywhere else it is named — the tooltip, the toolbar,
+        // the example line above. Bare text here was the one place it was
+        // spelled differently.
+        //
+        // Underscores doubled: a MenuItem header renders through AccessText,
+        // where a single one is an access-key marker, so a tag named my_tag
+        // arrived as "mytag" with the t underlined.
+        var label = $"[{entry.Text.Replace("_", "__")}]";
+
+        var item = new MenuItem
+        {
+            Header = label,
+            Icon = MenuIcon(isActive ? "check_mark" : "menu-naming_tag"),
+            Tag = entry,
+            FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Normal,
+
+            // A switch, so the menu stays open to show it took — and so
+            // two can be thrown without opening it twice.
             StaysOpenOnClick = true
         };
 
-        // Red while it is the active one, as on the toolbar: every other tag
-        // being on is a file gaining a bracket, and this one being on is the
-        // state where output keeps the source's own name — the one worth
-        // noticing before a merge rather than after. Only while active; red on
-        // an entry that is merely available would be warning about a choice
-        // nobody has made.
-        if (noneActive && TryFindResource("StatusError") is Brush danger)
-            noneItem.Foreground = danger;
-        noneItem.Click += (_, _) => _vm?.ClearActiveSuffixCommand.Execute(null);
-        suffixMenu.Items.Insert(insertAt++, noneItem);
-
-        foreach (var entry in _vm.Suffixes)
-        {
-            // Compare against the active text directly. This used to scrape
-            // it out of ActiveSuffixDisplay, which broke the moment that
-            // label's wording changed.
-            var isActive = string.Equals(entry.Text, _vm.ActiveSuffixText,
-                                         StringComparison.OrdinalIgnoreCase);
-            // Bracketed, which is how the tag reads in a filename and how it
-            // is written everywhere else it is named — the tooltip below, the
-            // toolbar, the example line above. Bare text here was the one
-            // place it was spelled differently.
-            //
-            // Underscores doubled: a MenuItem header renders through
-            // AccessText, where a single one is an access-key marker, so a tag
-            // named my_tag arrived as "mytag" with the t underlined.
-            var item = new MenuItem
-            {
-                Header = $"[{entry.Text.Replace("_", "__")}]",
-                Icon = MenuIcon(isActive ? "check_mark" : "menu-naming_tag"),
-                Tag = entry,
-                FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Normal,
-                StaysOpenOnClick = true
-            };
-            item.Click += (_, _) => _vm?.SetActiveSuffixCommand.Execute(entry);
-            suffixMenu.Items.Insert(insertAt++, item);
-        }
+        item.Click += (_, _) => _vm?.ToggleSuffixCommand.Execute(entry);
+        return item;
     }
 
     // ------------------------------------------------------------------

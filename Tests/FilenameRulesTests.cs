@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using MpcHcVideoEditor.Services;
 using Xunit;
 
@@ -52,8 +52,21 @@ public class FilenameRulesTests
     }
 
     [Theory]
-    [InlineData("!")] [InlineData("@")] [InlineData("#")] [InlineData("$")]
-    [InlineData("%")] [InlineData("^")] [InlineData("&")] [InlineData("*")]
+    [InlineData("tom & jerry.mp4", "tom-and-jerry.mp4")]
+    [InlineData("r&b.mp4", "r-and-b.mp4")]
+    [InlineData("take #2.mp4", "take-number-2.mp4")]
+    [InlineData("live @ the pier.mp4", "live-at-the-pier.mp4")]
+    public void Marks_that_are_words_are_spelled_out(string given, string expected)
+    {
+        // Dropped as punctuation, each of these loses a word: "tom-jerry",
+        // "rb", "take-2", "live-the-pier". Spaced on both sides, so they
+        // divide as well as spell.
+        Assert.Equal(expected, FilenameRules.Apply(given));
+    }
+
+    [Theory]
+    [InlineData("!")] [InlineData("$")]
+    [InlineData("%")] [InlineData("^")] [InlineData("*")]
     [InlineData("+")] [InlineData("=")] [InlineData("{")] [InlineData("}")]
     [InlineData("|")] [InlineData(";")] [InlineData("\"")] [InlineData("'")]
     [InlineData("<")] [InlineData(">")] [InlineData(",")] [InlineData("?")]
@@ -200,6 +213,82 @@ public class FilenameRulesTests
         // Guessing which word is the category would produce a name that
         // looks deliberate and is wrong.
         Assert.Equal("one-two-three.mp4", FilenameRules.Apply("one two three.mp4"));
+    }
+
+    /// <summary>A rule of one line each: the condition, and the doing.</summary>
+    private static FilenameVocabulary With(string condition, string doing) =>
+        new()
+        {
+            Rules = new[]
+            {
+                new RenameRule
+                {
+                    Lines = new List<RuleLine>
+                    {
+                        new(condition),
+                        new(doing)
+                    }
+                }
+            }
+        };
+
+    [Fact]
+    public void Apply_to_all_needs_no_word_to_look_for()
+    {
+        // The whole point of it: a rule with no condition to write. Every
+        // other condition names words, so "every file" had to be faked by
+        // naming one that every file happened to contain.
+        var vocab = With(RuleActions.Always, RuleActions.Uppercase);
+
+        Assert.Equal("WEDDING-VOWS.mp4", FilenameRules.Apply("wedding vows.mp4", vocab));
+        Assert.Equal("ANYTHING.mp4", FilenameRules.Apply("anything.mp4", vocab));
+    }
+
+    [Fact]
+    public void Uppercase_and_lowercase_are_the_two_halves_of_one_pair()
+    {
+        // Lowercase is where the cleanup already leaves every name, so it
+        // changes nothing today. It is offered so the list is not missing
+        // half of an obvious pair.
+        Assert.Equal("TAKE-TWO.mp4",
+            FilenameRules.Apply("Take Two.mp4", With(RuleActions.Always, RuleActions.Uppercase)));
+
+        Assert.Equal("take-two.mp4",
+            FilenameRules.Apply("Take Two.mp4", With(RuleActions.Always, RuleActions.Lowercase)));
+    }
+
+    [Fact]
+    public void An_acronym_is_the_initials_of_the_whole_name()
+    {
+        // Of the name, not of each word in turn: the parts are joined with
+        // nothing, where doing it per word would give "b-b-b".
+        var vocab = With(RuleActions.Always, RuleActions.Acronym);
+
+        Assert.Equal("bbb.mp4", FilenameRules.Apply("big buck bunny.mp4", vocab));
+
+        // A first_last pair counts as the two words it is.
+        Assert.Equal("sww.mp4", FilenameRules.Apply("sarah_williams wedding.mp4", vocab));
+    }
+
+    [Fact]
+    public void A_naming_tag_is_not_recased()
+    {
+        // The brackets carry a mark the program writes and reads back. It
+        // is not part of what the file is called.
+        Assert.Equal("WEDDING[done].mp4",
+            FilenameRules.Apply("wedding[done].mp4", With(RuleActions.Always, RuleActions.Uppercase)));
+    }
+
+    [Fact]
+    public void A_casing_rule_still_waits_on_its_condition()
+    {
+        // "apply to all" is the way to say every file. A rule written with
+        // a word in it applies to the files that have the word.
+        var vocab = With(RuleActions.IfFound, RuleActions.Uppercase);
+        vocab.Rules[0].Lines[0].Words = new List<string> { "wedding" };
+
+        Assert.Equal("WEDDING-VOWS.mp4", FilenameRules.Apply("wedding vows.mp4", vocab));
+        Assert.Equal("holiday-clip.mp4", FilenameRules.Apply("holiday clip.mp4", vocab));
     }
 
     [Fact]

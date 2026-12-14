@@ -983,6 +983,29 @@ public class AppSettings
     public string? ActiveSuffixText { get; set; }
 
     /// <summary>
+    /// Every tag switched on.
+    /// </summary>
+    /// <remarks>
+    /// A tag is a switch, and a name carries whichever of them are on —
+    /// none, one, or several. There was briefly a mode for this, with the
+    /// menu reading as a set of alternatives until a box in Manage tags was
+    /// ticked. Nearly all of the complexity was the difference between the
+    /// two modes rather than the several tags, so there is one.
+    ///
+    /// Kept apart from <see cref="ActiveSuffixText"/> rather than replacing
+    /// it. That field is what every older settings file holds, and
+    /// <see cref="ResolveActiveSuffixTexts"/> falls back to it while this
+    /// list is empty — so an upgrade arrives with the tag it was using
+    /// already on, with no migration to run.
+    ///
+    /// Unordered as stored. The order tags appear in a filename is the
+    /// order of <see cref="Suffixes"/>, which is the list the Manage tags
+    /// window lets you drag.
+    /// </remarks>
+    public List<string> ActiveSuffixTexts { get; set; } = new();
+
+
+    /// <summary>
     /// Whether output names carry a naming tag at all.
     /// </summary>
     /// <remarks>
@@ -1014,6 +1037,34 @@ public class AppSettings
     /// for the bracket rather than wrapping this in one; see
     /// <c>MainViewModel.SuffixBracket</c>.
     /// </remarks>
+    /// <summary>
+    /// Every tag a name should carry, in the order they will be written.
+    /// </summary>
+    /// <remarks>
+    /// Read off <see cref="Suffixes"/> rather than off the stored set, so
+    /// the order is the one shown in Manage tags and dragging a tag there
+    /// moves it in every filename after.
+    ///
+    /// An empty set with <see cref="UseNamingTag"/> still on is a file
+    /// written before tags were switches: the single tag it recorded is
+    /// the one that is on.
+    /// </remarks>
+    public IReadOnlyList<string> ResolveActiveSuffixTexts()
+    {
+        if (!UseNamingTag) return Array.Empty<string>();
+
+        if (ActiveSuffixTexts.Count == 0)
+        {
+            var one = ResolveActiveSuffixText();
+            return one.Length == 0 ? Array.Empty<string>() : new[] { one };
+        }
+
+        return Suffixes
+            .Where(s => ActiveSuffixTexts.Contains(s.Text, StringComparer.OrdinalIgnoreCase))
+            .Select(s => s.Text)
+            .ToList();
+    }
+
     public string ResolveActiveSuffixText()
     {
         if (!UseNamingTag) return string.Empty;
@@ -1660,6 +1711,84 @@ public class SettingsService
     /// </summary>
     public string GetActiveSuffixText() => Current.ResolveActiveSuffixText();
 
+    /// <summary>Every tag a name should carry, in Manage tags order.</summary>
+    public IReadOnlyList<string> GetActiveSuffixTexts() => Current.ResolveActiveSuffixTexts();
+
+    /// <summary>
+    /// Turns one tag on or off.
+    /// </summary>
+    /// <remarks>
+    /// Lighting the first one turns tagging back on: asking for a tag by
+    /// name is asking for tags.
+    ///
+    /// The set is seeded from the older single-tag field the first time
+    /// anything is toggled, so switching a second tag on adds to the one
+    /// already in use rather than replacing it.
+    /// </remarks>
+    public void ToggleSuffix(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+
+        var match = Current.Suffixes.FirstOrDefault(s =>
+            string.Equals(s.Text, text, StringComparison.OrdinalIgnoreCase));
+
+        if (match is null) return;
+
+        // What is on now, written down, so the first toggle does not throw
+        // away a tag that was only ever recorded in the old field.
+        if (Current.ActiveSuffixTexts.Count == 0)
+            Current.ActiveSuffixTexts = Current.ResolveActiveSuffixTexts().ToList();
+
+        var lit = Current.ActiveSuffixTexts;
+        var at = lit.FindIndex(t => string.Equals(t, match.Text, StringComparison.OrdinalIgnoreCase));
+
+        if (at >= 0)
+        {
+            lit.RemoveAt(at);
+
+            // The last one off means no tag, said with the flag rather
+            // than with an empty list. An empty list is also what a
+            // settings file written before tags were switches looks like,
+            // and that is read as "use the single tag recorded over
+            // there" — so without this, unticking the last tag put it
+            // straight back on and the tick could not be cleared at all.
+            if (lit.Count == 0) Current.UseNamingTag = false;
+        }
+        else
+        {
+            lit.Add(match.Text);
+            Current.UseNamingTag = true;
+            Current.NameTemplate = Helpers.NameTemplate.WithTag(Current.NameTemplate);
+        }
+
+        Save();
+    }
+
+    /// <summary>
+    /// Names files with this tag and no other.
+    /// </summary>
+    /// <remarks>
+    /// What a single tag's toolbar button does, as against the menu's
+    /// entries, which tick and untick. A button labelled with one tag
+    /// says what the file will be called, so pressing it should make
+    /// that true rather than adding to whatever else is on.
+    /// </remarks>
+    public void UseOnlySuffix(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+
+        var match = Current.Suffixes.FirstOrDefault(s =>
+            string.Equals(s.Text, text, StringComparison.OrdinalIgnoreCase));
+
+        if (match is null) return;
+
+        Current.ActiveSuffixTexts = new List<string> { match.Text };
+        Current.ActiveSuffixText = match.Text;
+        Current.UseNamingTag = true;
+        Current.NameTemplate = Helpers.NameTemplate.WithTag(Current.NameTemplate);
+        Save();
+    }
+
     /// <summary>
     /// Sets the active suffix by text (case-insensitive). The text must
     /// match an existing entry. Returns true if set successfully.
@@ -1668,14 +1797,23 @@ public class SettingsService
     /// Turns tagging back on. Picking a tag by name is an unambiguous request for
     /// that tag, so needing to turn tags on first and then choose one would be a
     /// second step for something already said.
+    ///
+    /// The single-tag field, which <see cref="ActiveSuffixTexts"/> falls back
+    /// to while nothing has been switched on. Nothing in the menu calls this
+    /// now — every tag there is a switch — but a settings file written
+    /// before that is read through it.
     /// </remarks>
     public bool SetActiveSuffix(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return false;
+
         var match = Current.Suffixes.FirstOrDefault(s =>
             string.Equals(s.Text, text, StringComparison.OrdinalIgnoreCase));
+
         if (match == null) return false;
+
         Current.ActiveSuffixText = match.Text;
+        Current.ActiveSuffixTexts = new List<string> { match.Text };
         Current.UseNamingTag = true;
 
         // A tag picked is a tag wanted in the name, so the Output filename
@@ -1686,15 +1824,14 @@ public class SettingsService
     }
 
     /// <summary>
-    /// Stops output names carrying a naming tag.
+    /// Switches every tag off, so output keeps the source's own name.
     /// </summary>
-    /// <remarks>
-    /// The chosen tag is left in place, so turning tagging back on restores it
-    /// rather than the top of the list.
-    /// </remarks>
     public void ClearActiveSuffix()
     {
+        Current.ActiveSuffixTexts.Clear();
+
         if (!Current.UseNamingTag) return;
+
         Current.UseNamingTag = false;
         Save();
     }
