@@ -1,4 +1,4 @@
-namespace MpcHcVideoEditor.Models;
+﻿namespace MpcHcVideoEditor.Models;
 
 /// <summary>
 /// How the last thing said in the status bar went.
@@ -16,6 +16,16 @@ public enum StatusLevel
 
     /// <summary>An operation finished and produced what it said it would.</summary>
     Ok,
+
+    /// <summary>
+    /// Something is under way. The console writes these in the warning
+    /// colour, which here means neither "done" nor "wrong" but "running".
+    /// </summary>
+    /// <remarks>
+    /// The status bar does not flash for it — flashes mark the end of
+    /// something, and this is the middle of it.
+    /// </remarks>
+    Working,
 
     /// <summary>An operation failed.</summary>
     Failed

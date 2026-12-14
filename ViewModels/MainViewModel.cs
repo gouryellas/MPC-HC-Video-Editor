@@ -127,7 +127,52 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </remarks>
     public ConsoleLog Console { get; } = new();
 
-    partial void OnStatusTextChanged(string value) => Console.Add(value, StatusLevel);
+    partial void OnStatusTextChanged(string value)
+    {
+        if (!_echoStatus) return;
+
+        // Plain reporting while something is running is the running
+        // commentary — "Merging…", "Splitting 2/5" — and the log says so
+        // in yellow. A line that already carries a level of its own keeps
+        // it: a failure during an operation is still a failure.
+        var level = StatusLevel == StatusLevel.Normal && IsBusy
+            ? StatusLevel.Working
+            : StatusLevel;
+
+        Console.Add(value, level);
+    }
+
+    /// <summary>Whether the status bar's words are copied into the console.</summary>
+    private bool _echoStatus = true;
+
+    /// <summary>
+    /// Says something on the status bar that the console is writing better
+    /// in its own words.
+    /// </summary>
+    /// <remarks>
+    /// The console mirrors the status bar, which is right for the running
+    /// commentary and wrong where a line is written for the log on purpose:
+    /// "Created clip.mp4" appeared twice, once as the bar's short version
+    /// and once as the log's full one.
+    /// </remarks>
+    private void StatusOnly(string text)
+    {
+        _echoStatus = false;
+        try { StatusText = text; }
+        finally { _echoStatus = true; }
+    }
+
+    /// <summary>
+    /// The log's line for something this program has just written.
+    /// </summary>
+    /// <remarks>
+    /// Named, placed and timed in one sentence. The log keeps every line,
+    /// and a bare "Created clip.mp4" is three questions short of useful an
+    /// hour later — which folder, and how long did that take.
+    /// </remarks>
+    private void LogCreated(string what, string folder) =>
+        Console.Add($"Created \"{what}\" in the folder \"{folder}\" in {Job.TookDisplay}",
+                    StatusLevel.Ok);
 
     /// <summary>Whether the console log is shown under the status bar.</summary>
     public bool ShowConsoleLog
@@ -4111,8 +4156,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private void BeginNewBookmark()
     {
-        var (current, _) = _mpc.GetPlaybackPosition();
-        if (current > 0) Session.CurrentTimeSeconds = current;
+        var (current, duration) = _mpc.GetPlaybackPosition();
+
+        // The duration is what says the player answered at all: a failed
+        // read comes back (0, 0), while a video sitting at its first frame
+        // comes back (0, length). Judging by the position alone, those two
+        // looked the same — so a mark at the very start kept whatever the
+        // last poll had seen and landed wherever the video was before.
+        if (duration > 0 || current > 0) Session.CurrentTimeSeconds = current;
 
         // A cut starting at exactly 0 is almost always the player reporting
         // position before playback has really begun, and ffmpeg's seek at 0 is
@@ -4160,8 +4211,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </remarks>
     private void FinalizeBookmark(Bookmark incomplete)
     {
-        var (current, _) = _mpc.GetPlaybackPosition();
-        if (current > 0) Session.CurrentTimeSeconds = current;
+        var (current, duration) = _mpc.GetPlaybackPosition();
+
+        // The duration is what says the player answered at all: a failed
+        // read comes back (0, 0), while a video sitting at its first frame
+        // comes back (0, length). Judging by the position alone, those two
+        // looked the same — so a mark at the very start kept whatever the
+        // last poll had seen and landed wherever the video was before.
+        if (duration > 0 || current > 0) Session.CurrentTimeSeconds = current;
         var closing = Session.CurrentTimeSeconds;
 
         // A close at or before the open is not a cut, and it is not fudged
@@ -4524,6 +4581,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
             SaveBookmarks();
             Session.NotifyDurationChanged();
             StatusText = $"Removed the closing mark {removedEnd} — bookmark {last.Index} is open again";
+
+            // Said over the player as well. Undo is on the overlay now, and
+            // the status bar it used to report to is behind the video at
+            // the moment it is pressed.
+            _toast.Show($"Bookmark {last.Index} reopened", $"Closing mark {removedEnd} removed", "↶");
             return;
         }
 
@@ -4545,6 +4607,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             Session.NotifyDurationChanged();
             StatusText = $"Removed bookmark {removedStart} — bookmark file deleted";
+            _toast.Show($"Bookmark {removedIndex} removed", $"{removedStart} — none left", "↶");
             return;
         }
 
@@ -4552,6 +4615,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         SaveBookmarks();
         Session.NotifyDurationChanged();
         StatusText = $"Removed the opening mark {removedStart} (bookmark {removedIndex})";
+        _toast.Show($"Bookmark {removedIndex} removed", removedStart, "↶");
     }
 
     // ------------------------------------------------------------------
@@ -5233,7 +5297,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </remarks>
     private static Window? DialogOwner =>
         Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive)
-        ?? Application.Current?.MainWindow;
+        // The editor itself, by type. Application.Current.MainWindow is
+        // never assigned in this program, so with the player in front and
+        // none of our windows active this fell through to null — and a
+        // dialog with no owner is a dialog nothing keeps in front.
+        ?? Editor();
 
     /// <summary>
     /// Pushes the background picture at the window that draws it.
@@ -6186,28 +6254,29 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private async Task MergeArbitraryFilesAsync()
     {
-        var ofd = new OpenFileDialog
-        {
-            Filter = "Video Files|*.mp4;*.mkv;*.avi;*.mov;*.wmv;*.webm|All Files|*.*",
-            Multiselect = true,
-            Title = "Select 2+ videos to merge"
-        };
-        if (ofd.ShowDialog() != true) return;
+        // Picked in order. The merge joins them in the order it is given
+        // them, and the plain dialog's array is the shell's selection set
+        // — sorted by whatever the folder is sorted by, not by the clicks.
+        // See OrderedOpenDialog, and the tip that numbers them as they go.
+        var picked = PickVideosInOrder();
+        if (picked is null) return;
 
-        if (ofd.FileNames.Length < 2)
+        if (picked.Count < 2)
         {
             Notify("Select at least 2 files.", "Merge",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
+        var chosen = picked.ToArray();
+
         // The Save to folder, like every other output. Only with nothing
         // loaded and nothing picked is there no such folder, and then the
         // first file's own folder stands in.
         var saveTo = ResolveSaveToDirectory();
-        var basePath = GetUniqueOutputPath(ofd.FileNames[0], ".mp4",
+        var basePath = GetUniqueOutputPath(chosen[0], ".mp4",
             outputDirectory: string.IsNullOrWhiteSpace(saveTo)
-                ? Path.GetDirectoryName(ofd.FileNames[0])
+                ? Path.GetDirectoryName(chosen[0])
                 : saveTo);
         // Single output: reset so a previous batch cannot carry its
         // "apply to all" decision into this prompt.
@@ -6215,16 +6284,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var outPath = await ResolveOutputPathAsync(basePath);
         if (outPath == null) return;
 
-        var fileCount = ofd.FileNames.Length;
+        var fileCount = chosen.Length;
         var outName = Path.GetFileName(outPath);
 
         IsBusy = true; ProgressPercent = 0; StatusText = "Merging…";
         Job.Begin("Merging files", fileCount);
-        Job.SetFile(0, Path.GetFileName(ofd.FileNames[0]));
+        Job.SetFile(0, Path.GetFileName(chosen[0]));
 
         // After Job.Begin, so the handler watching IsRunning cannot see the
         // list go up and the panel still down and clear it again.
-        BeginMergeList(ofd.FileNames);
+        BeginMergeList(chosen);
 
         // Not awaited: the merge should not wait on pictures it does not need.
         // Faulted rather than discarded, for the reason JobProgress.Complete
@@ -6260,9 +6329,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 // really is both.
                 MarkMergeStep(p.Current);
             });
-            await _ffmpeg.ConcatFilesAsync(ofd.FileNames, outPath, progress);
+            await _ffmpeg.ConcatFilesAsync(chosen, outPath, progress);
 
-            StatusText = $"Merged {fileCount} files → {outName}";
+            // Said as the bookmark merge says it: the bar keeps its short
+            // version, the log gets the full one in green with the folder
+            // and how long it took.
+            StatusOnly($"Merged {fileCount} files → {outName}");
+            LogCreated(outName, Path.GetDirectoryName(outPath) ?? "");
+
             completed = true;
         }
         catch (Exception ex) { StatusText = "Merge failed"; ShowError(ex.Message, "Merge failed"); }
@@ -6287,7 +6361,68 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             Job.Complete($"Merged {fileCount} files into", outName,
                          summary: $"{fileCount} files · {Bookmark.FormatTime(madeDuration)} · {madeMb:0.#} MB");
+
+            // The inputs, offered for cleanup like every other operation's.
+            // This path was the one that never asked — and it is the one
+            // where the originals are most likely to be unwanted, since the
+            // whole point of it is to replace a handful of files with one.
+            //
+            // No bookmarks: these files were picked from a folder, not cut
+            // from the loaded video, so the session's CSV has nothing to do
+            // with them.
+            await RunPostOperationCleanup(chosen.ToList(),
+                                          includeBookmarks: false,
+                                          justWrote: outPath);
         }
+    }
+
+    /// <summary>
+    /// Asks for videos, and keeps the order they were clicked in.
+    /// </summary>
+    /// <remarks>
+    /// Null for a cancel. The tip beside the dialog numbers them as they
+    /// are picked, so the order is something the user chose rather than
+    /// something they find out about afterwards.
+    ///
+    /// Falls back to the ordinary dialog where the shell's own cannot be
+    /// driven — an old Windows, or a shell extension in the way. The
+    /// merge still works there; the order is just the one the dialog
+    /// happens to give.
+    /// </remarks>
+    private IReadOnlyList<string>? PickVideosInOrder()
+    {
+        const string filter = "Video Files|*.mp4;*.mkv;*.avi;*.mov;*.wmv;*.webm|All Files|*.*";
+        const string title = "Select 2+ videos \u2014 Ctrl+click them in the order to join them";
+
+        var owner = DialogOwner is null
+            ? IntPtr.Zero
+            : new System.Windows.Interop.WindowInteropHelper(DialogOwner).Handle;
+
+        Views.SelectionOrderTip? tip = null;
+
+        try
+        {
+            tip = Views.SelectionOrderTip.Open();
+
+            var ordered = OrderedOpenDialog.Show(owner, title, filter,
+                                                 files => tip!.Show(files));
+
+            // Null means the shell dialog could not be driven at all.
+            if (ordered is not null) return ordered.Count == 0 ? null : ordered;
+        }
+        finally
+        {
+            tip?.Close();
+        }
+
+        var ofd = new OpenFileDialog
+        {
+            Filter = filter,
+            Multiselect = true,
+            Title = "Select 2+ videos to merge"
+        };
+
+        return ofd.ShowDialog() == true ? ofd.FileNames : null;
     }
 
     /// <summary>
@@ -6510,8 +6645,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             });
             await _ffmpeg.MergeBookmarksAsync(Session.VideoPath, outPath, toMerge, progress, default, format);
 
-            StatusText = $"Created {Path.GetFileName(outPath)}";
-            Console.AddFile("Created", outPath);
+            StatusOnly($"Created {Path.GetFileName(outPath)}");
+            LogCreated(Path.GetFileName(outPath), Path.GetDirectoryName(outPath) ?? "");
 
             // The app now checks what it produced against what was asked for,
             // and separately whether the audio and video tracks inside it
@@ -6645,7 +6780,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 written++;
             }
             StatusText = $"Created {written} clip(s) in {outDir}";
-            Console.AddFile("Created clips in", outDir);
+            Console.Add($"Created {written} clip(s) in the folder \"{outDir}\" in {Job.TookDisplay}",
+                        StatusLevel.Ok);
 
             // A run in which every clip was canceled wrote nothing, so there
             // is nothing the originals are redundant to.
@@ -6804,8 +6940,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             await _ffmpeg.MergeBookmarksAsync(Session.VideoPath, outPath, new[] { bookmark }, progress, default, format);
 
             ProgressPercent = 100;
-            StatusText = $"Created clip → {outPath}";
-            Console.AddFile("Created", outPath);
+            StatusOnly($"Created clip → {Path.GetFileName(outPath)}");
+            LogCreated(Path.GetFileName(outPath), Path.GetDirectoryName(outPath) ?? "");
             succeeded = true;
 
             // The row's button becomes a check mark. Set here rather than
@@ -7576,9 +7712,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
 
         if (deleted.Count > 0)
-            StatusText = deleted.Count == 1
+        {
+            StatusOnly(deleted.Count == 1
                 ? DeletedNote(Path.GetFileName(deleted[0]))
-                : DeletedNote($"{deleted.Count} file(s)");
+                : DeletedNote($"{deleted.Count} file(s)"));
+
+            LogDeleted(deleted);
+        }
 
         if (failed.Count > 0)
             MessageBox.Show(string.Join("\n", failed), "Delete after operation",
@@ -7603,6 +7743,34 @@ public partial class MainViewModel : ObservableObject, IDisposable
             : (count == 1 ? "It will be deleted permanently and cannot be recovered."
                           : "They will be deleted permanently and cannot be recovered.");
 
+    /// <summary>
+    /// The log's line for files that have just gone.
+    /// </summary>
+    /// <remarks>
+    /// Red, like a failure, because red in this log means "something is
+    /// not there any more" as much as it means "something went wrong" —
+    /// and a deletion is the line somebody scrolls back looking for.
+    ///
+    /// Named and placed: which files, and the folder they left. A count on
+    /// its own is the one thing that cannot be checked afterwards.
+    /// </remarks>
+    private void LogDeleted(List<string> gone)
+    {
+        if (gone.Count == 0) return;
+
+        var names = gone.Select(p => $"\"{Path.GetFileName(p)}\"").ToList();
+
+        var listed = names.Count == 1
+            ? names[0]
+            : string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1];
+
+        var folder = Path.GetDirectoryName(gone[0]) ?? "";
+        var where = _settings.Current.DeleteToRecycleBin ? "the recycling bin" : "nowhere — deleted outright";
+
+        Console.Add($"Moved ({gone.Count}) file(s), {listed} to {where} from \"{folder}\"",
+                    StatusLevel.Failed);
+    }
+
     /// <summary>Past-tense counterpart of <see cref="DeletionNote"/>, for the status bar.</summary>
     private string DeletedNote(string what) =>
         _settings.Current.DeleteToRecycleBin
@@ -7610,9 +7778,48 @@ public partial class MainViewModel : ObservableObject, IDisposable
             : $"Permanently deleted {what}";
 
     /// <summary>Yes/No prompt that defaults to No, so Enter can never delete.</summary>
-    private static bool Confirm(string prompt, string caption) =>
-        MessageBox.Show(prompt, caption, MessageBoxButton.YesNo,
-                        MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+    /// <summary>
+    /// Asks a yes/no question, over whatever is on screen.
+    /// </summary>
+    /// <remarks>
+    /// This is the "delete the originals?" prompt, and it is asked at the
+    /// end of an operation — by which time the user is usually back in a
+    /// fullscreen player, which is topmost. An unowned message box went up
+    /// behind it: the program sat waiting on an answer to a question
+    /// nobody could see, and looked hung.
+    ///
+    /// Three things fix that, and all three are needed. The editor is
+    /// raised, so the question belongs to a window that is up. The box is
+    /// given that window as its owner, so Windows keeps it in front of it.
+    /// And the owner is made topmost for as long as the box is open, since
+    /// owning a window only puts the box above <em>it</em> — not above the
+    /// player sitting above them both.
+    /// </remarks>
+    private static bool Confirm(string prompt, string caption)
+    {
+        var owner = DialogOwner;
+
+        Editor()?.RaiseToFront();
+
+        var wasTopmost = owner?.Topmost ?? false;
+        if (owner is not null) owner.Topmost = true;
+
+        try
+        {
+            return (owner is null
+                ? MessageBox.Show(prompt, caption, MessageBoxButton.YesNo,
+                                  MessageBoxImage.Question, MessageBoxResult.No)
+                : MessageBox.Show(owner, prompt, caption, MessageBoxButton.YesNo,
+                                  MessageBoxImage.Question, MessageBoxResult.No))
+                   == MessageBoxResult.Yes;
+        }
+        finally
+        {
+            // Back to what it was. Left on, the editor would sit above the
+            // player for the rest of the session.
+            if (owner is not null) owner.Topmost = wasTopmost;
+        }
+    }
 
     /// <summary>
     /// Recycles one file, waiting for it to be released first.
@@ -7683,9 +7890,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         int deleted = deletedPaths.Count;
 
-        StatusText = failed.Count == 0
+        StatusOnly(failed.Count == 0
             ? DeletedNote($"{deleted} original image(s)")
-            : $"Deleted {deleted}, could not delete {failed.Count}";
+            : $"Deleted {deleted}, could not delete {failed.Count}");
+
+        LogDeleted(deletedPaths);
 
         if (failed.Count > 0)
             MessageBox.Show(string.Join("\n", failed), "Delete originals",
@@ -8081,8 +8290,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             summary = $"Removed {Bookmark.FormatTime(removed)} of silence in {gaps} place(s) · " +
                       $"{Bookmark.FormatTime(kept)} left";
 
-            StatusText = $"Created {Path.GetFileName(outPath)}";
-            Console.AddFile("Created", outPath);
+            StatusOnly($"Created {Path.GetFileName(outPath)}");
+            LogCreated(Path.GetFileName(outPath), Path.GetDirectoryName(outPath) ?? "");
             _toast.Show("Silences removed", summary, "🎬");
             succeeded = true;
         }

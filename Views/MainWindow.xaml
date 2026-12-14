@@ -515,10 +515,12 @@
              the pencil that opens the bookmark CSV, the folder that shows the
              video in Explorer.
 
-             Visibility follows IsEnabled, which the bound command's CanExecute
-             already drives, so "only shown when there is something to act on"
-             and "only clickable when there is something to act on" cannot
-             drift apart — there is one answer and the command owns it. -->
+             Shown always, and greyed while the bound command cannot run —
+             which its own CanExecute decides, so "looks unavailable" and "is
+             unavailable" cannot drift apart: there is one answer and the
+             command owns it. These used to vanish instead, which left a
+             heading with nothing beside it and no sign anything was ever
+             there. -->
         <Style x:Key="HeaderIcon" TargetType="Button">
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Margin" Value="8,0,0,0"/>
@@ -545,8 +547,14 @@
                 </Setter.Value>
             </Setter>
             <Style.Triggers>
+                <!-- Greyed where it used to disappear. A heading that has a
+                     button sometimes and none at other times is a panel
+                     whose rows change height and whose icons move; greyed
+                     in place says the same thing — there is nothing to act
+                     on yet — while leaving the panel still. -->
                 <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Setter Property="Opacity" Value="0.35"/>
+                    <Setter Property="Cursor" Value="Arrow"/>
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -936,7 +944,7 @@
             <MenuItem x:Name="FileMenu" Header="File">
                 <MenuItem Header="Open…" Command="{Binding OpenFileCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-folder_open.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -957,7 +965,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-folder.png"/>
                     </MenuItem.Icon>
                     <!-- The two ways to answer "where does this write": a
@@ -966,7 +974,7 @@
                          a folder was picked. -->
                     <MenuItem Header="Choose a folder…" Command="{Binding SetSaveToFolderCommand}">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource MenuIcon}"
+                            <Image Style="{DynamicResource MenuIcon}"
                                    Source="pack://application:,,,/Assets/icons/icon-menu-folder_open.png"/>
                         </MenuItem.Icon>
                     </MenuItem>
@@ -1000,13 +1008,13 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-quick_save.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Add quick save shortcut…" Command="{Binding AddQuickSaveShortcutCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-plus.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1024,19 +1032,19 @@
                 <MenuItem Header="Program" Style="{StaticResource MenuSectionHeader}"/>
                 <MenuItem Header="Settings…" Command="{Binding OpenSettingsCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-settings.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Reset everything…" Command="{Binding ResetEverythingCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Exit" Click="Exit_Click">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-x.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1077,7 +1085,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-undo.png"/>
                     </MenuItem.Icon>
                     <MenuItem.ItemContainerStyle>
@@ -1091,7 +1099,7 @@
                 <MenuItem Header="{Binding RedoEditHeader}" Command="{Binding RedoEditCommand}"
                           InputGestureText="Ctrl+Y">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-redo.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1127,13 +1135,13 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-merge.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Split selected / all" Command="{Binding SplitSelectedCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-split.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1142,13 +1150,13 @@
                      for one and with no cuts it offers the whole video. -->
                 <MenuItem Header="Crop…" Command="{Binding CropSelectedCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-crop.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Convert files to MP4…" Command="{Binding ConvertFilesCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-convert_video.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1165,7 +1173,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-compression.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1182,7 +1190,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-water_mark.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1199,7 +1207,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-remove_silence.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1222,7 +1230,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-strip_audio.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1244,7 +1252,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-find_duplicates.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1261,7 +1269,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-folder.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1278,7 +1286,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-rename.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1295,7 +1303,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-strip_metadata.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1303,7 +1311,7 @@
                 <MenuItem Header="Images" Style="{StaticResource MenuSectionHeader}"/>
                 <MenuItem Header="Save the frame on screen…" Command="{Binding SaveCurrentFrameCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-safe_frame.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1312,13 +1320,13 @@
                      and with nothing loaded it asks for one. -->
                 <MenuItem Header="Save thumbnails…" Command="{Binding SaveThumbnailsCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-save_thumbnails.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Export bookmarks as GIF / WebP…" Command="{Binding ExportAnimationCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-gif_webp.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1326,48 +1334,48 @@
                      single gesture rather than a menu click then a dialog. -->
                 <MenuItem Header="Image conversion">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-convert_images.png"/>
                     </MenuItem.Icon>
                     <MenuItem Header="To PNG…" Command="{Binding ConvertImagesCommand}" CommandParameter="png">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource MenuIcon}"
+                            <Image Style="{DynamicResource MenuIcon}"
                                    Source="pack://application:,,,/Assets/icons/icon-convert_images.png"/>
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem Header="To JPG…" Command="{Binding ConvertImagesCommand}" CommandParameter="jpg">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource MenuIcon}"
+                            <Image Style="{DynamicResource MenuIcon}"
                                    Source="pack://application:,,,/Assets/icons/icon-convert_images.png"/>
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem Header="To JPEG…" Command="{Binding ConvertImagesCommand}" CommandParameter="jpeg">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource MenuIcon}"
+                            <Image Style="{DynamicResource MenuIcon}"
                                    Source="pack://application:,,,/Assets/icons/icon-convert_images.png"/>
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem Header="To BMP…" Command="{Binding ConvertImagesCommand}" CommandParameter="bmp">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource MenuIcon}"
+                            <Image Style="{DynamicResource MenuIcon}"
                                    Source="pack://application:,,,/Assets/icons/icon-convert_images.png"/>
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem Header="To GIF…" Command="{Binding ConvertImagesCommand}" CommandParameter="gif">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource MenuIcon}"
+                            <Image Style="{DynamicResource MenuIcon}"
                                    Source="pack://application:,,,/Assets/icons/icon-convert_images.png"/>
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem Header="To TIFF…" Command="{Binding ConvertImagesCommand}" CommandParameter="tiff">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource MenuIcon}"
+                            <Image Style="{DynamicResource MenuIcon}"
                                    Source="pack://application:,,,/Assets/icons/icon-convert_images.png"/>
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem Header="To ICO…"  Command="{Binding ConvertImagesCommand}" CommandParameter="ico">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource MenuIcon}"
+                            <Image Style="{DynamicResource MenuIcon}"
                                    Source="pack://application:,,,/Assets/icons/icon-convert_images.png"/>
                         </MenuItem.Icon>
                     </MenuItem>
@@ -1380,7 +1388,7 @@
                      that opens says the rest. -->
                 <MenuItem Header="Resize images…" Command="{Binding ResizeImagesCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-resize_images.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1389,7 +1397,7 @@
                      in the menu. -->
                 <MenuItem Header="Rotate images…" Command="{Binding RotateImagesCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-rotate.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1406,13 +1414,13 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-sort_images.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Image info…" Command="{Binding ShowImageInfoCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-image_info.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1425,19 +1433,19 @@
                 <MenuItem Header="Clip effects" Style="{StaticResource MenuSectionHeader}"/>
                 <MenuItem Header="Flip" Command="{Binding ToggleFlipCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-flip.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Rotate" Command="{Binding RotateSelectedCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-rotate.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Mute" Command="{Binding ToggleMuteCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-mute.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1446,19 +1454,19 @@
                      is already in takes the fades off. -->
                 <MenuItem Header="Fade" Command="{Binding ToggleFadeCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-fade.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Fade in" Command="{Binding FadeInCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-fade_in.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Fade out" Command="{Binding FadeOutCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-fade_out.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1478,7 +1486,7 @@
                 <MenuItem Header="Set" Style="{StaticResource MenuSectionHeader}"/>
                 <MenuItem Header="Change keybind…" Command="{Binding SetTimestampHotkeyCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-hotkey.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1486,7 +1494,7 @@
                      Settings rather than in this menu. -->
                 <MenuItem Header="Change other keybindings" Command="{Binding OpenKeybindingsCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-hotkey.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1530,13 +1538,13 @@
                 <MenuItem Header="Time" Style="{StaticResource MenuSectionHeader}"/>
                 <MenuItem Header="{Binding SetTimestampMenuLabel}" Command="{Binding SetTimestampCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-set_timestamp.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Enter time / range…" Command="{Binding EnterTimeManualCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-enter_time.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1553,7 +1561,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-split_time.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1571,7 +1579,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-re_order.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1590,7 +1598,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-edit_bookmarks.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1607,7 +1615,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-export_bookmarks.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1624,7 +1632,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-export_as_chapters.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1641,45 +1649,45 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-import_bookmarks.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Delete" Style="{StaticResource MenuSectionHeader}"/>
                 <MenuItem Header="Undo last bookmark" Command="{Binding UndoLastBookmarkCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-undo_timestamp.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Delete bookmarks" Command="{Binding DeleteBookmarksCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-x.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Remove selected bookmarks" Command="{Binding DeleteSelectedCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-remove.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Play" Style="{StaticResource MenuSectionHeader}"/>
                 <MenuItem Header="Play all bookmarks" Command="{Binding PlayAllCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-play_all.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Play selected bookmarks" Command="{Binding PlaySelectedCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-play_selected.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="{Binding SelectAllMenuHeader}" Command="{Binding ToggleSelectAllCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-select_all.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1697,7 +1705,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-detect_cuts.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1748,33 +1756,33 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-folder.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Manage" Style="{StaticResource MenuSectionHeader}"/>
                 <MenuItem Header="Load playlist…" Click="LoadPlaylist_Click">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-folder_open.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Unload playlist" Click="ClearLoadedPlaylist_Click"
                           IsEnabled="{Binding HasLoadedPlaylist}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-x.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Create playlist…" Click="NewPlaylist_Click">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-plus.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="{Binding AddToPlaylistMenuLabel}" Command="{Binding AddCurrentToPlaylistCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-plus.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1789,7 +1797,7 @@
                 <MenuItem x:Name="AddClipsToPlaylistMenu"
                           Header="Add selected clips to">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-to_playlist.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1808,7 +1816,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1833,7 +1841,7 @@
                      once already. -->
                 <MenuItem Header="Clear" Click="ClearRecentList_Click" x:Name="RecentClearItem" IsEnabled="False">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-remove.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1848,13 +1856,13 @@
                 <Separator x:Name="ShortcutsMenuStartSeparator"/>
                 <MenuItem Header="Add shortcut…" Command="{Binding AddShortcutCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-plus.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Manage shortcuts…" Command="{Binding ManageShortcutsCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-edit_bookmarks.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1878,19 +1886,19 @@
                 <MenuItem Header="Toolbar" Style="{StaticResource MenuSectionHeader}"/>
                 <MenuItem Header="Customize toolbar…" Command="{Binding CustomizeToolbarCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-settings.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Change button colors…" Command="{Binding ChangeButtonColorsCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Reset toolbar" Command="{Binding ResetToolbarOrderCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1912,19 +1920,19 @@
                 <MenuItem Header="Seekbar" Style="{StaticResource MenuSectionHeader}"/>
                 <MenuItem Header="Customize seekbar…" Command="{Binding CustomizeSeekbarCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-settings.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Change seekbar colors…" Command="{Binding ChangeSeekbarColorsCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Reset seekbar" Command="{Binding ResetSeekbarCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1932,13 +1940,13 @@
                 <MenuItem Header="Personalization" Style="{StaticResource MenuSectionHeader}"/>
                 <MenuItem Header="Customize background…" Command="{Binding ChangeBackgroundPictureCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Reset background" Command="{Binding ResetBackgroundPictureCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1946,19 +1954,19 @@
                 <MenuItem Header="Status bar" Style="{StaticResource MenuSectionHeader}"/>
                 <MenuItem Header="Customize status bar…" Command="{Binding CustomizeStatusbarCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-customize_bars.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Change status bar colors…" Command="{Binding ChangeStatusbarColorsCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Reset status bar" Command="{Binding ResetStatusbarCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -1966,19 +1974,19 @@
                 <MenuItem Header="Console" Style="{StaticResource MenuSectionHeader}"/>
                 <MenuItem Header="Customize console…" Command="{Binding CustomizeConsoleCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-customize_bars.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Change console colors…" Command="{Binding ChangeConsoleColorsCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Reset console" Command="{Binding ResetConsoleCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -2018,13 +2026,13 @@
                      when what it does is switch the rest of them off. -->
                 <MenuItem Header="Clear all tags" Command="{Binding ClearActiveSuffixCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-x.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Manage tags…" Command="{Binding ManageSuffixesCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-naming_tag.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -2062,35 +2070,35 @@
                 <MenuItem Header="List" IsCheckable="True"
                           IsChecked="{Binding CutsAsList, Mode=TwoWay}" StaysOpenOnClick="True">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-list_view.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Slides" IsCheckable="True"
                           IsChecked="{Binding LayoutIsCards, Mode=TwoWay}" StaysOpenOnClick="True">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-slides_view.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Compact" IsCheckable="True"
                           IsChecked="{Binding LayoutIsContactSheet, Mode=TwoWay}" StaysOpenOnClick="True">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-compact_view.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Film" IsCheckable="True"
                           IsChecked="{Binding LayoutIsDetail, Mode=TwoWay}" StaysOpenOnClick="True">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-film_view.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Detailed" IsCheckable="True"
                           IsChecked="{Binding LayoutIsFilmstrip, Mode=TwoWay}" StaysOpenOnClick="True">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-detailed_view.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -2108,23 +2116,23 @@
                 <MenuItem Header="{Binding HideToolbarHeader}"
                           Command="{Binding ToggleToolbarCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource ToolbarEye}"/>
+                        <Image Style="{DynamicResource ToolbarEye}"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="{Binding HideSeekbarHeader}"
                           Command="{Binding ToggleSeekbarCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource SeekbarEye}"/>
+                        <Image Style="{DynamicResource SeekbarEye}"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="{Binding HideStatusbarHeader}" Command="{Binding ToggleStatusbarCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource StatusbarEye}"/>
+                        <Image Style="{DynamicResource StatusbarEye}"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="{Binding ConsoleLogHeader}" Command="{Binding ToggleConsoleLogCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource ConsoleEye}"/>
+                        <Image Style="{DynamicResource ConsoleEye}"/>
                     </MenuItem.Icon>
                 </MenuItem>
             </MenuItem>
@@ -2133,19 +2141,19 @@
                 <MenuItem Header="Program" Style="{StaticResource MenuSectionHeader}"/>
                 <MenuItem Header="About…" Command="{Binding ShowAboutCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-letter_i.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Check for updates" Command="{Binding CheckForUpdatesCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Licenses" Command="{Binding ShowLicensesCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-license.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -2162,7 +2170,7 @@
                         </StackPanel>
                     </MenuItem.Header>
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-letter_i.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -2171,13 +2179,13 @@
                 <MenuItem Header="GitHub repository" Command="{Binding OpenRepositoryCommand}"
                           ToolTip="https://github.com/gouryellas/MPC-HC-Video-Editor">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-github_logo.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Report an issue" Command="{Binding OpenIssuesCommand}">
                     <MenuItem.Icon>
-                        <Image Style="{StaticResource MenuIcon}"
+                        <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-report_bug.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
@@ -2238,24 +2246,24 @@
                     </ContextMenu.Resources>
                     <MenuItem Header="Customize console…" Command="{Binding CustomizeConsoleCommand}">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource MenuIcon}"
+                            <Image Style="{DynamicResource MenuIcon}"
                                    Source="pack://application:,,,/Assets/icons/icon-menu-customize_bars.png"/>
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem Header="Change console colors…" Command="{Binding ChangeConsoleColorsCommand}">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource MenuIcon}"
+                            <Image Style="{DynamicResource MenuIcon}"
                                    Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem Header="{Binding ConsoleLogHeader}" Command="{Binding ToggleConsoleLogCommand}">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource ConsoleEye}"/>
+                            <Image Style="{DynamicResource ConsoleEye}"/>
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem Header="Reset console" Command="{Binding ResetConsoleCommand}">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource MenuIcon}"
+                            <Image Style="{DynamicResource MenuIcon}"
                                    Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
                         </MenuItem.Icon>
                     </MenuItem>
@@ -2320,6 +2328,9 @@
                                                     <DataTrigger Binding="{Binding Level}" Value="Ok">
                                                         <Setter Property="Foreground" Value="{DynamicResource StatusOk}"/>
                                                     </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Level}" Value="Working">
+                                                        <Setter Property="Foreground" Value="{DynamicResource ValueYellow}"/>
+                                                    </DataTrigger>
                                                     <DataTrigger Binding="{Binding Level}" Value="Failed">
                                                         <Setter Property="Foreground" Value="{DynamicResource StatusError}"/>
                                                     </DataTrigger>
@@ -2349,24 +2360,24 @@
                     <MenuItem Header="Status bar" Style="{StaticResource MenuSectionHeader}"/>
                     <MenuItem Header="Customize status bar…" Command="{Binding CustomizeStatusbarCommand}">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource MenuIcon}"
+                            <Image Style="{DynamicResource MenuIcon}"
                                    Source="pack://application:,,,/Assets/icons/icon-menu-customize_bars.png"/>
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem Header="Change status bar colors…" Command="{Binding ChangeStatusbarColorsCommand}">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource MenuIcon}"
+                            <Image Style="{DynamicResource MenuIcon}"
                                    Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem Header="{Binding HideStatusbarHeader}" Command="{Binding ToggleStatusbarCommand}">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource StatusbarEye}"/>
+                            <Image Style="{DynamicResource StatusbarEye}"/>
                         </MenuItem.Icon>
                     </MenuItem>
                     <MenuItem Header="Reset status bar" Command="{Binding ResetStatusbarCommand}">
                         <MenuItem.Icon>
-                            <Image Style="{StaticResource MenuIcon}"
+                            <Image Style="{DynamicResource MenuIcon}"
                                    Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
                         </MenuItem.Icon>
                     </MenuItem>
@@ -2532,25 +2543,25 @@
                         </ContextMenu.Resources>
                         <MenuItem Header="Customize toolbar…" Command="{Binding CustomizeToolbarCommand}">
                             <MenuItem.Icon>
-                                <Image Style="{StaticResource MenuIcon}"
+                                <Image Style="{DynamicResource MenuIcon}"
                                        Source="pack://application:,,,/Assets/icons/icon-settings.png"/>
                             </MenuItem.Icon>
                         </MenuItem>
                         <MenuItem Header="Change button colors…" Command="{Binding ChangeButtonColorsCommand}">
                             <MenuItem.Icon>
-                                <Image Style="{StaticResource MenuIcon}"
+                                <Image Style="{DynamicResource MenuIcon}"
                                        Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
                             </MenuItem.Icon>
                         </MenuItem>
                         <MenuItem Header="{Binding HideToolbarHeader}"
                                   Command="{Binding ToggleToolbarCommand}">
                             <MenuItem.Icon>
-                                <Image Style="{StaticResource ToolbarEye}"/>
+                                <Image Style="{DynamicResource ToolbarEye}"/>
                             </MenuItem.Icon>
                         </MenuItem>
                         <MenuItem Header="Reset toolbar" Command="{Binding ResetToolbarOrderCommand}">
                             <MenuItem.Icon>
-                                <Image Style="{StaticResource MenuIcon}"
+                                <Image Style="{DynamicResource MenuIcon}"
                                        Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
                             </MenuItem.Icon>
                         </MenuItem>
@@ -2732,32 +2743,32 @@
                                  read cold instead. -->
                             <MenuItem Header="Customize seekbar…" Command="{Binding CustomizeSeekbarCommand}">
                                 <MenuItem.Icon>
-                                    <Image Style="{StaticResource MenuIcon}"
+                                    <Image Style="{DynamicResource MenuIcon}"
                                            Source="pack://application:,,,/Assets/icons/icon-settings.png"/>
                                 </MenuItem.Icon>
                             </MenuItem>
                             <MenuItem Header="Change seekbar colors…" Command="{Binding ChangeSeekbarColorsCommand}">
                                 <MenuItem.Icon>
-                                    <Image Style="{StaticResource MenuIcon}"
+                                    <Image Style="{DynamicResource MenuIcon}"
                                            Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
                                 </MenuItem.Icon>
                             </MenuItem>
                             <MenuItem Header="{Binding HideSeekbarHeader}"
                                       Command="{Binding ToggleSeekbarCommand}">
                                 <MenuItem.Icon>
-                                    <Image Style="{StaticResource SeekbarEye}"/>
+                                    <Image Style="{DynamicResource SeekbarEye}"/>
                                 </MenuItem.Icon>
                             </MenuItem>
                             <MenuItem Header="Reset seekbar" Command="{Binding ResetSeekbarCommand}">
                                 <MenuItem.Icon>
-                                    <Image Style="{StaticResource MenuIcon}"
+                                    <Image Style="{DynamicResource MenuIcon}"
                                            Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
                                 </MenuItem.Icon>
                             </MenuItem>
                             <Separator/>
                             <MenuItem Header="Mark bookmarks…" Command="{Binding ScanEditPointsCommand}">
                                 <MenuItem.Icon>
-                                    <Image Style="{StaticResource MenuIcon}"
+                                    <Image Style="{DynamicResource MenuIcon}"
                                            Source="pack://application:,,,/Assets/icons/icon-mark_bookmarks.png"/>
                                 </MenuItem.Icon>
                             </MenuItem>
@@ -3950,14 +3961,14 @@
                                 <MenuItem Header="Customize background…"
                                           Command="{Binding ChangeBackgroundPictureCommand}">
                                     <MenuItem.Icon>
-                                        <Image Style="{StaticResource MenuIcon}"
+                                        <Image Style="{DynamicResource MenuIcon}"
                                                Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
                                     </MenuItem.Icon>
                                 </MenuItem>
                                 <MenuItem Header="Reset background"
                                           Command="{Binding ResetBackgroundPictureCommand}">
                                     <MenuItem.Icon>
-                                        <Image Style="{StaticResource MenuIcon}"
+                                        <Image Style="{DynamicResource MenuIcon}"
                                                Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
                                     </MenuItem.Icon>
                                 </MenuItem>
@@ -4119,7 +4130,7 @@
                                             Command="{Binding DropProcessingOrderCommand}"
                                             Style="{StaticResource HeaderIcon}"
                                             ToolTip="Remove the processing order">
-                                        <Image Style="{StaticResource MenuIcon}"
+                                        <Image Style="{DynamicResource MenuIcon}"
                                                Source="pack://application:,,,/Assets/icons/icon-menu-x.png"/>
                                     </Button>
     
@@ -4656,8 +4667,11 @@
                             <Button Style="{StaticResource HeaderIcon}"
                                     Command="{Binding OpenVideoFolderCommand}"
                                     ToolTip="Open this folder">
-                                <Image Style="{StaticResource MenuIcon}"
-                                       Source="pack://application:,,,/Assets/icons/icon-folder-video_open.png"/>
+                                <!-- A plain folder. The one beside CURRENT
+                                     VIDEO has a reel on it because it opens
+                                     the video; this opens the folder. -->
+                                <Image Style="{DynamicResource MenuIcon}"
+                                       Source="pack://application:,,,/Assets/icons/icon-menu-folder.png"/>
                             </Button>
                         </StackPanel>
 
@@ -4685,27 +4699,7 @@
                             <Button Style="{StaticResource HeaderIcon}"
                                     Command="{Binding RevealVideoCommand}"
                                     ToolTip="Show this video in Explorer">
-                                <Image Style="{StaticResource MenuIcon}"
-                                       Source="pack://application:,,,/Assets/icons/icon-folder-video_open.png"/>
-                            </Button>
-                            <!-- The way in, where the way out already was. With
-                                 nothing loaded this line reads "<none>" and said
-                                 nothing about what to do next; the file menu and
-                                 a drag from Explorer were the only routes, and
-                                 neither is where someone looking at the empty
-                                 line is looking.
-
-                                 Visibility rather than the style's own
-                                 disabled-means-hidden rule: the command works
-                                 whether or not a video is loaded, and what
-                                 decides this is the panel's state, not the
-                                 command's. It is the exact opposite of the
-                                 button above, so the two are never both here. -->
-                            <Button Style="{StaticResource HeaderIcon}"
-                                    Command="{Binding OpenVideoFileCommand}"
-                                    Visibility="{Binding Session.HasVideo, Converter={StaticResource NotBoolToVis}}"
-                                    ToolTip="Open a video">
-                                <Image Style="{StaticResource MenuIcon}"
+                                <Image Style="{DynamicResource MenuIcon}"
                                        Source="pack://application:,,,/Assets/icons/icon-folder-video_open.png"/>
                             </Button>
                         </StackPanel>
@@ -4755,29 +4749,6 @@
                                 <TextBlock Text="{Binding Session.SelectedDurationDisplay}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource ValueYellow}" Margin="0,2,0,14"/>
                             </StackPanel>
                         </Grid>
-
-                        <!-- The timestamp binding. It used to sit in the status
-                             bar, which is for messages about what just happened;
-                             this is standing state, and it belongs with the rest
-                             of the state down this side. Wraps because a captured
-                             combination can be a good deal longer than "MButton". -->
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="CURRENT HOTKEY" FontSize="12" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
-                            <!-- Same idea as the folder beside CURRENT VIDEO and
-                                 the pencil beside CURRENT BOOKMARKS: the thing
-                                 that changes this value, next to the value.
-                                 The same picture the Hotkey menu uses, since
-                                 it opens the same window. -->
-                            <Button Style="{StaticResource HeaderIcon}"
-                                    Command="{Binding SetTimestampHotkeyCommand}"
-                                    ToolTip="Set the bookmark hotkey — pick a mouse button or capture a keyboard combination">
-                                <Image Style="{StaticResource MenuIcon}"
-                                       Source="pack://application:,,,/Assets/icons/icon-menu-hotkey.png"/>
-                            </Button>
-                        </StackPanel>
-                        <TextBlock Text="{Binding HotkeyDisplay}" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource ValueYellow}" Margin="0,2,0,18"/>
 
                         <!-- First and last frame of the highlighted clip. Only the
                              selected one is rendered: two frames per selection is
@@ -4861,20 +4832,13 @@
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                             <TextBlock Text="CURRENT BOOKMARKS" FontSize="12" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
+                            <!-- One button, which opens the file named under
+                                 the heading. Greyed by its own CanExecute
+                                 while there is no such file. -->
                             <Button Style="{StaticResource HeaderIcon}"
                                     Command="{Binding EditBookmarksCommand}"
-                                    ToolTip="Open the bookmark CSV in a text editor — changes are picked up when this window regains focus">
-                                <Image Style="{StaticResource MenuIcon}"
-                                       Source="pack://application:,,,/Assets/icons/icon-edit_bookmarks.png"/>
-                            </Button>
-                            <Button Style="{StaticResource HeaderIcon}"
-                                    Command="{Binding OpenBookmarkFileCommand}"
-                                    Visibility="{Binding HasBookmarksFile, Converter={StaticResource NotBoolToVis}}"
-                                    ToolTip="Open a bookmark file">
-                                <!-- A page, not a folder: what this opens is a
-                                     file, and the folder icon beside it was
-                                     saying the opposite. -->
-                                <Image Style="{StaticResource MenuIcon}"
+                                    ToolTip="Open the bookmark file in a text editor — changes are picked up when this window regains focus">
+                                <Image Style="{DynamicResource MenuIcon}"
                                        Source="pack://application:,,,/Assets/icons/icon-chapters.png"/>
                             </Button>
                         </StackPanel>
@@ -4898,27 +4862,18 @@
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                             <TextBlock Text="CURRENT PLAYLIST" FontSize="12" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
-                            <!-- The same pair the bookmarks header carries, for
-                                 the same reason: the file named below is a
-                                 file, and editing it by hand is the escape
-                                 hatch when the menu cannot express something.
-                                 Shown only with a playlist loaded, there being
-                                 nothing to edit otherwise. -->
+                            <!-- One button, as on the heading above: it opens
+                                 the file named below, and is greyed while
+                                 there is no such file. The command takes a
+                                 path and so has no opinion of its own about
+                                 when it can run; HasLoadedPlaylist is that
+                                 opinion. -->
                             <Button Style="{StaticResource HeaderIcon}"
                                     Command="{Binding OpenPlaylistFileCommand}"
                                     CommandParameter="{Binding LoadedPlaylistPath}"
-                                    Visibility="{Binding HasLoadedPlaylist, Converter={StaticResource BoolToVis}}"
+                                    IsEnabled="{Binding HasLoadedPlaylist}"
                                     ToolTip="Open the playlist in a text editor">
-                                <Image Style="{StaticResource MenuIcon}"
-                                       Source="pack://application:,,,/Assets/icons/icon-edit_bookmarks.png"/>
-                            </Button>
-                            <!-- Every format the program reads, not only the one
-                                 it writes. -->
-                            <Button Style="{StaticResource HeaderIcon}"
-                                    Command="{Binding LoadPlaylistFileCommand}"
-                                    Visibility="{Binding HasLoadedPlaylist, Converter={StaticResource NotBoolToVis}}"
-                                    ToolTip="Open a playlist">
-                                <Image Style="{StaticResource MenuIcon}"
+                                <Image Style="{DynamicResource MenuIcon}"
                                        Source="pack://application:,,,/Assets/icons/icon-chapters.png"/>
                             </Button>
                         </StackPanel>
@@ -4935,7 +4890,30 @@
                             </TextBlock.Style>
                         </TextBlock>
 
+                        <!-- The timestamp binding, at the foot of the panel.
+                             Everything above it describes the file being
+                             worked on and changes with it; this is a setting
+                             that holds across every video, so it reads as the
+                             odd one out anywhere among them. Wraps because a
+                             captured combination can be a good deal longer
+                             than "MButton". -->
                         <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Margin="0,4,0,12"/>
+
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="CURRENT HOTKEY" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
+                            <!-- The thing that changes this value, next to the
+                                 value. The same picture the Hotkey menu uses,
+                                 since it opens the same window. -->
+                            <Button Style="{StaticResource HeaderIcon}"
+                                    Command="{Binding SetTimestampHotkeyCommand}"
+                                    ToolTip="Set the bookmark hotkey — pick a mouse button or capture a keyboard combination">
+                                <Image Style="{DynamicResource MenuIcon}"
+                                       Source="pack://application:,,,/Assets/icons/icon-menu-hotkey.png"/>
+                            </Button>
+                        </StackPanel>
+                        <TextBlock Text="{Binding HotkeyDisplay}" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource ValueYellow}" Margin="0,2,0,18"/>
 
                         <TextBlock Text="MPC-HC" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"/>
                         <TextBlock Margin="0,4,0,0">

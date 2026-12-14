@@ -821,7 +821,7 @@ public partial class MainWindow : Window
     /// attention the program was denied. There is nothing to ask for anyway,
     /// since the raise above has already done the part that works.
     /// </remarks>
-    private void RaiseToFront()
+    public void RaiseToFront()
     {
         Topmost = true;
         Topmost = false;
@@ -1218,10 +1218,19 @@ public partial class MainWindow : Window
     /// The bitmap itself is not decoded again each time — WPF caches by URI —
     /// so the cost of a call is the element, not the picture.
     /// </remarks>
+    /// <summary>An icon for a menu item built in code.</summary>
+    /// <remarks>
+    /// TryFindResource, not FindResource: the style is the sizing, and a
+    /// menu drawn slightly wrong is better than a menu that throws. The
+    /// hard version took the whole menu down when it could not be found,
+    /// which on the way out of the program is a crash dialog over a window
+    /// that is already closing.
+    /// </remarks>
     private Image MenuIcon(string name) => new()
     {
         Source = new BitmapImage(new Uri($"pack://application:,,,/Assets/icons/icon-{name}.png")),
-        Style = (Style)FindResource("MenuIcon")
+        Style = TryFindResource("MenuIcon") as Style
+               ?? Application.Current?.TryFindResource("MenuIcon") as Style
     };
 
     /// <summary>

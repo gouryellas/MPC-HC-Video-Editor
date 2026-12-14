@@ -9,7 +9,16 @@
              Sized to the 16 the column is built for, and HighQuality because
              the art is 50px being drawn at 16 — the default scaler leaves
              that visibly crunchy. Here rather than in a window because the
-             dialogs draw menu icons too. -->
+             dialogs draw menu icons too.
+
+             Referred to as a DynamicResource wherever it is used, not a
+             static one. A StaticResource is resolved while the XAML around
+             it is being read, against the dictionaries open at that moment
+             — and a context menu is read as its own small tree, which in
+             at least one case could not see this far and threw "Cannot find
+             resource named 'MenuIcon'" at the user. A dynamic reference is
+             answered from the live tree, where a style in Application
+             resources is always in reach. -->
         <Style x:Key="MenuIcon" TargetType="Image">
             <Setter Property="Width" Value="16"/>
             <Setter Property="Height" Value="16"/>

@@ -1218,6 +1218,9 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
             var segmentFiles = new List<string>();
             var total = bookmarks.Count;
 
+            // Read once: every segment comes from the same file.
+            var sourceName = Path.GetFileName(inputVideo);
+
             // How much of the bar the cutting gets, leaving the rest for the
             // join. The split is not even, because the two steps are not: a
             // container that takes H.264 as it stands joins by copying the
@@ -1244,7 +1247,11 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
 
                 progress?.Report(new FFmpegProgressEventArgs
                 {
-                    Message = $"Processing segment {i + 1}/{total}",
+                    // What the segment is, not only which number it is. The
+                    // log keeps every line, and "2/5" on its own says
+                    // nothing once anything else has scrolled past it.
+                    Message = $"Processing segment {i + 1}/{total}:  \"{sourceName}\" " +
+                              $"from {b.StartDisplay} - {b.EndDisplay} @ {b.EffectiveDurationDisplay}",
                     Current = (int)(i / (double)total * segmentShare),
                     Total = 100,
                     ItemIndex = i
@@ -2233,11 +2240,16 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
             for (int i = 0; i < files.Count; i++)
             {
                 ct.ThrowIfCancellationRequested();
-                // No count in the message — the panel shows "4/10" of its own,
-                // and repeating it here is what made the old display redundant.
+                // Named and counted, as the per-segment line of a bookmark
+                // merge is. The panel carries its own "4/10" and does not
+                // need this — but the console keeps every line, and
+                // "Preparing" four times over says nothing about what was
+                // prepared or in what order.
                 progress?.Report(new FFmpegProgressEventArgs
                 {
-                    Message = "Preparing",
+                    Message = $"Processing file {i + 1}/{files.Count}:  " +
+                              $"\"{Path.GetFileName(files[i])}\" @ " +
+                              Models.Bookmark.FormatDuration(await GetDurationAsync(files[i])),
                     Current = i,
                     Total = files.Count + 1,
                     File = Path.GetFileName(files[i])
@@ -2262,7 +2274,7 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
 
             progress?.Report(new FFmpegProgressEventArgs
             {
-                Message = "Joining",
+                Message = "Concatenating files…",
                 Current = files.Count,
                 Total = files.Count + 1,
                 File = Path.GetFileName(outputPath)

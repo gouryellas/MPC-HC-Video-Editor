@@ -100,7 +100,7 @@
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                 <TextBlock Text="{Binding Session.VideoFileName}" Foreground="{DynamicResource AccentBright}"
                            FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                           VerticalAlignment="Center" Margin="0,0,26,0"/>
+                           VerticalAlignment="Center" Margin="0,0,78,0"/>
             </DockPanel>
 
             <!-- Docked to the bottom before the list is added, so the hint and
@@ -200,6 +200,77 @@
             <!-- Above the blur, in the corner the header kept clear for it.
                  Locked, this is one of the two things the card still takes a
                  click on; unlocked, it is the only way back. -->
+            <!-- Restore, undo, and then the lock, right to left along the
+                 top. All three sit over the blur rather than under it: the
+                 card stops being readable while it is unlocked, and these
+                 are the only things on it that still do anything. -->
+            <Button x:Name="RestoreButton" Focusable="False"
+                    Command="{Binding ShowFullViewCommand}"
+                    Cursor="Hand" HorizontalAlignment="Right" VerticalAlignment="Top"
+                    Margin="0,0,52,0"
+                    ToolTip="Back to the editor">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Hit" Background="Transparent" Padding="4,3" CornerRadius="3">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hit" Property="Background"
+                                        Value="{DynamicResource ControlHover}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+                <!-- A window with its title bar: what pressing this brings
+                     back. The same thing X does, for whoever is holding a
+                     mouse rather than a keyboard. -->
+                <Canvas Width="17" Height="16" Margin="0,1,0,0">
+                    <Rectangle Canvas.Left="2.5" Canvas.Top="3.5" Width="12" Height="9"
+                               RadiusX="1.5" RadiusY="1.5" StrokeThickness="1.3"
+                               Stroke="{DynamicResource AccentBright}"/>
+                    <Rectangle Canvas.Left="3.6" Canvas.Top="4.6" Width="9.8" Height="2"
+                               Fill="{DynamicResource AccentBright}"/>
+                </Canvas>
+            </Button>
+
+            <Button x:Name="UndoButton" Focusable="False"
+                    Command="{Binding UndoLastBookmarkCommand}"
+                    Cursor="Hand" HorizontalAlignment="Right" VerticalAlignment="Top"
+                    Margin="0,0,26,0"
+                    ToolTip="Undo the last bookmark">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Hit" Background="Transparent" Padding="4,3" CornerRadius="3">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hit" Property="Background"
+                                        Value="{DynamicResource ControlHover}"/>
+                            </Trigger>
+                            <!-- Nothing to undo: still full strength, as
+                                 everything disabled in this program is, and
+                                 simply does not answer. -->
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+                <!-- An undo arrow, drawn so it can take a colour: red,
+                     because this is the one control on the card that takes
+                     something away.
+
+                     A 250-degree arc with a filled head on the end of it,
+                     rather than a stroked arrowhead. The first attempt put
+                     two strokes at the wrong end of a near-complete circle
+                     and read as a red blob at this size. -->
+                <Canvas Width="17" Height="16" Margin="0,1,0,0">
+                    <Path Data="M5.44,7.97 A4,4 0 1 1 9.65,12.99"
+                          Stroke="#E04B4B" StrokeThickness="1.7"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    <Path Data="M5.3,11.2 L3.3,8 L7.3,8 Z" Fill="#E04B4B"/>
+                </Canvas>
+            </Button>
+
             <Button x:Name="LockButton" Click="Lock_Click" Focusable="False"
                     Cursor="Hand" HorizontalAlignment="Right" VerticalAlignment="Top"
                     ToolTip="{Binding LockHint, RelativeSource={RelativeSource Self}}">

@@ -91,6 +91,17 @@ public partial class JobProgress : ObservableObject
     [ObservableProperty] private double _percent;
 
     [ObservableProperty] private string _elapsedDisplay = "0:00";
+
+    /// <summary>How long the run has taken, for a line written at the end of it.</summary>
+    /// <remarks>
+    /// The clock itself rather than <see cref="ElapsedDisplay"/>, which is
+    /// only refreshed on a tick and so can be a second behind at the moment
+    /// something finishes.
+    /// </remarks>
+    public TimeSpan Elapsed => _clock.Elapsed;
+
+    /// <summary>That span as "m:ss", the way the panel writes it.</summary>
+    public string TookDisplay => FormatElapsed(_clock.Elapsed);
     [ObservableProperty] private string _remainingDisplay = "—";
 
     /// <summary>

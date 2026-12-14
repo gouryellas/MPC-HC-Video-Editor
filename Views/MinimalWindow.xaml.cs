@@ -18,8 +18,8 @@ namespace MpcHcVideoEditor.Views;
 /// what the "Press X" hint at the bottom of the card can therefore be trusted
 /// to mean.
 ///
-/// The card is click-through with two holes in it — the timestamps and the
-/// lock — so the corner it sits in still works as if it were not there. See
+/// The card is click-through but for its timestamps and the buttons in its
+/// header, so the corner it sits in still works as if it were not there. See
 /// the hit test. It never takes focus either way.
 /// </summary>
 public partial class MinimalWindow : Window
@@ -438,13 +438,13 @@ public partial class MinimalWindow : Window
 
         if (!_locked)
         {
-            // The lock stays a button, or there is no way to put the card
+            // The buttons stay buttons, or there is no way to put the card
             // down again. Everything else is the handle.
             handled = true;
-            return new IntPtr(OverLock(lParam) ? HtClient : HtCaption);
+            return new IntPtr(OverButtons(lParam) ? HtClient : HtCaption);
         }
 
-        if (OverLock(lParam) || OverTimestamp(lParam))
+        if (OverButtons(lParam) || OverTimestamp(lParam))
         {
             handled = true;
             return new IntPtr(HtClient);
@@ -481,13 +481,24 @@ public partial class MinimalWindow : Window
     }
 
     /// <summary>Whether a screen point lands on the lock.</summary>
-    private bool OverLock(IntPtr lParam)
+    /// <summary>Whether a screen point lands on either of the card's buttons.</summary>
+    private bool OverButtons(IntPtr lParam) =>
+        Over(LockButton, lParam) || Over(UndoButton, lParam) || Over(RestoreButton, lParam);
+
+    /// <summary>Whether a screen point lands on any of the card's buttons.</summary>
+    /// <remarks>
+    /// Asked of each in turn rather than of the header as a whole: between
+    /// and around them the card is click-through like the rest of it, and
+    /// a band across the top that swallowed clicks would be a strip of the
+    /// video that stopped working.
+    /// </remarks>
+    private static bool Over(FrameworkElement? button, IntPtr lParam)
     {
-        if (LockButton is null || !LockButton.IsVisible) return false;
+        if (button is null || !button.IsVisible) return false;
 
         try
         {
-            var at = LockButton.PointFromScreen(ScreenPoint(lParam));
+            var at = button.PointFromScreen(ScreenPoint(lParam));
 
             // A little larger than the glyph: it is a dozen pixels across
             // and the thing somebody is aiming at on a card that otherwise
@@ -495,8 +506,8 @@ public partial class MinimalWindow : Window
             const double reach = 6;
 
             return at.X >= -reach && at.Y >= -reach
-                && at.X <= LockButton.ActualWidth + reach
-                && at.Y <= LockButton.ActualHeight + reach;
+                && at.X <= button.ActualWidth + reach
+                && at.Y <= button.ActualHeight + reach;
         }
         catch (InvalidOperationException)
         {

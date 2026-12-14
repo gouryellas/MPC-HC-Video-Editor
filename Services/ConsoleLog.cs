@@ -19,6 +19,7 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
     public string Mark => Level switch
     {
         StatusLevel.Ok => "ok ",
+        StatusLevel.Working => "…  ",
         StatusLevel.Failed => "err",
         _ => "   "
     };
