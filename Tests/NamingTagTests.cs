@@ -1,5 +1,6 @@
 ﻿using MpcHcVideoEditor.Models;
 using MpcHcVideoEditor.Services;
+using MpcHcVideoEditor.ViewModels;
 using Xunit;
 
 namespace MpcHcVideoEditor.Tests;
@@ -83,5 +84,53 @@ public class NamingTagTests
         settings.UseNamingTag = false;
 
         Assert.Empty(settings.ResolveActiveSuffixTexts());
+    }
+}
+
+/// <summary>
+/// What a drop on the window turns out to be.
+/// </summary>
+/// <remarks>
+/// The classification decides between opening one file, reporting on
+/// pictures, and merging — so it is worth pinning down, particularly the
+/// line between "one video to load" and "several to join".
+/// </remarks>
+public class DropKindTests
+{
+    [Fact]
+    public void One_video_is_something_to_open()
+    {
+        Assert.Equal(MainViewModel.DropKind.Something,
+                     MainViewModel.Classify(new[] { @"C:\a\clip.mp4" }));
+    }
+
+    [Fact]
+    public void Several_videos_are_a_merge()
+    {
+        Assert.Equal(MainViewModel.DropKind.Videos,
+                     MainViewModel.Classify(new[] { @"C:\a\one.mp4", @"C:\a\two.mkv" }));
+    }
+
+    [Fact]
+    public void Pictures_are_still_pictures()
+    {
+        Assert.Equal(MainViewModel.DropKind.Pictures,
+                     MainViewModel.Classify(new[] { @"C:\a\one.jpg", @"C:\a\two.png" }));
+    }
+
+    [Fact]
+    public void A_video_among_other_things_opens_rather_than_merging()
+    {
+        // The rule is all of them, not any of them: a video dropped with a
+        // cut list is a request to open the video, not to join anything.
+        Assert.Equal(MainViewModel.DropKind.Something,
+                     MainViewModel.Classify(new[] { @"C:\a\clip.mp4", @"C:\a\clip.csv" }));
+    }
+
+    [Fact]
+    public void Nothing_dropped_is_nothing()
+    {
+        Assert.Equal(MainViewModel.DropKind.Nothing,
+                     MainViewModel.Classify(System.Array.Empty<string>()));
     }
 }

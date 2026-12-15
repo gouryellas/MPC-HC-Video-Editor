@@ -170,6 +170,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// and a bare "Created clip.mp4" is three questions short of useful an
     /// hour later — which folder, and how long did that take.
     /// </remarks>
+    /// <summary>
+    /// Names in a row, the way a sentence says them: "a", "a and b",
+    /// "a, b, and c".
+    /// </summary>
+    private static string NameList(IReadOnlyList<string> names) => names.Count switch
+    {
+        0 => string.Empty,
+        1 => names[0],
+        2 => $"{names[0]} and {names[1]}",
+        _ => string.Join(", ", names.Take(names.Count - 1)) + $", and {names[^1]}"
+    };
+
     private void LogCreated(string what, string folder) =>
         Console.Add($"Created \"{what}\" in the folder \"{folder}\" in {Job.TookDisplay}",
                     StatusLevel.Ok);
@@ -548,6 +560,22 @@ public partial class MainViewModel : ObservableObject, IDisposable
         StatusText = "Console reset.";
     }
     [ObservableProperty] private double _progressPercent;
+
+    /// <summary>
+    /// <see cref="ProgressPercent"/> as 0–1, for the status bar's progress
+    /// bar to scale itself by.
+    /// </summary>
+    /// <remarks>
+    /// Derived from the same property the percentage beside it reads rather
+    /// than from <see cref="JobProgress.PercentFraction"/>, so the bar and the
+    /// number can never tell two different stories: not every operation that
+    /// moves one moves the other.
+    /// </remarks>
+    public double ProgressFraction => Math.Clamp(ProgressPercent / 100.0, 0, 1);
+
+    partial void OnProgressPercentChanged(double value)
+        => OnPropertyChanged(nameof(ProgressFraction));
+
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private Bookmark? _selectedBookmark;
 
@@ -5900,11 +5928,65 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 await ShowImageFacts(real);
                 return;
 
+            case DropKind.Videos:
+                await MergeDroppedVideos(real);
+                return;
+
             default:
                 await OpenDroppedFile(real[0]);
                 return;
         }
     }
+
+    /// <summary>
+    /// Joins videos dropped together, after asking.
+    /// </summary>
+    /// <remarks>
+    /// Several videos at once is not something the editor can load — it
+    /// works on one at a time — so the drop used to take the first and
+    /// ignore the rest. Merging them is the one thing a handful of videos
+    /// plainly means, and it is the same operation as Merge files.
+    ///
+    /// Asked, because a drag is easy to do by accident and this one
+    /// writes a file. The order is the order they arrived in, which is
+    /// what the dialog's tip is for on the other path, so it is listed in
+    /// the question rather than discovered afterwards.
+    /// </remarks>
+    private async Task MergeDroppedVideos(IReadOnlyList<string> videos)
+    {
+        var listed = string.Join("\n", videos.Select((p, i) => $"{i + 1}.  {Path.GetFileName(p)}"));
+
+        if (!Confirm($"Merge these {videos.Count} videos, in this order?\n\n{listed}", "Merge files"))
+            return;
+
+        await MergeFilesAsync(videos);
+    }
+
+    /// <summary>
+    /// Shows a warning about the output, and keeps it in the log.
+    /// </summary>
+    /// <remarks>
+    /// A toast is gone in a few seconds and is often read over a video
+    /// that is still playing. These two say something about a file that
+    /// has just been written and will be kept — "the output is shorter
+    /// than the range you marked", "the audio may drift" — which is
+    /// exactly the kind of thing somebody goes looking for afterwards,
+    /// once they have noticed it in the file itself.
+    ///
+    /// Red, as the console's failures are: the operation finished, but
+    /// what it produced is not what was asked for.
+    /// </remarks>
+    private void WarnAboutOutput(string headline, string detail)
+    {
+        _toast.Show(headline, detail, "⚠", force: true,
+                    hold: TimeSpan.FromSeconds(Math.Max(6, _toast.HoldDuration.TotalSeconds)));
+
+        Console.Add($"{headline} — {detail}", StatusLevel.Failed);
+    }
+
+    /// <summary>A progress report as the status bar and the log want it.</summary>
+    private static string Said(FFmpegProgressEventArgs p) =>
+        string.IsNullOrEmpty(p.Detail) ? p.Message : $"{p.Message}:  {p.Detail}";
 
     /// <summary>What a drop turned out to be.</summary>
     internal enum DropKind
@@ -5914,6 +5996,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         /// <summary>Pictures, all of them.</summary>
         Pictures,
+
+        /// <summary>Several videos, which is a merge.</summary>
+        Videos,
 
         /// <summary>Something the editor loads: a video, a cut list, a playlist.</summary>
         Something
@@ -5931,6 +6016,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     internal static DropKind Classify(IReadOnlyList<string> existing) =>
         existing.Count == 0 ? DropKind.Nothing
         : existing.All(IsImageFile) ? DropKind.Pictures
+        : existing.Count > 1 && existing.All(IsVideoFile) ? DropKind.Videos
         : DropKind.Something;
 
     /// <summary>
@@ -6268,7 +6354,21 @@ public partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var chosen = picked.ToArray();
+        await MergeFilesAsync(picked);
+    }
+
+    /// <summary>
+    /// Joins the given videos, in the order given, into one file.
+    /// </summary>
+    /// <remarks>
+    /// Two ways in and one operation: files picked through the dialog, and
+    /// files dropped on the window. Both hand over an order somebody chose
+    /// — the clicks in one case, the drag in the other — and neither is
+    /// sorted on the way through.
+    /// </remarks>
+    private async Task MergeFilesAsync(IReadOnlyList<string> files)
+    {
+        var chosen = files.ToArray();
 
         // The Save to folder, like every other output. Only with nothing
         // loaded and nothing picked is there no such folder, and then the
@@ -6308,7 +6408,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var progress = new Progress<FFmpegProgressEventArgs>(p =>
             {
                 ProgressPercent = p.Percent;
-                StatusText = p.Message;
+
+                // The step on the panel, the whole sentence on the bar and
+                // in the log. See Said.
+                StatusText = Said(p);
+
                 // Current is the 0-based index of the file being prepared,
                 // which is also the number already finished — exactly what the
                 // counter wants. On the final join it reaches files.Count, so
@@ -6632,7 +6736,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var progress = new Progress<FFmpegProgressEventArgs>(p =>
             {
                 ProgressPercent = p.Percent;
-                StatusText = p.Message;
+                // The step on the panel, which sits beside the action and
+                // the file it is writing; the whole sentence on the bar and
+                // in the log, which have neither.
+                StatusText = Said(p);
                 Job.Report(p.Message, p.Percent);
 
                 // ItemIndex is the segment being cut, counted against the
@@ -6677,14 +6784,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 // just notice — with the sync finding folded in rather than
                 // fired as a second toast, which would just replace this one.
                 var detail = driftText != null ? $"{warning} Also, {driftText}." : warning;
-                _toast.Show("Output doesn't match the marked range", detail, "⚠", force: true,
-                            hold: TimeSpan.FromSeconds(Math.Max(6, _toast.HoldDuration.TotalSeconds)));
+                WarnAboutOutput("Output doesn't match the marked range", detail);
             }
             else if (driftNoticeable)
             {
-                _toast.Show("Audio may drift out of sync", char.ToUpperInvariant(driftText![0]) + driftText[1..] +
-                            " — most noticeable near the cut points.", "⚠", force: true,
-                            hold: TimeSpan.FromSeconds(Math.Max(6, _toast.HoldDuration.TotalSeconds)));
+                WarnAboutOutput("Audio may drift out of sync",
+                                char.ToUpperInvariant(driftText![0]) + driftText[1..] +
+                                " — most noticeable near the cut points.");
             }
             else
             {
@@ -6746,6 +6852,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var succeeded = false;
         var written = 0;
 
+        // What the run actually wrote, in the order it wrote them, for the
+        // line at the end: a count alone does not say which clips those were,
+        // and the names carry the tag the run was using.
+        var writtenNames = new List<string>();
+
         IsBusy = true; ProgressPercent = 0;
         try
         {
@@ -6754,17 +6865,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // so a second split into the same folder is a deliberate choice.
             Job.Begin("Splitting clips", toSplit.Count);
             BeginNameBatch(toSplit.Count);
+            StatusText = "Splitting…";
+            var sourceName = Path.GetFileName(Session.VideoPath);
             int i = 0;
             foreach (var b in toSplit)
             {
-                // Names the cut rather than counting, like Convert and Strip
-                // audio do. The panel directly above already carries a counter,
-                // and it counts what is finished while this counted what was
-                // starting — so the two sat there disagreeing, "1/3" above
-                // "Splitting 2/3".
+                // Written the way a merge writes its segments, because it is
+                // the same work: which cut of how many, out of what, over what
+                // range, how long. The times alone — "Splitting 3:39 → 4:10"
+                // — say nothing about where in the run they fall, and the log
+                // keeps every one of these lines.
                 i++; ProgressPercent = (double)i / toSplit.Count * 100;
                 MarkStep(b);
-                StatusText = $"Splitting {b.StartDisplay} → {b.EndDisplay}";
+                StatusText = $"Splitting segment {i}/{toSplit.Count}:  \"{sourceName}\" " +
+                             $"from {b.StartDisplay} - {b.EndDisplay} @ {b.EffectiveDurationDisplay}";
                 _batchRemaining = toSplit.Count - i + 1;
                 // i - 1, matching the percentage on the next line: i has
                 // already been bumped for the cut about to run, and the counter
@@ -6778,9 +6892,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
                 await _ffmpeg.MergeBookmarksAsync(Session.VideoPath, outPath, new[] { b }, null, default, format);
                 written++;
+                writtenNames.Add(Path.GetFileName(outPath));
             }
-            StatusText = $"Created {written} clip(s) in {outDir}";
-            Console.Add($"Created {written} clip(s) in the folder \"{outDir}\" in {Job.TookDisplay}",
+            // StatusOnly: the green line below is the log's version of this,
+            // and the bar's own words were landing above it as a second
+            // "Created 7 clip(s)" saying less.
+            StatusOnly($"Created {written} clip(s) in {outDir}");
+            Console.Add($"Created {written} clip(s): {NameList(writtenNames)} " +
+                        $"in the folder \"{outDir}\" in {Job.TookDisplay}",
                         StatusLevel.Ok);
 
             // A run in which every clip was canceled wrote nothing, so there
@@ -6950,8 +7069,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             bookmark.QuickSaved = true;
 
             if (_ffmpeg.LastOutputWarning is { } warning)
-                _toast.Show("Output doesn't match the marked range", warning, "⚠", force: true,
-                            hold: TimeSpan.FromSeconds(Math.Max(6, _toast.HoldDuration.TotalSeconds)));
+                WarnAboutOutput("Output doesn't match the marked range", warning);
             else
                 _toast.Show($"Clip {bookmark.Index} saved",
                             Path.GetFileName(outPath),

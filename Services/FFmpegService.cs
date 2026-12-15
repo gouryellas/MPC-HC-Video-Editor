@@ -16,6 +16,20 @@ public class FFmpegProgressEventArgs : EventArgs
     public int Total { get; init; }
 
     /// <summary>
+    /// What this step is working on, spelled out, when there is more to
+    /// say than the step itself.
+    /// </summary>
+    /// <remarks>
+    /// Kept apart from <see cref="Message"/> because the two have
+    /// different readers. The job panel shows the step beside the action
+    /// it belongs to and the file it is writing, so it wants "Processing
+    /// segment 1/4" and nothing more — the rest is already on screen
+    /// around it. The console keeps the line forever with none of that
+    /// context, so it wants the whole sentence.
+    /// </remarks>
+    public string? Detail { get; init; }
+
+    /// <summary>
     /// Name of the file this step is working on, when the operation knows it.
     /// Optional — most callers already display a file name of their own.
     /// </summary>
@@ -1250,8 +1264,9 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
                     // What the segment is, not only which number it is. The
                     // log keeps every line, and "2/5" on its own says
                     // nothing once anything else has scrolled past it.
-                    Message = $"Processing segment {i + 1}/{total}:  \"{sourceName}\" " +
-                              $"from {b.StartDisplay} - {b.EndDisplay} @ {b.EffectiveDurationDisplay}",
+                    Message = $"Processing segment {i + 1}/{total}",
+                    Detail = $"\"{sourceName}\" from {b.StartDisplay} - {b.EndDisplay} " +
+                             $"@ {b.EffectiveDurationDisplay}",
                     Current = (int)(i / (double)total * segmentShare),
                     Total = 100,
                     ItemIndex = i
@@ -2247,9 +2262,9 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
                 // prepared or in what order.
                 progress?.Report(new FFmpegProgressEventArgs
                 {
-                    Message = $"Processing file {i + 1}/{files.Count}:  " +
-                              $"\"{Path.GetFileName(files[i])}\" @ " +
-                              Models.Bookmark.FormatDuration(await GetDurationAsync(files[i])),
+                    Message = $"Processing file {i + 1}/{files.Count}",
+                    Detail = $"\"{Path.GetFileName(files[i])}\" @ " +
+                             Models.Bookmark.FormatDuration(await GetDurationAsync(files[i])),
                     Current = i,
                     Total = files.Count + 1,
                     File = Path.GetFileName(files[i])

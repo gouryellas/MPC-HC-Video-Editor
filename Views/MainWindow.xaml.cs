@@ -1025,7 +1025,6 @@ public partial class MainWindow : Window
         _vm.MinimalViewRequested += SetMinimalView;
         _vm.KeybindingsChanged += ApplyKeybindings;
         ApplyKeybindings();
-        _vm.Job.Finished += PulseJobPanel;
 
         // Seed it, since StateChanged only fires on a change and the window may
         // already be in whatever state the saved placement put it.
@@ -1634,10 +1633,9 @@ public partial class MainWindow : Window
     /// Colours the status bar for the level the ViewModel has just set.
     /// </summary>
     /// <remarks>
-    /// From here rather than from a trigger in the XAML, for the same reason
-    /// <see cref="PulseJobPanel"/> is: a Storyboard names its target, and
-    /// <c>Begin(this)</c> is what hands it the window as the scope to resolve
-    /// that name in.
+    /// From here rather than from a trigger in the XAML: a Storyboard names
+    /// its target, and <c>Begin(this)</c> is what hands it the window as the
+    /// scope to resolve that name in.
     ///
     /// This was a DataTrigger with a BeginStoryboard in a Style, which looks
     /// equivalent and is not. A Style has no namescope of its own, so the
@@ -2367,20 +2365,6 @@ public partial class MainWindow : Window
     {
         if (sender is Button { DataContext: Bookmark b, Tag: string request })
             _vm?.NudgeSecond(b, request);
-    }
-
-    /// <summary>
-    /// Flashes the job panel green once, on <see cref="JobProgress.Finished"/>.
-    /// </summary>
-    /// <remarks>
-    /// <c>Begin(this)</c> rather than a parameterless <c>Begin()</c>: the
-    /// storyboard names <c>JobCompleteGlow</c> rather than carrying a
-    /// reference to it, and the window is what owns that name in its scope.
-    /// </remarks>
-    private void PulseJobPanel()
-    {
-        if (FindResource("JobCompletePulse") is Storyboard pulse)
-            pulse.Begin(this);
     }
 
     /// <summary>

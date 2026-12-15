@@ -65,14 +65,6 @@
         <helpers:NonEmptyToVisibilityConverter x:Key="NonEmptyToVis"/>
         <helpers:SpeedIsConverter x:Key="SpeedIs"/>
 
-        <!-- See JobCompleteGlow. A quick rise and fall rather than a flat
-             hold: a held flash reads as a colour change, a rise-and-fall
-             reads as an event, which is what a finished job actually is. -->
-        <Storyboard x:Key="JobCompletePulse">
-            <DoubleAnimation Storyboard.TargetName="JobCompleteGlow" Storyboard.TargetProperty="Opacity"
-                              From="0" To="0.35" Duration="0:0:0.2" AutoReverse="True"/>
-        </Storyboard>
-
         <!-- The status bar says what just happened; these say how it went.
              Up fast, held for most of three seconds, then faded out rather
              than switched off — the arrival is the event worth noticing and
@@ -2212,9 +2204,8 @@
              it is what makes this read as a flare rather than as the bar
              having quietly changed colour. -->
         <!-- The two flashes are begun from the code-behind, on StatusLevel
-             changing — see FlashStatusStrip, and PulseJobPanel above it, which
-             does the same thing for the same reason. A BeginStoryboard in a
-             Style trigger cannot resolve these names. -->
+             changing — see FlashStatusStrip. A BeginStoryboard in a Style
+             trigger cannot resolve these names. -->
         <!-- The console log, under the strip that feeds it.
 
              Docked below the status bar and before it in the markup, because
@@ -2401,10 +2392,74 @@
             </Border>
 
             <DockPanel LastChildFill="True">
-                <!-- The clock, at the far right, and out of the way while an
-                     operation is using the room: the run has more to say
-                     there, and the time is the one reading nobody needs
-                     told twice. It comes back when the run ends. -->
+                <!-- The far right is the clock's while nothing is running
+                     and the run's while something is: how far along it is
+                     and how long it has taken. Both are read at a glance
+                     and neither belongs in the sentence to their left, which
+                     is already saying what is happening.
+
+                     Two TextBlocks rather than one bound to a formatted
+                     string: the percentage moves on every report from
+                     ffmpeg and the clock on its own tick, and one property
+                     carrying both would have to be raised from both. -->
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Job.ElapsedDisplay}"
+                           Margin="0,6,10,6" VerticalAlignment="Center"
+                           FontFamily="Consolas"
+                           Foreground="{DynamicResource StatusbarText}"
+                           Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+
+                <!-- The bar the job panel used to carry, back in the one place
+                     that is already saying what is happening. Between the
+                     percentage and the elapsed time: the three readings are
+                     the same reading — how far, how far in words, how long —
+                     and they belong beside each other.
+
+                     Coloured by how far along it is, the same banding as
+                     before: red, orange, yellow, blue, then green at 100.
+                     Scaled rather than measured, so it needs no converter and
+                     no layout pass per report from ffmpeg.
+
+                     Hidden for a job with no honest percentage, the same as
+                     the number beside it — a bar that can only sit at nothing
+                     and then jump to everything says less than nothing. -->
+                <Border DockPanel.Dock="Right" Width="110" Height="10" CornerRadius="3"
+                        Background="#FF000000" Padding="2"
+                        Margin="0,6,8,6" VerticalAlignment="Center">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsBusy}" Value="True"/>
+                                        <Condition Binding="{Binding Job.ShowsProgress}" Value="True"/>
+                                    </MultiDataTrigger.Conditions>
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </MultiDataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <Grid>
+                        <Rectangle HorizontalAlignment="Left" RadiusX="2" RadiusY="2"
+                                   Fill="{Binding ProgressPercent, Converter={StaticResource ProgressBrush}}"
+                                   Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}">
+                            <Rectangle.RenderTransform>
+                                <ScaleTransform ScaleX="{Binding ProgressFraction}"/>
+                            </Rectangle.RenderTransform>
+                        </Rectangle>
+                    </Grid>
+                </Border>
+
+                <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressPercent, StringFormat={}{0:0}%}"
+                           Margin="10,6,12,6" VerticalAlignment="Center"
+                           FontFamily="Consolas"
+                           Foreground="{DynamicResource StatusbarText}"
+                           Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}"/>
+
+                <!-- The clock, and out of the way while an operation is
+                     using the room: the run has more to say there, and the
+                     time is the one reading nobody needs told twice. It
+                     comes back when the run ends. -->
                 <TextBlock DockPanel.Dock="Right" Text="{Binding Clock}"
                            Margin="10,6" VerticalAlignment="Center"
                            FontFamily="Consolas"
@@ -2420,83 +2475,11 @@
             </DockPanel>
         </Grid>
 
-        <!-- Job progress. Sits above the status bar and only takes space while
-             an operation is running. -->
-        <Border x:Name="JobPanel" DockPanel.Dock="Bottom" Background="{DynamicResource PanelBackground}" Padding="12,8"
-                Visibility="{Binding Job.IsRunning, Converter={StaticResource BoolToVis}}">
-            <Grid>
-            <StackPanel>
-                <!-- One line for what is happening, the file counter and the
-                     percentage; one for the file itself. The step used to carry
-                     its own count and sit on a row of its own, which said the
-                     same thing three ways. -->
-                <Grid Margin="0,0,0,4">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-
-                    <TextBlock Text="{Binding Job.HeadlineDisplay}" Foreground="{DynamicResource TextPrimary}"
-                               FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Job.FileProgressDisplay}" Foreground="{DynamicResource ValueYellow}"
-                               FontWeight="SemiBold" Margin="12,0" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="2" Text="{Binding Job.PercentDisplay}" Foreground="{DynamicResource TextPrimary}"
-                               FontWeight="SemiBold" VerticalAlignment="Center"
-                               Visibility="{Binding Job.ShowsProgress, Converter={StaticResource BoolToVis}}"/>
-                </Grid>
-
-                <!-- What the finished job produced. Empty while one is
-                     running, so it costs the panel no height until there is
-                     something to report. -->
-                <TextBlock Text="{Binding Job.Summary}" Foreground="{DynamicResource ValueGreen}"
-                           FontWeight="SemiBold" Margin="0,0,0,4" TextWrapping="Wrap"
-                           Visibility="{Binding Job.Summary, Converter={StaticResource NonEmptyToVis}}"/>
-
-                <TextBlock Text="{Binding Job.CurrentFile}" Foreground="{DynamicResource Accent}"
-                           TextTrimming="CharacterEllipsis" Margin="0,0,0,6"/>
-
-                <!-- Black track. Fill colour comes from the percentage: red
-                     under 25, orange to 50, yellow to 75, blue under 100, solid
-                     green at 100 (held for a few seconds by JobProgress).
-
-                     Gone entirely for a job with no honest percentage — an
-                     empty bar that fills in one jump at the end tells you less
-                     than the sentence above it. -->
-                <Border Background="#FF000000" CornerRadius="3" Height="14" Padding="2"
-                        Visibility="{Binding Job.ShowsProgress, Converter={StaticResource BoolToVis}}">
-                    <Grid>
-                        <Rectangle HorizontalAlignment="Left" RadiusX="2" RadiusY="2"
-                                   Fill="{Binding Job.Percent, Converter={StaticResource ProgressBrush}}"
-                                   Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}">
-                            <Rectangle.RenderTransform>
-                                <ScaleTransform ScaleX="{Binding Job.PercentFraction}"/>
-                            </Rectangle.RenderTransform>
-                        </Rectangle>
-                    </Grid>
-                </Border>
-
-                <Grid Margin="0,6,0,0"
-                      Visibility="{Binding Job.ShowsProgress, Converter={StaticResource BoolToVis}}">
-                    <TextBlock Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Left">
-                        <Run Text="Elapsed"/><Run Text="  "/><Run Text="{Binding Job.ElapsedDisplay, Mode=OneWay}"/>
-                    </TextBlock>
-                    <TextBlock Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Right">
-                        <Run Text="Remaining"/><Run Text="  "/><Run Text="{Binding Job.RemainingDisplay, Mode=OneWay}"/>
-                    </TextBlock>
-                </Grid>
-            </StackPanel>
-
-            <!-- A brief green flash over the whole panel when a job finishes
-                 successfully, so the outcome registers even with the
-                 completion sound off and the window not being watched.
-                 Hit-test invisible — it is a flourish, not a control — and
-                 begun from code-behind on JobProgress.Finished, the one
-                 place every successful operation already reports through. -->
-            <Border x:Name="JobCompleteGlow" Background="{DynamicResource StatusOk}"
-                    Opacity="0" IsHitTestVisible="False"/>
-            </Grid>
-        </Border>
+        <!-- The job panel that used to sit here is gone. It said what the
+             status bar was already saying, a few pixels above it: the same
+             step, the same file, and a percentage the bar's own progress
+             reports anyway. One line about what is happening is enough,
+             and the console keeps the history. -->
 
         <!-- Main -->
         <Grid Margin="10">
@@ -4540,10 +4523,12 @@
                             <!-- The merge list, over both of them.
     
                                  Last in the Grid, so it paints over whichever cut
-                                 view is up, and opaque rather than translucent:
-                                 during a merge of whole files there are no cuts
-                                 behind it to see, and a see-through panel over an
-                                 empty list looks like a rendering fault.
+                                 view is up. Transparent, because the only merge
+                                 that raises this list is one of whole files
+                                 picked or dropped — there are no cuts behind it
+                                 to hide, and painting the panel colour over the
+                                 background picture put a black rectangle where
+                                 somebody had deliberately put a picture.
     
                                  Over rather than instead of, because the cut views
                                  carry the selection and the scroll position of
@@ -4555,7 +4540,7 @@
                                  knows that — the view model drops MergeListVisible
                                  when the job stops running, which is after the
                                  finished bar has held. -->
-                            <Border Background="{DynamicResource PanelBackground}"
+                            <Border Background="Transparent"
                                     Visibility="{Binding MergeListVisible, Converter={StaticResource BoolToVis}}">
                                 <DockPanel>
                                     <!-- The same shape as the cut list's own
