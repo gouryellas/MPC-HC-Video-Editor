@@ -3,6 +3,42 @@
 Every released version, newest first. Generated from the published
 GitHub releases; Help ▸ About shows this same file.
 
+## 6.0.0 — 2026-12-15
+
+### Naming tags
+
+- You can now choose multiple tags at once.
+
+### Renaming
+
+- Symbols '&, #, @' become 'and, number, at' respectively.
+
+### Merging files from Explorer
+
+- Files selected in Explorer for the merge operation will merge them in the order you select. There is small GUI window that will display the order in real-time.
+- You can drop multiple video files onto the editor and it will merge those.
+
+### Overlay
+
+- Added two new buttons: undo and restore editor. Clicking the red undo arrow will remove the last bookmark added and clicking the square restore button will show the editor.
+- Right click would close it, but this has been fixed.
+
+### (Removed) Job panel
+
+- The job panel's information has been condensed into the status bar and has been removed.
+
+### Status bar and console
+
+- Added some colors to the console based on what operation was performed.
+- Removed redundant lines and cleaned up the dialogue.
+
+### Other changes and fixes
+
+- Current directory added to the right panel.
+- The yellow arrow progress tracker will scroll automatically to keep it seen if it needs to.
+- Marking @ 0 seconds will automatically begin @ 1 second. Before, it was starting at a random time like 41 seconds.
+- The 'ask about deleting' window will now forcefully show on top of all windows.
+
 ## 5.9.0 — 2026-12-09
 
 ### (New) Personalization
