@@ -3944,6 +3944,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // audio at the same time roughly doubled how long they took.
             await _thumbnails.WaitUntilIdleAsync(token);
 
+            Log("Loading waveform\u2026", StatusLevel.Title);
+
             var png = await _ffmpeg.RenderWaveformAsync(
                 path, SeekbarAppearance.ResolveWaveformColor(_settings.Current), ct: token);
             if (cts.IsCancellationRequested) return;
@@ -3952,6 +3954,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // failure worth reporting. The bar simply has nothing behind it.
             if (png is null || png.Length == 0)
             {
+                Warn("No waveform: the video has no audio, or it could not be read");
                 _waveformSource = path;
                 return;
             }
@@ -3970,12 +3973,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             Waveform = image;
             _waveformSource = path;
+            Done("Waveform loaded");
         }
         catch (OperationCanceledException) { }
         catch
         {
             // Decoration. Nothing here is worth interrupting an edit for.
             Waveform = null;
+            Fail("The waveform could not be drawn");
         }
     }
 
@@ -9603,6 +9608,59 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         var wantsEnd = StoryboardLayout == StoryboardLayout.Filmstrip;
 
+        _thumbnailPasses++;
+        _ = AnnounceThumbnailsAsync(video, wantsEnd);
+        try
+        {
+            await DrawStoryboardThumbnailsAsync(video, wantsEnd);
+        }
+        finally { _thumbnailPasses--; }
+    }
+
+    /// <summary>Storyboard passes still running.</summary>
+    private int _thumbnailPasses;
+
+    /// <summary>The video whose thumbnails are being announced, if any.</summary>
+    private string? _announcedThumbnails;
+
+    /// <summary>
+    /// Says on the status bar and in the log when a list's thumbnails start
+    /// loading and when they are in.
+    /// </summary>
+    /// <remarks>
+    /// Only for two cards or more, so marking or nudging one cut does not add
+    /// a pair of lines each time. The pause lets a load add all of its cuts and
+    /// say its own piece first.
+    /// </remarks>
+    private async Task AnnounceThumbnailsAsync(string video, bool wantsEnd)
+    {
+        if (_announcedThumbnails == video) return;
+        _announcedThumbnails = video;
+
+        int Missing() => Session.Bookmarks.Count(b =>
+            b.IsValid && (b.Thumbnail is null || (wantsEnd && b.ThumbnailEnd is null)));
+
+        try
+        {
+            await Task.Delay(300);
+            if (video != Session.VideoPath || Missing() < 2) return;
+
+            Log("Loading thumbnails\u2026", StatusLevel.Title);
+            while (_thumbnailPasses > 0 && video == Session.VideoPath) await Task.Delay(100);
+            if (video != Session.VideoPath) return;
+
+            var missing = Missing();
+            if (missing == 0) Done("Thumbnails loaded");
+            else Warn($"Thumbnails loaded, except for {missing} {Bookmarks(missing)}");
+        }
+        finally
+        {
+            if (_announcedThumbnails == video) _announcedThumbnails = null;
+        }
+    }
+
+    private async Task DrawStoryboardThumbnailsAsync(string video, bool wantsEnd)
+    {
         foreach (var b in Session.Bookmarks.ToList())
         {
             if (!b.IsValid) continue;
