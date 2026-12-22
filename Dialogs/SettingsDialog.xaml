@@ -262,6 +262,8 @@
                                 <CheckBox x:Name="ShowSeekbarWaveformCheck" Margin="22,10,0,0"
                                           IsEnabled="{Binding IsChecked, ElementName=ShowSeekbarCheck}"
                                           Content="Show the waveform behind it"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="44,4,0,0"
+                                           Text="For a long video, drawing the waveform can take some time and a decent amount of RAM."/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
                                            Text="Right-click the seekbar, or see Options, for its colors and how a bookmark's start and end are marked on it."/>
                             </StackPanel>
