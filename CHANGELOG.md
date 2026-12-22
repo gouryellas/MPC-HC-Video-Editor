@@ -3,6 +3,35 @@
 Every released version, newest first. Generated from the published
 GitHub releases; Help ▸ About shows this same file.
 
+## 6.0.2 — 2026-12-22
+
+### (New) Actions > Sync bookmarks
+
+- Select a folder to scan the video files to see if any bookmark files pair. The reason for this is the possibility that bookmarks exist for a file, but the file was renamed afterwards and is no longer synced with it.
+
+### (Improvement) Console log
+
+- A permanent log file now exists in the editor folder that is backed up in AppData (to maintain portability) and entries older than 30 days will automatically be trimmed.
+- Made the logging more verbose to include more information about what has occurred.
+- You can choose to have the console retain the logging data and how many lines it shows (1 to 500). Regardless of whether the console retains the data or not, the actual log file will still record everything.
+- The date and time were added to each line. You can turn off in the right-click settings of it.
+
+### (Improvement) Status bar
+
+- The status bar will now indicate that thumbnails are loading as well as the waveform. The waveform can take some time to load for extremely long videos.
+
+### (Improvement) Waveform
+
+- Loads much faster and uses far less memory
+
+### (Improvement) Settings
+
+- Some lag occurred while navigating, scrolling, and auto-saving within the settings and is now gone.
+
+### (Notification) Sort images
+
+- This is an experimental operation and has been labeled as such.
+
 ## 6.0.1 — 2026-12-22
 
 ### (Improvement) UI scale
