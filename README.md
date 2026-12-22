@@ -4,7 +4,7 @@
 
 Create bookmarks with a hotkey to merge, split, and trim video clips via ffmpeg with MPC-HC. There are also a lot of other features that allow you to: compress video to a target size, add a watermark, remove silences, strip audio, strip metadata, convert video, crop video, apply video effects (flip, mute, fade, rotate), extract frame thumbnails, export clips as gifs, bulk image convert, bulk image resize, bulk image rotate, sort a folder of images into sets, organize a folder by file type, rename a folder by your own rules, find duplicate files, extract image metadata, create custom anchors for filename tags, create explorer shortcuts, create and manage playlists, rebind every key, customize the look and view, and more.
 
-**Which MPC-HC.** Every mention of MPC-HC here means [clsid2's fork](https://github.com/clsid2/mpc-hc), the actively maintained one. That is the build this editor is written against.
+Every mention of MPC-HC here is compatible with [clsid2's fork](https://github.com/clsid2/mpc-hc), the actively maintained one. That is the build this editor is written against.
 
 **Portable.** No installer. Some backup data is stored in appdata, but it still retains its portability.
 
