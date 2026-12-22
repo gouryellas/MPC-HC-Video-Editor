@@ -3102,6 +3102,13 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
     /// re-render then is the whole cost, not a recurring one paid on every
     /// theme switch.
     ///
+    /// Mixed to mono at 8 kHz first, because <c>showwavespic</c> holds every
+    /// sample it is given until the file ends. Measured on a three-hour 5.1
+    /// track: at its own rate that was 6.8 GB and 35 seconds with nothing on
+    /// the bar; mixed down it was 1 GB and 14. A picture 1600 pixels wide has
+    /// no use for the difference. Mono also draws in the full colour, where six
+    /// overlaid channels each got a sixth of it and came out faint.
+    ///
     /// <c>split_channels=0</c> — one trace for the lot. Two channels stacked in
     /// twenty pixels is a pattern rather than a shape.
     ///
@@ -3127,7 +3134,7 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
         if (string.IsNullOrWhiteSpace(videoPath) || !File.Exists(videoPath)) return null;
 
         var args = $"-hide_banner -loglevel error -nostats {OpenVideo(videoPath)}-i {Quoted(videoPath)} " +
-                   $"-filter_complex \"agate=threshold=0.005:ratio=2.5:range=0.1:attack=5:release=300:detection=peak," +
+                   $"-filter_complex \"aformat=channel_layouts=mono,aresample=8000,agate=threshold=0.005:ratio=2.5:range=0.1:attack=5:release=300:detection=peak," +
                    $"showwavespic=s={width}x{height}:colors={ToFfmpegColor(color)}:split_channels=0:scale=sqrt:filter=peak\" " +
                    $"-frames:v 1 -f image2pipe -c:v png -";
 
