@@ -3248,6 +3248,40 @@
                             </StackPanel>
                         </DataTemplate>
 
+                        <!-- The times on one line and the length on the next, for the
+                             fixed-width cards. Side by side they were wider than the card
+                             once a clip or its marks ran past 59 minutes, and it was the
+                             length that went off the edge.
+
+                             The Viewbox only ever shrinks: marks ten hours in are still a
+                             little too wide for the narrower card, and small beats cut
+                             off. -->
+                        <DataTemplate x:Key="NudgeTimesStacked">
+                            <StackPanel>
+                                <Viewbox HorizontalAlignment="Center"
+                                         Stretch="Uniform" StretchDirection="DownOnly">
+                                    <ContentPresenter Content="{Binding}"
+                                                      ContentTemplate="{StaticResource NudgeRange}"/>
+                                </Viewbox>
+
+                                <!-- Hidden rather than collapsed on an open bookmark, so its
+                                     card stays the same height as the ones beside it. -->
+                                <TextBlock Text="{Binding EffectiveDurationDisplay}"
+                                           HorizontalAlignment="Center"
+                                           Foreground="{DynamicResource ValueGreen}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsIncomplete}" Value="True">
+                                                    <Setter Property="Visibility" Value="Hidden"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </DataTemplate>
+
                         <!-- A — Cards, which the View menu calls Slides. The check
                              and the number ride on the frame
                              itself, the name sits along its foot, and the times
@@ -3346,41 +3380,14 @@
                                         </Grid>
                                     </Border>
 
-                                    <!-- The times on one line and the length on
-                                         the next. Side by side they were wider
-                                         than the card once a clip or its marks ran
-                                         past 59 minutes, and it was the length that
-                                         went off the edge.
-
-                                         The Viewbox only ever shrinks: a mark ten
-                                         hours in is still a little too wide for
-                                         the card, and small beats cut off. -->
-                                    <Viewbox Margin="0,5,0,0" HorizontalAlignment="Center"
-                                             Stretch="Uniform" StretchDirection="DownOnly">
-                                        <ContentPresenter TextElement.FontFamily="Consolas"
-                                                          TextElement.FontSize="11"
-                                                          TextElement.Foreground="{DynamicResource TextSecondary}"
-                                                          Content="{Binding}"
-                                                          ContentTemplate="{StaticResource NudgeRange}"/>
-                                    </Viewbox>
-
-                                    <!-- Hidden rather than collapsed on an open
-                                         bookmark, so its card stays the same
-                                         height as the ones beside it. -->
-                                    <TextBlock Text="{Binding EffectiveDurationDisplay}"
-                                               FontFamily="Consolas" FontSize="11"
-                                               HorizontalAlignment="Center"
-                                               Foreground="{DynamicResource ValueGreen}">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsIncomplete}" Value="True">
-                                                        <Setter Property="Visibility" Value="Hidden"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
+                                    <!-- Times, nudge arrows and all, with the length
+                                         on the line under them. -->
+                                    <ContentPresenter Margin="0,5,0,0"
+                                                      TextElement.FontFamily="Consolas"
+                                                      TextElement.FontSize="11"
+                                                      TextElement.Foreground="{DynamicResource TextSecondary}"
+                                                      Content="{Binding}"
+                                                      ContentTemplate="{StaticResource NudgeTimesStacked}"/>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
@@ -3676,20 +3683,19 @@
                                         </Border>
                                     </Grid>
 
-                                    <!-- The two times and the length on one line
-                                         with their nudge arrows, rather than
-                                         spread to the panel's two edges: the
-                                         arrows have to sit against the number
-                                         each one moves, and a start pinned left
-                                         with an end pinned right leaves nowhere
-                                         for them to be read as a pair. -->
+                                    <!-- The two times together with their nudge
+                                         arrows, rather than spread to the panel's
+                                         two edges: the arrows have to sit against
+                                         the number each one moves, and a start
+                                         pinned left with an end pinned right leaves
+                                         nowhere for them to be read as a pair. The
+                                         length goes on the line under them. -->
                                     <ContentPresenter Margin="0,4,0,0"
-                                                      HorizontalAlignment="Center"
                                                       TextElement.FontFamily="Consolas"
                                                       TextElement.FontSize="11"
                                                       TextElement.Foreground="{DynamicResource TextSecondary}"
                                                       Content="{Binding}"
-                                                      ContentTemplate="{StaticResource NudgeTimes}"/>
+                                                      ContentTemplate="{StaticResource NudgeTimesStacked}"/>
 
                                 </StackPanel>
                             </Border>
