@@ -40,6 +40,34 @@ public class WaveformTests
         finally { File.Delete(path); }
     }
 
+    [Fact]
+    public async Task With_no_thumbnails_to_wait_for_the_wait_is_short()
+    {
+        var thumbnails = new ThumbnailService(new FFmpegService(TestVideos.FfmpegFolder));
+        var watch = Stopwatch.StartNew();
+
+        await thumbnails.WaitUntilIdleAsync();
+
+        Assert.InRange(watch.ElapsedMilliseconds, 400, 3000);
+    }
+
+    [Fact]
+    public async Task The_wait_outlasts_thumbnails_asked_for_one_by_one()
+    {
+        var thumbnails = new ThumbnailService(new FFmpegService(TestVideos.FfmpegFolder));
+        var video = TestVideos.ConstantRate;
+
+        async Task Draw()
+        {
+            for (var i = 0; i < 6; i++) await thumbnails.GetAsync(video, i * 0.2);
+        }
+
+        var last = Draw();
+        await thumbnails.WaitUntilIdleAsync();
+
+        Assert.True(last.IsCompleted, "the wait ended with thumbnails still to draw");
+    }
+
     /// <summary>How many pixels are painted in each column.</summary>
     private static int[] Columns(byte[]? png)
     {

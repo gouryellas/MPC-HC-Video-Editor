@@ -42,6 +42,34 @@ public sealed class ThumbnailService
 
     public ThumbnailService(FFmpegService ffmpeg) => _ffmpeg = ffmpeg;
 
+    private int _rendering;
+    private long _lastChange;
+
+    /// <summary>
+    /// Returns once no thumbnail has been rendering for a moment, for work that
+    /// can wait and would otherwise slow them down.
+    /// </summary>
+    /// <remarks>
+    /// The pause at the start gives a load's first thumbnail time to begin, and
+    /// the one between renders covers a list that asks for them one by one. A
+    /// render that has not finished in ten seconds is not waited for, and
+    /// nothing is waited for longer than a minute.
+    /// </remarks>
+    public async Task WaitUntilIdleAsync(CancellationToken ct = default)
+    {
+        const int Quiet = 500, Stuck = 10_000, Longest = 60_000;
+        var started = Environment.TickCount64;
+
+        do
+        {
+            await Task.Delay(Quiet, ct).ConfigureAwait(false);
+
+            var unchanged = Environment.TickCount64 - Interlocked.Read(ref _lastChange);
+            if (unchanged >= (Volatile.Read(ref _rendering) > 0 ? Stuck : Quiet)) return;
+        }
+        while (Environment.TickCount64 - started < Longest);
+    }
+
     /// <summary>Height of a rendered thumbnail, in pixels. Width follows the aspect ratio.</summary>
     public int Height { get; set; } = 76;
 
@@ -59,7 +87,18 @@ public sealed class ThumbnailService
 
         // ConfigureAwait(false) here and below: rendering a thumbnail has no
         // business resuming on the UI thread, which the stall log watches.
-        var png = await _ffmpeg.ExtractFrameAsync(videoPath, seconds, Height, ct: ct).ConfigureAwait(false);
+        byte[]? png;
+        Interlocked.Increment(ref _rendering);
+        Interlocked.Exchange(ref _lastChange, Environment.TickCount64);
+        try
+        {
+            png = await _ffmpeg.ExtractFrameAsync(videoPath, seconds, Height, ct: ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _rendering);
+            Interlocked.Exchange(ref _lastChange, Environment.TickCount64);
+        }
 
         // Never record the outcome of an interrupted render. Moving through a
         // list cancels renders constantly, and caching those nulls left the

@@ -3935,11 +3935,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         var cts = new CancellationTokenSource();
         _waveformRender = cts;
+        // Taken now: a later video disposes the source while this one waits.
+        var token = cts.Token;
 
         try
         {
+            // Thumbnails first. They are what gets looked at, and reading the
+            // audio at the same time roughly doubled how long they took.
+            await _thumbnails.WaitUntilIdleAsync(token);
+
             var png = await _ffmpeg.RenderWaveformAsync(
-                path, SeekbarAppearance.ResolveWaveformColor(_settings.Current), ct: cts.Token);
+                path, SeekbarAppearance.ResolveWaveformColor(_settings.Current), ct: token);
             if (cts.IsCancellationRequested) return;
 
             // Null is the ordinary answer for a file with no audio, not a
