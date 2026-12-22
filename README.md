@@ -4,79 +4,115 @@
 
 Create bookmarks with a hotkey to merge, split, and trim video clips via ffmpeg with MPC-HC. There are also a lot of other features that allow you to: compress video to a target size, add a watermark, remove silences, strip audio, strip metadata, convert video, crop video, apply video effects (flip, mute, fade, rotate), extract frame thumbnails, export clips as gifs, bulk image convert, bulk image resize, bulk image rotate, sort a folder of images into sets, organize a folder by file type, rename a folder by your own rules, find duplicate files, extract image metadata, create custom anchors for filename tags, create explorer shortcuts, create and manage playlists, rebind every key, customize the look and view, and more.
 
-![The main window showing three bookmarked clips as rows, with their times, lengths and speed sliders, the waveform timeline with a bracket at each end of every cut, and the first and last frame of the selected clip](Assets/screenshots/view-list.png)
-
 **Which MPC-HC.** Every mention of MPC-HC here means [clsid2's fork](https://github.com/clsid2/mpc-hc), the actively maintained one. That is the build this editor is written against.
 
 **Portable.** No installer. Some backup data is stored in appdata, but it still retains its portability.
 
-## Multiple Views
+## Views
 
-![The storyboard in the cards layout: each cut is a card with its frame, the checkbox and number over the top left of the picture, the chapter name along the foot of it, and the times and length centred underneath](Assets/screenshots/view-cards.png)
+Click a ▶ line to see that screenshot.
 
-![The storyboard in the contact sheet layout: a row of small frames, each with the checkbox and number over its top left and the times and length along a bar at its foot](Assets/screenshots/view-contact-sheet.png)
+<details name="views" open>
+<summary><b>List</b></summary>
+<img src="Assets/screenshots/view-list.png" alt="The bookmarks as a list" width="100%">
+</details>
+<details name="views">
+<summary><b>Cards</b></summary>
+<img src="Assets/screenshots/view-cards.png" alt="The bookmarks as cards" width="100%">
+</details>
+<details name="views">
+<summary><b>Contact sheet</b></summary>
+<img src="Assets/screenshots/view-contact-sheet.png" alt="The bookmarks as a contact sheet" width="100%">
+</details>
+<details name="views">
+<summary><b>Detail</b></summary>
+<img src="Assets/screenshots/view-detail.png" alt="The bookmarks in the detail layout" width="100%">
+</details>
+<details name="views">
+<summary><b>Filmstrip</b></summary>
+<img src="Assets/screenshots/view-filmstrip.png" alt="The bookmarks as a filmstrip" width="100%">
+</details>
 
-![The storyboard in the detail layout: one cut per full-width row, the frame on the left and the number, name, times, length and speed beside it](Assets/screenshots/view-detail.png)
+## Settings
 
-![The storyboard in the filmstrip layout: each cut shows its opening and closing frame next to each other, with the start time, length and end time underneath](Assets/screenshots/view-filmstrip.png)
+Click a ▶ line to see that screenshot.
 
-## Customization
+<details name="settings" open>
+<summary><b>General</b></summary>
+<img src="Assets/screenshots/settings-general.png" alt="The General tab of Settings" width="600">
+</details>
+<details name="settings">
+<summary><b>Output</b></summary>
+<img src="Assets/screenshots/settings-output.png" alt="The Output tab of Settings" width="600">
+</details>
+<details name="settings">
+<summary><b>Cleanup</b></summary>
+<img src="Assets/screenshots/settings-cleanup.png" alt="The Cleanup tab of Settings" width="600">
+</details>
+<details name="settings">
+<summary><b>Player</b></summary>
+<img src="Assets/screenshots/settings-player.png" alt="The Player tab of Settings" width="600">
+</details>
+<details name="settings">
+<summary><b>Overlay</b></summary>
+<img src="Assets/screenshots/settings-overlay.png" alt="The Overlay tab of Settings" width="600">
+</details>
+<details name="settings">
+<summary><b>Keybindings</b></summary>
+<img src="Assets/screenshots/settings-keybindings.png" alt="The Keybindings tab of Settings" width="600">
+</details>
+<details name="settings">
+<summary><b>Advanced</b></summary>
+<img src="Assets/screenshots/settings-advanced.png" alt="The Advanced tab of Settings" width="600">
+</details>
 
-Right-click the seekbar for its own settings, or Options for the rest.
+## Customizing and tools
 
-![The Customize seekbar window, offering four ways to mark a cut — classic brackets, plain lines, chevrons, or nothing — with a transparency slider and a switch for the filled position bar](Assets/screenshots/customize-seekbar.png)
+Click a ▶ line to see that screenshot.
 
-![The Seekbar colors window, with a live preview at the top and separate palettes for the position bar, the border, the background, the brackets and the waveform, each able to follow the theme or take a colour of its own](Assets/screenshots/seekbar-colors.png)
-
-![The Save thumbnails window, asking how often to take a frame and how wide each should be, whether to write one image per frame or a single tiled sheet, and where they should go](Assets/screenshots/save-thumbnails.png)
-
-![The Convert images window, with the output format chosen from a list and a choice of writing each file beside its original, into the Save to folder, or somewhere else](Assets/screenshots/convert-images.png)
-
-![The Export as animation window, offering GIF or animated WebP with the trade-offs of each spelled out, and fields for the frame rate and width](Assets/screenshots/export-animation.png)
-
-![The Resize images window, with standard sizes from a list, a choice of fitting inside, filling and cropping, or stretching, and where the resized copies should be written](Assets/screenshots/resize-images.png)
-
-![The Scan for cuts window, with silence, black frames and scene changes as the three things that can mark the end of a clip, the thresholds for each, and a list of proposed clips to review before accepting](Assets/screenshots/find-clips.png)
-
-![The Crop window, showing a frame from the video with nothing drawn on it yet and the instruction to drag a box on the picture, a row of shape presets, and a choice between cropping the marked cuts or the whole video](Assets/screenshots/crop.png)
+<details name="tools" open>
+<summary><b>Customize toolbar</b></summary>
+<img src="Assets/screenshots/customize-toolbar.png" alt="The Customize toolbar window" width="700">
+</details>
+<details name="tools">
+<summary><b>Customize background</b></summary>
+<img src="Assets/screenshots/customize-background.png" alt="The Customize background window" width="700">
+</details>
+<details name="tools">
+<summary><b>Customize seekbar</b></summary>
+<img src="Assets/screenshots/customize-seekbar.png" alt="The Customize seekbar window" width="700">
+</details>
+<details name="tools">
+<summary><b>Customize status bar</b></summary>
+<img src="Assets/screenshots/customize-statusbar.png" alt="The Customize status bar window" width="700">
+</details>
+<details name="tools">
+<summary><b>Customize console</b></summary>
+<img src="Assets/screenshots/customize-console.png" alt="The Customize console window" width="700">
+</details>
+<details name="tools">
+<summary><b>Add watermark</b></summary>
+<img src="Assets/screenshots/add-watermark.png" alt="The Add watermark window" width="700">
+</details>
+<details name="tools">
+<summary><b>Rename files</b></summary>
+<img src="Assets/screenshots/rename-files.png" alt="The Rename files window" width="700">
+</details>
+<details name="tools">
+<summary><b>Find duplicates</b></summary>
+<img src="Assets/screenshots/find-duplicates.png" alt="The Find duplicates window" width="700">
+</details>
+<details name="tools">
+<summary><b>Sort images</b></summary>
+<img src="Assets/screenshots/sort-images.png" alt="The Sort images window" width="700">
+</details>
 
 **Upgrading keeps your settings.** A spare `settings.json` is kept in
 `%APPDATA%\MPC-HC Video Editor\` and restored only when none is found beside the
 executable — so delete-and-unpack upgrades carry over, and a deliberately fresh
 copy stays fresh.
 
-<details>
-<summary>Settings, in seven tabs</summary>
-
-**Keybindings** rebinds every action, and **Advanced** puts every setting in the
-program on one page. The five below have their own screenshots.
-
-<table>
-<tr>
-<td width="50%"><strong>General</strong> — theme, run mode, instances</td>
-<td width="50%"><strong>Output</strong> — format, quality, encoder</td>
-</tr>
-<tr>
-<td><img src="Assets/screenshots/settings-general.png" alt="The Settings window on the General tab, showing the color theme picker, the run mode and the single-instance options" width="100%"></td>
-<td><img src="Assets/screenshots/settings-output.png" alt="The Output tab, showing the default output format, the encoding quality and the H.264 encoder choice with unavailable GPU encoders grayed out" width="100%"></td>
-</tr>
-<tr>
-<td><strong>Cleanup</strong> — what is deleted, and where it goes</td>
-<td><strong>Player</strong> — web interface port, polling, ffmpeg</td>
-</tr>
-<tr>
-<td><img src="Assets/screenshots/settings-cleanup.png" alt="The Cleanup tab, showing what happens to the original video and the bookmarks file after an operation, and the Recycle Bin option" width="100%"></td>
-<td><img src="Assets/screenshots/settings-player.png" alt="The Player tab, showing the detected MPC-HC web interface port, the polling speed and the ffmpeg folder" width="100%"></td>
-</tr>
-<tr>
-<td colspan="2" align="center"><strong>Overlay</strong> — corner, opacity, click-to-seek</td>
-</tr>
-<tr>
-<td colspan="2" align="center"><img src="Assets/screenshots/settings-overlay.png" alt="The Overlay tab, showing the corner the compact overlay parks in and its background opacity" width="50%"></td>
-</tr>
-</table>
-
-</details>
+Right-click the seekbar for its own settings, or Options for the rest.
 
 ---
 
