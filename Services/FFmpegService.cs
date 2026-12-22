@@ -3102,15 +3102,10 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
     /// re-render then is the whole cost, not a recurring one paid on every
     /// theme switch.
     ///
-    /// Mixed to mono at 8 kHz first, because <c>showwavespic</c> holds every
-    /// sample it is given until the file ends. Measured on a three-hour 5.1
-    /// track: at its own rate that was 6.8 GB and 35 seconds with nothing on
-    /// the bar; mixed down it was 1 GB and 14. A picture 1600 pixels wide has
-    /// no use for the difference. Mono also draws in the full colour, where six
-    /// overlaid channels each got a sixth of it and came out faint.
-    ///
-    /// <c>split_channels=0</c> — one trace for the lot. Two channels stacked in
-    /// twenty pixels is a pattern rather than a shape.
+    /// Mixed to mono at 8 kHz, which a picture this narrow cannot tell from
+    /// the original. ffmpeg only streams the samples; the picture is drawn
+    /// here from their peaks. Its own <c>showwavespic</c> held every sample
+    /// until the file ended, which on a three-hour 5.1 track was 6.8 GB.
     ///
     /// <c>agate</c> ahead of the picture, so a scale curve can be applied
     /// safely afterward. Applying <c>scale=sqrt</c> directly used to push
@@ -3121,7 +3116,7 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
     /// so sqrt(0) is still 0 and pauses stay pauses; what it is now free to
     /// do is lift ordinary speech off the baseline without that lift also
     /// reviving the noise floor, so a laugh or a shout is not the only thing
-    /// tall enough to read. <c>filter=peak</c> keeps that content's own
+    /// tall enough to read. Drawing peaks keeps that content's own
     /// jagged detail instead of averaging it smooth.
     ///
     /// Decoding the audio is most of the wait, and one ffmpeg does it on about
@@ -3143,8 +3138,6 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
         ct.ThrowIfCancellationRequested();
 
         var count = pieces ?? (duration >= WaveformSplitSeconds ? Math.Clamp(Environment.ProcessorCount, 1, 8) : 1);
-        // Every piece has to be the same whole number of pixels wide.
-        while (count > 1 && width % count != 0) count--;
         if (duration <= 0) count = 1;
 
         var slice = duration / count;
@@ -3152,70 +3145,138 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
         string Args(int piece)
         {
             // A piece is padded out to its full length, so that audio ending
-            // early is not stretched across the whole of its share of the bar.
+            // early does not pull the pieces after it out of place.
             var seek = count == 1 ? "" : string.Create(CultureInfo.InvariantCulture,
                 $"-ss {piece * slice:F3} -t {slice:F3} ");
             var pad = count == 1 ? "" : string.Create(CultureInfo.InvariantCulture,
                 $"apad=whole_dur={slice:F3},");
 
             return $"-hide_banner -loglevel error -nostats {OpenVideo(videoPath)}{seek}-vn -i {Quoted(videoPath)} " +
-                   $"-filter_complex \"aformat=channel_layouts=mono,aresample=8000,{pad}" +
-                   $"agate=threshold=0.005:ratio=2.5:range=0.1:attack=5:release=300:detection=peak," +
-                   $"showwavespic=s={width / count}x{height}:colors={ToFfmpegColor(color)}:split_channels=0:scale=sqrt:filter=peak\" " +
-                   $"-frames:v 1 -f image2pipe -c:v png -";
+                   $"-map 0:a:0 -af \"aformat=channel_layouts=mono,aresample=8000,{pad}" +
+                   $"agate=threshold=0.005:ratio=2.5:range=0.1:attack=5:release=300:detection=peak\" " +
+                   $"-f s16le -c:a pcm_s16le -";
         }
 
-        if (count == 1) return await PipePngAsync(Args(0), ct).ConfigureAwait(false);
-
-        var parts = await Task.WhenAll(Enumerable.Range(0, count).Select(i => PipePngAsync(Args(i), ct)))
+        var parts = await Task.WhenAll(Enumerable.Range(0, count).Select(i => ReadPeaksAsync(Args(i), ct)))
             .ConfigureAwait(false);
 
-        return JoinSideBySide(parts, width / count, height);
+        // No audio at all, or a piece that failed: no picture is better than
+        // one with a hole in it that reads as silence.
+        if (parts.Any(p => p is null)) return null;
+
+        var peaks = parts.SelectMany(p => p!).ToArray();
+        return peaks.Length == 0 ? null : DrawWaveform(peaks, color, width, height);
     }
 
     /// <summary>
-    /// Videos at least this long have their waveform drawn in pieces.
+    /// Videos at least this long have their waveform read in pieces.
     /// </summary>
     private const double WaveformSplitSeconds = 600;
 
+    /// <summary>Samples behind each kept peak: a hundredth of a second.</summary>
+    private const int SamplesPerPeak = 80;
+
     /// <summary>
-    /// Lays equal-width PNGs next to each other. A missing one is left clear,
-    /// and null comes back only if all of them are missing.
+    /// Runs ffmpeg and keeps only the loudest sample of each short block of the
+    /// mono 16-bit audio it writes out. Null if it failed or wrote nothing.
     /// </summary>
-    private static byte[]? JoinSideBySide(byte[]?[] parts, int partWidth, int height)
+    private async Task<List<ushort>?> ReadPeaksAsync(string args, CancellationToken ct)
     {
-        if (parts.All(p => p is null)) return null;
-
-        var width = partWidth * parts.Length;
-        var stride = width * 4;
-        var pixels = new byte[stride * height];
-
-        for (var i = 0; i < parts.Length; i++)
+        try
         {
-            if (parts[i] is not { } png) continue;
+            var psi = new ProcessStartInfo(_ffmpegPath, args)
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
 
-            using var input = new MemoryStream(png);
-            var frame = System.Windows.Media.Imaging.BitmapFrame.Create(input,
-                System.Windows.Media.Imaging.BitmapCreateOptions.None,
-                System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
-            var bgra = new System.Windows.Media.Imaging.FormatConvertedBitmap(
-                frame, System.Windows.Media.PixelFormats.Bgra32, null, 0);
-            bgra.CopyPixels(new System.Windows.Int32Rect(0, 0, partWidth, height),
-                pixels, stride, i * partWidth * 4);
+            using var process = Process.Start(psi);
+            if (process == null) return null;
+
+            try
+            {
+                var errors = process.StandardError.ReadToEndAsync(ct);
+                var output = process.StandardOutput.BaseStream;
+
+                var peaks = new List<ushort>();
+                var buffer = new byte[64 * 1024];
+                int held = 0, samples = 0, peak = 0, read;
+
+                while ((read = await output.ReadAsync(buffer.AsMemory(held), ct).ConfigureAwait(false)) > 0)
+                {
+                    read += held;
+                    for (var i = 0; i + 1 < read; i += 2)
+                    {
+                        peak = Math.Max(peak, Math.Abs((int)(short)(buffer[i] | buffer[i + 1] << 8)));
+                        if (++samples < SamplesPerPeak) continue;
+
+                        peaks.Add((ushort)peak);
+                        samples = peak = 0;
+                    }
+
+                    // A read can end half-way through a sample.
+                    held = read % 2;
+                    if (held == 1) buffer[0] = buffer[read - 1];
+                }
+
+                if (samples > 0) peaks.Add((ushort)peak);
+
+                await errors.ConfigureAwait(false);
+                await process.WaitForExitAsync(ct).ConfigureAwait(false);
+
+                return process.ExitCode == 0 && peaks.Count > 0 ? peaks : null;
+            }
+            finally
+            {
+                EndProcess(process);
+            }
         }
-
-        var joined = System.Windows.Media.Imaging.BitmapSource.Create(
-            width, height, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, pixels, stride);
-        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
-        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(joined));
-
-        using var output = new MemoryStream();
-        encoder.Save(output);
-        return output.ToArray();
+        catch (OperationCanceledException) { throw; }
+        catch { return null; }
     }
 
     /// <summary>
-    /// "#RRGGBB" to the "0xRRGGBB" <c>showwavespic</c>'s <c>colors</c> wants.
+    /// A PNG of the peaks, spread evenly across the width: one centred bar a
+    /// column, its height the square root of the loudest sample in it.
+    /// </summary>
+    private static byte[] DrawWaveform(ushort[] peaks, string color, int width, int height)
+    {
+        var rgb = Convert.ToInt32(ToFfmpegColor(color)[2..], 16);
+        var pixels = new byte[width * 4 * height];
+
+        for (var x = 0; x < width; x++)
+        {
+            var from = (int)((long)x * peaks.Length / width);
+            var to = Math.Max(from + 1, (int)((long)(x + 1) * peaks.Length / width));
+
+            var peak = 0;
+            for (var i = from; i < to; i++) peak = Math.Max(peak, peaks[i]);
+
+            var bar = (int)Math.Round(Math.Sqrt(Math.Min(1.0, peak / 32767.0)) * height);
+            for (var y = (height - bar) / 2; y < (height - bar) / 2 + bar; y++)
+            {
+                var at = (y * width + x) * 4;
+                pixels[at] = (byte)rgb;
+                pixels[at + 1] = (byte)(rgb >> 8);
+                pixels[at + 2] = (byte)(rgb >> 16);
+                pixels[at + 3] = 255;
+            }
+        }
+
+        var picture = System.Windows.Media.Imaging.BitmapSource.Create(
+            width, height, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, pixels, width * 4);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(picture));
+
+        using var png = new MemoryStream();
+        encoder.Save(png);
+        return png.ToArray();
+    }
+
+    /// <summary>
+    /// "#RRGGBB" to "0xRRGGBB".
     /// Falls back to the usual mid grey for anything that is not exactly
     /// that shape — this reaches the command line, so a value that merely
     /// looks close is not safe to trust.
@@ -3228,8 +3289,8 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
     /// nothing usable.
     /// </summary>
     /// <remarks>
-    /// Shared by the frame grab and the waveform: both pipe a single PNG out
-    /// rather than writing a file, because both are throwaways and a portable
+    /// Used by the frame grab: it pipes a single PNG out rather than writing a
+    /// file, because it is a throwaway and a portable
     /// app should not scatter images beside itself — or leave them behind when
     /// it is killed.
     /// </remarks>
@@ -3285,7 +3346,7 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
         }
         catch
         {
-            // A thumbnail and a waveform are both niceties. Failing to make one
+            // A thumbnail is a nicety. Failing to make one
             // must never surface as an error, let alone interrupt an edit — and a
             // file with no audio at all reaches this path, which is an ordinary
             // thing for a file to be rather than a fault.
