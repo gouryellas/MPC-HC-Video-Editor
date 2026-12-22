@@ -538,17 +538,11 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
-            <Style.Triggers>
-                <!-- Greyed where it used to disappear. A heading that has a
-                     button sometimes and none at other times is a panel
-                     whose rows change height and whose icons move; greyed
-                     in place says the same thing — there is nothing to act
-                     on yet — while leaving the panel still. -->
-                <Trigger Property="IsEnabled" Value="False">
-                    <Setter Property="Opacity" Value="0.35"/>
-                    <Setter Property="Cursor" Value="Arrow"/>
-                </Trigger>
-            </Style.Triggers>
+            <!-- No greyed state. These are live whether or not anything is
+                 loaded: with nothing loaded the button asks for a file, or a
+                 folder, of the kind its heading names. The red "<none>"
+                 under the heading already says there is nothing there, and a
+                 dim icon beside it only took away the way to fix that. -->
         </Style>
 
         <!-- One effect mark. Each is drawn on its own rather than as one line
@@ -4465,7 +4459,8 @@
                                       Background="Transparent" BorderThickness="0"
                                       Foreground="{DynamicResource TextBody}"
                                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                      PreviewMouseWheel="Storyboard_PreviewMouseWheel">
+                                      PreviewMouseWheel="Storyboard_PreviewMouseWheel"
+                                      PreviewMouseLeftButtonDown="StoryboardThumb_PreviewMouseLeftButtonDown">
                                 <ListView.ItemContainerStyle>
                                     <Style TargetType="ListViewItem">
                                         <Setter Property="Padding" Value="0"/>
@@ -4650,7 +4645,7 @@
                             <TextBlock Text="CURRENT DIRECTORY" FontSize="12" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
                             <Button Style="{StaticResource HeaderIcon}"
-                                    Command="{Binding OpenVideoFolderCommand}"
+                                    Command="{Binding ShowFolderOrPickCommand}"
                                     ToolTip="Open this folder">
                                 <!-- A plain folder. The one beside CURRENT
                                      VIDEO has a reel on it because it opens
@@ -4682,7 +4677,7 @@
                             <TextBlock Text="CURRENT VIDEO" FontSize="12" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
                             <Button Style="{StaticResource HeaderIcon}"
-                                    Command="{Binding RevealVideoCommand}"
+                                    Command="{Binding ShowVideoOrPickCommand}"
                                     ToolTip="Show this video in Explorer">
                                 <Image Style="{DynamicResource MenuIcon}"
                                        Source="pack://application:,,,/Assets/icons/icon-folder-video_open.png"/>
@@ -4821,7 +4816,7 @@
                                  the heading. Greyed by its own CanExecute
                                  while there is no such file. -->
                             <Button Style="{StaticResource HeaderIcon}"
-                                    Command="{Binding EditBookmarksCommand}"
+                                    Command="{Binding EditBookmarksOrPickCommand}"
                                     ToolTip="Open the bookmark file in a text editor — changes are picked up when this window regains focus">
                                 <Image Style="{DynamicResource MenuIcon}"
                                        Source="pack://application:,,,/Assets/icons/icon-chapters.png"/>
@@ -4854,9 +4849,7 @@
                                  when it can run; HasLoadedPlaylist is that
                                  opinion. -->
                             <Button Style="{StaticResource HeaderIcon}"
-                                    Command="{Binding OpenPlaylistFileCommand}"
-                                    CommandParameter="{Binding LoadedPlaylistPath}"
-                                    IsEnabled="{Binding HasLoadedPlaylist}"
+                                    Command="{Binding ShowPlaylistOrPickCommand}"
                                     ToolTip="Open the playlist in a text editor">
                                 <Image Style="{DynamicResource MenuIcon}"
                                        Source="pack://application:,,,/Assets/icons/icon-chapters.png"/>
@@ -4900,7 +4893,21 @@
                         <TextBlock Text="{Binding HotkeyDisplay}" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold"
                                    Foreground="{DynamicResource ValueYellow}" Margin="0,2,0,18"/>
 
-                        <TextBlock Text="MPC-HC" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondary}"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="MPC-HC" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"/>
+                            <!-- Starts the player, loaded video and all. Live
+                                 whether or not it is already running, like
+                                 the headings above: MPC-HC is single-instance
+                                 by default, so a second start hands the file
+                                 to the window already open. -->
+                            <Button Style="{StaticResource HeaderIcon}"
+                                    Command="{Binding StartPlayerCommand}"
+                                    ToolTip="Start MPC-HC">
+                                <Image Style="{DynamicResource MenuIcon}"
+                                       Source="pack://application:,,,/Assets/icons/icon-play.png"/>
+                            </Button>
+                        </StackPanel>
                         <TextBlock Margin="0,4,0,0">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">

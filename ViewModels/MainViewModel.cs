@@ -2280,7 +2280,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         _ffmpeg = new FFmpegService(_settings.Current.FfmpegFolder);
         _thumbnails = new ThumbnailService(_ffmpeg);
-        _mpc = new MpcHcService();
+        _mpc = new MpcHcService { ExePath = _settings.Current.MpcHcExePath };
         _bookmarks = new BookmarkService();
         _playlists = new PlaylistService();
         _images = new ImageConversionService();
@@ -4847,6 +4847,47 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
+    /// Plays one cut in MPC-HC — what clicking a thumbnail in the storyboard
+    /// views does.
+    /// </summary>
+    /// <remarks>
+    /// A complete cut plays from its start to its end at its own speed, the
+    /// same way Play selected would play it alone, and cancels any sequence
+    /// already running. An open bookmark has no end to stop at, so the player
+    /// is just set going from its start.
+    /// </remarks>
+    // Concurrent so a second double-click while one cut is still playing is
+    // taken rather than ignored: PlayCutsAsync cancels the running one.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task PlayCutAsync(Bookmark? bookmark)
+    {
+        if (bookmark is null) return;
+
+        // Unlike Play all, a double-clicked thumbnail means "show me this",
+        // so the player comes forward. Once now, and once more after the
+        // mouse has finished with the click, so the list taking focus back
+        // on the release cannot leave the player behind it.
+        _mpc.BringToFront();
+        _ = Application.Current.Dispatcher.InvokeAsync(async () =>
+        {
+            await Task.Delay(250);
+            _mpc.BringToFront();
+        });
+
+        if (bookmark.IsValid)
+        {
+            await PlayCutsAsync(new List<Bookmark> { bookmark }, "this");
+            return;
+        }
+
+        _playbackCts?.Cancel();
+        await SeekToTime(bookmark.StartSeconds);
+        await Task.Delay(150);
+        _mpc.Play();
+        AssumePlaying(true);
+    }
+
+    /// <summary>
     /// Shared implementation for <see cref="PlayAllAsync"/> and
     /// <see cref="PlaySelectedAsync"/>. Sequences through the given list
     /// of bookmarks, seeking + playing each one for its effective
@@ -4881,8 +4922,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         // Cancel any previous playback loop before starting a new one.
         _playbackCts?.Cancel();
-        _playbackCts = new CancellationTokenSource();
-        var token = _playbackCts.Token;
+        var cts = new CancellationTokenSource();
+        _playbackCts = cts;
+        var token = cts.Token;
 
         IsPlayingCuts = true;
 
@@ -5005,7 +5047,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             if (token.IsCancellationRequested)
             {
-                StatusText = "Playback stopped.";
+                // Replaced by a newer playback, which has its own status line.
+                if (ReferenceEquals(_playbackCts, cts)) StatusText = "Playback stopped.";
             }
             else if (abandoned)
             {
@@ -5022,9 +5065,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            IsPlayingCuts = false;
-            try { _playbackCts.Dispose(); } catch { }
-            _playbackCts = null;
+            // Only if no newer playback has started in the meantime — a cut
+            // double-clicked while another plays cancels this loop, and its
+            // clean-up must not end the one that replaced it.
+            if (ReferenceEquals(_playbackCts, cts))
+            {
+                IsPlayingCuts = false;
+                _playbackCts = null;
+            }
+            try { cts.Dispose(); } catch { }
         }
     }
 
@@ -5602,7 +5651,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                                          offerApplyToAll: _batchRemaining > 1)
             { Owner = DialogOwner };
 
-            if (dlg.ShowDialog() != true) return Task.FromResult<string?>(null);
+            if (AskInFront(dlg) != true) return Task.FromResult<string?>(null);
 
             // Remember it only for the choices that can repeat. A name typed
             // into Rename would collide with itself on the next file, so that
@@ -5736,7 +5785,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 offerApplyToAll: _batchRemaining > 1)
             { Owner = DialogOwner };
 
-            if (dlg.ShowDialog() != true || string.IsNullOrWhiteSpace(dlg.NewStem))
+            if (AskInFront(dlg) != true || string.IsNullOrWhiteSpace(dlg.NewStem))
             {
                 canceled = true;
                 return candidate;
@@ -5805,12 +5854,45 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private string NamedStem(string sourceStem, int counter = 1, Bookmark? bookmark = null)
     {
         var template = _settings.Current.NameTemplate;
+
+        // One tag on means one tag on the file. A source that already
+        // carries a bracket — it was written by this program once already —
+        // used to keep it and take ours as well, so merging five [cs] files
+        // with [done] on produced "…[cs][done].mp4": two tags from a single
+        // selected one. The tag it arrived with is dropped and the chosen
+        // one put in its place.
+        if (_settings.GetActiveSuffixTexts().Count == 1 && NameTemplate.HasTag(template))
+            sourceStem = WithoutTags(sourceStem);
+
         var stem = NameTemplate.Build(template, sourceStem, SuffixBracket(counter), bookmark);
 
         // Without {tag} the counter has no bracket to go in, and the second
         // name would be the first again.
         if (counter > 1 && !NameTemplate.HasTag(template)) stem += $"[{counter}]";
         return stem;
+    }
+
+    /// <summary>
+    /// A name with its trailing bracket tags taken off: <c>clip[cs]</c> and
+    /// <c>clip[cs][done]</c> both come back as <c>clip</c>.
+    /// </summary>
+    /// <remarks>
+    /// Every bracket at the end, not only the last: a file can have been
+    /// through two operations. A name that is nothing but brackets is left
+    /// alone — there would be no name left to write.
+    /// </remarks>
+    private static string WithoutTags(string stem)
+    {
+        var bare = stem;
+
+        while (true)
+        {
+            var (head, bracket) = FileNameRules.SplitSuffix(bare);
+            if (bracket.Length == 0 || head.Length == 0) break;
+            bare = head;
+        }
+
+        return bare.Length == 0 ? stem : bare.TrimEnd();
     }
 
     /// <summary>
@@ -6382,7 +6464,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // "apply to all" decision into this prompt.
         BeginNameBatch(1);
         var outPath = await ResolveOutputPathAsync(basePath);
-        if (outPath == null) return;
+        if (outPath == null)
+        {
+            // Said rather than returned from in silence. There is a prompt
+            // behind this — the name, or a file of that name already there —
+            // and backing out of it used to end the whole operation with no
+            // word anywhere: the merge was confirmed and then nothing
+            // happened, which is indistinguishable from a bug.
+            StatusText = "Merge canceled — no name to write to.";
+            return;
+        }
 
         var fileCount = chosen.Length;
         var outName = Path.GetFileName(outPath);
@@ -6750,7 +6841,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 if (p.ItemIndex is { } segment && segment >= 0 && segment < toMerge.Count)
                     MarkStep(toMerge[segment]);
             });
-            await _ffmpeg.MergeBookmarksAsync(Session.VideoPath, outPath, toMerge, progress, default, format);
+            await _ffmpeg.MergeBookmarksAsync(Session.VideoPath, outPath, toMerge, progress, default, format,
+                                              trimming ? "Trimming" : "Merging");
 
             StatusOnly($"Created {Path.GetFileName(outPath)}");
             LogCreated(Path.GetFileName(outPath), Path.GetDirectoryName(outPath) ?? "");
@@ -7056,7 +7148,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             // Reuse the same FFmpeg path that SplitSelected uses — it
             // honours Speed and IsFlipped on the bookmark.
-            await _ffmpeg.MergeBookmarksAsync(Session.VideoPath, outPath, new[] { bookmark }, progress, default, format);
+            await _ffmpeg.MergeBookmarksAsync(Session.VideoPath, outPath, new[] { bookmark }, progress, default, format, "Saving");
 
             ProgressPercent = 100;
             StatusOnly($"Created clip → {Path.GetFileName(outPath)}");
@@ -7180,11 +7272,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // shows the two joined as "Converting images to PNG · Writing".
             Job.Report("Writing", (double)done / ofd.FileNames.Length * 100);
 
-            // Stage and count, the way the scan windows say it. The file
-            // being worked on is not repeated here — the job panel shows
-            // it already, and the bar is the one line that has to stay
-            // readable from across the room.
-            StatusText = $"Converting…   {done + 1:N0} of {ofd.FileNames.Length:N0}";
+            // Which image of how many, and which one — the same shape every
+            // batch operation uses on the bar and in the log.
+            StatusText = ofd.FileNames.Length > 1
+                ? $"Converting image {done + 1:N0}/{ofd.FileNames.Length:N0}:  \"{Path.GetFileName(file)}\""
+                : $"Converting…";
 
             var outPath = await ResolveOutputPathAsync(
                 GetSuffixedOutputPath(file, format.Extension, _lastImageFolder));
@@ -7395,7 +7487,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             Job.SetFile(done, Path.GetFileName(file));
             Job.Report("Writing", (double)done / ofd.FileNames.Length * 100);
             // Stage and count, as the conversion above says it.
-            StatusText = $"Resizing…   {done + 1:N0} of {ofd.FileNames.Length:N0}";
+            StatusText = ofd.FileNames.Length > 1
+                ? $"Resizing image {done + 1:N0}/{ofd.FileNames.Length:N0}:  \"{Path.GetFileName(file)}\""
+                : $"Resizing…";
 
             var format = ImageConversionService.FormatForFile(file);
             if (!string.Equals(format.Extension, Path.GetExtension(file), StringComparison.OrdinalIgnoreCase))
@@ -7523,7 +7617,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _batchRemaining = ofd.FileNames.Length - done;
             Job.SetFile(done, Path.GetFileName(file));
             Job.Report("Writing", (double)done / ofd.FileNames.Length * 100);
-            StatusText = $"Rotating…   {done + 1:N0} of {ofd.FileNames.Length:N0}";
+            StatusText = ofd.FileNames.Length > 1
+                ? $"Rotating image {done + 1:N0}/{ofd.FileNames.Length:N0}:  \"{Path.GetFileName(file)}\""
+                : $"Rotating…";
 
             var format = ImageConversionService.FormatForFile(file);
             if (!string.Equals(format.Extension, Path.GetExtension(file), StringComparison.OrdinalIgnoreCase))
@@ -7913,6 +8009,31 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// owning a window only puts the box above <em>it</em> — not above the
     /// player sitting above them both.
     /// </remarks>
+    /// <summary>
+    /// Shows one of our own modal dialogs where it can be seen, the way
+    /// <see cref="Confirm"/> shows a message box.
+    /// </summary>
+    /// <remarks>
+    /// The name prompt and the collision prompt are raised in the middle of
+    /// an operation that may have been started from somewhere else entirely
+    /// — a drop from Explorer, a hotkey over a fullscreen player. Owned by a
+    /// window that is not in front, the dialog opens behind whatever is, and
+    /// the program sits waiting on a question nobody can see. From the
+    /// outside that looks like nothing happening at all.
+    /// </remarks>
+    private static bool? AskInFront(Window dlg)
+    {
+        var owner = dlg.Owner;
+
+        Editor()?.RaiseToFront();
+
+        var wasTopmost = owner?.Topmost ?? false;
+        if (owner is not null) owner.Topmost = true;
+
+        try { return dlg.ShowDialog(); }
+        finally { if (owner is not null) owner.Topmost = wasTopmost; }
+    }
+
     private static bool Confirm(string prompt, string caption)
     {
         var owner = DialogOwner;
@@ -8048,7 +8169,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 GetSuffixedOutputPath(file, format.Extension, ResolveSaveToDirectory()));
             if (outPath == null) { done++; continue; }
 
-            StatusText = $"Converting {Path.GetFileName(file)}…";
+            StatusText = ofd.FileNames.Length > 1
+                ? $"Converting file {done + 1}/{ofd.FileNames.Length}:  \"{Path.GetFileName(file)}\" to {label}"
+                : $"Converting {Path.GetFileName(file)}…";
             ProgressPercent = (double)done / ofd.FileNames.Length * 100;
 
             // Scale this file's own progress into its slice of the batch, so
@@ -8164,7 +8287,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         foreach (var file in ofd.FileNames)
         {
             _batchRemaining = ofd.FileNames.Length - done;
-            StatusText = $"Extracting: {Path.GetFileName(file)}";
+            StatusText = ofd.FileNames.Length > 1
+                ? $"Extracting file {done + 1}/{ofd.FileNames.Length}:  \"{Path.GetFileName(file)}\""
+                : $"Extracting: {Path.GetFileName(file)}";
             ProgressPercent = (double)step / totalSteps * 100;
             Job.SetFile(done, Path.GetFileName(file));
 
@@ -8397,12 +8522,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             {
                 var pct = 20 + p.Percent * 0.8;
                 ProgressPercent = pct;
-                StatusText = p.Message;
+                StatusText = Said(p);
                 Job.Report(p.Message, pct);
             });
 
             Job.SetFile(0, Path.GetFileName(outPath));
-            await _ffmpeg.MergeBookmarksAsync(source, outPath, cuts, mergeProgress, default, format);
+            await _ffmpeg.MergeBookmarksAsync(source, outPath, cuts, mergeProgress, default, format, "Keeping");
 
             var gaps = keep.Count - 1 + (keep[0].Start > 0.05 ? 1 : 0) + (keep[^1].End < duration - 0.05 ? 1 : 0);
             summary = $"Removed {Bookmark.FormatTime(removed)} of silence in {gaps} place(s) · " +
@@ -8507,7 +8632,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 GetSuffixedOutputPath(file, ".mp4", ResolveSaveToDirectory()));
             if (outPath == null) { done++; continue; }
 
-            StatusText = $"Compressing {Path.GetFileName(file)}…";
+            StatusText = files.Length > 1
+                ? $"Compressing file {done + 1}/{files.Length}:  \"{Path.GetFileName(file)}\""
+                : $"Compressing {Path.GetFileName(file)}…";
 
             var slice = 100.0 / files.Length;
             var basePct = done * slice;
@@ -8596,7 +8723,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 GetSuffixedOutputPath(file, format.Extension, ResolveSaveToDirectory()));
             if (outPath == null) { done++; continue; }
 
-            StatusText = $"Watermarking {Path.GetFileName(file)}…";
+            StatusText = files.Length > 1
+                ? $"Watermarking file {done + 1}/{files.Length}:  \"{Path.GetFileName(file)}\""
+                : $"Watermarking {Path.GetFileName(file)}…";
 
             var slice = 100.0 / files.Length;
             var basePct = done * slice;
@@ -8674,7 +8803,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             Job.SetFile(done, Path.GetFileName(file));
             Job.Report("Copying without metadata", (double)done / files.Length * 100);
             ProgressPercent = (double)done / files.Length * 100;
-            StatusText = $"Cleaning {Path.GetFileName(file)}…";
+            StatusText = files.Length > 1
+                ? $"Cleaning file {done + 1}/{files.Length}:  \"{Path.GetFileName(file)}\""
+                : $"Cleaning {Path.GetFileName(file)}…";
 
             var extension = Path.GetExtension(file);
             var candidate = GetSuffixedOutputPath(file, extension, ResolveSaveToDirectory());
@@ -10362,6 +10493,113 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
+    // ------------------------------------------------------------------
+    // The side panel's heading icons
+    // ------------------------------------------------------------------
+    //
+    // One button per heading, always live. With something loaded it acts on
+    // it — opens the folder, finds the video, opens the file. With nothing
+    // loaded it asks for one, of exactly the kind the heading names, and
+    // then does the same thing.
+    //
+    // They were greyed before, which answered a question nobody had: the
+    // panel says "<none>" in red directly underneath, so the user already
+    // knows nothing is loaded. What they want from the button there is the
+    // way to fix that.
+    //
+    // Separate commands rather than relaxing the ones behind them, because
+    // those are on menus too: "Show in Explorer" with no video is correctly
+    // greyed in a menu, where there is no empty line beside it making the
+    // offer.
+
+    /// <summary>The CURRENT DIRECTORY icon: open the folder, or pick one.</summary>
+    [RelayCommand]
+    private void ShowFolderOrPick()
+    {
+        if (CanRevealVideo)
+        {
+            OpenVideoFolder();
+            return;
+        }
+
+        var picker = new OpenFolderDialog { Title = "Open a folder" };
+        if (picker.ShowDialog() != true) return;
+
+        OpenFolder(picker.FolderName);
+    }
+
+    /// <summary>The CURRENT VIDEO icon: find the video, or open one.</summary>
+    [RelayCommand]
+    private async Task ShowVideoOrPick()
+    {
+        if (CanRevealVideo)
+        {
+            RevealVideo();
+            return;
+        }
+
+        await OpenVideoFile();
+    }
+
+    /// <summary>The CURRENT BOOKMARKS icon: open the file, or load one.</summary>
+    [RelayCommand]
+    private void EditBookmarksOrPick()
+    {
+        if (CanEditBookmarks()) EditBookmarks();
+        else OpenBookmarkFile();
+    }
+
+    /// <summary>
+    /// The MPC-HC icon: start the player, with the loaded video if there is
+    /// one.
+    /// </summary>
+    /// <remarks>
+    /// Where it is comes from <see cref="MpcHcService.FindExecutable"/> —
+    /// the saved path, the registry, then the install folders. Only when all
+    /// three come up empty does this ask, and the answer is kept, so it is a
+    /// question asked once on a machine that needs it and never on one that
+    /// does not.
+    /// </remarks>
+    [RelayCommand]
+    private void StartPlayer()
+    {
+        if (_mpc.FindExecutable() is null && !AskWhereMpcIs()) return;
+
+        var started = Session.HasVideo
+            ? _mpc.LaunchVideo(Session.VideoPath)
+            : _mpc.LaunchPlayer();
+
+        StatusText = started ? "Starting MPC-HC…" : "MPC-HC could not be started.";
+    }
+
+    /// <summary>
+    /// Asks for the player's executable and remembers the answer.
+    /// </summary>
+    /// <returns><c>false</c> if the question was closed without one.</returns>
+    private bool AskWhereMpcIs()
+    {
+        var ofd = new OpenFileDialog
+        {
+            Filter = "MPC-HC|mpc-hc64.exe;mpc-hc.exe;mpc-be64.exe;mpc-be.exe|Programs|*.exe",
+            Title = "Where is MPC-HC?"
+        };
+
+        if (ofd.ShowDialog() != true || !File.Exists(ofd.FileName)) return false;
+
+        _settings.Current.MpcHcExePath = ofd.FileName;
+        _settings.Save();
+        _mpc.ExePath = ofd.FileName;
+        return true;
+    }
+
+    /// <summary>The CURRENT PLAYLIST icon: open the playlist, or load one.</summary>
+    [RelayCommand]
+    private void ShowPlaylistOrPick()
+    {
+        if (HasLoadedPlaylist) OpenPlaylistFile(LoadedPlaylistPath);
+        else LoadPlaylistFile();
+    }
+
     /// <summary>
     /// Opens a video, and nothing else.
     /// </summary>
@@ -10873,6 +11111,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var extras = new AdvancedExtras
         {
             SaveToFolder = _pinnedSaveToFolder,
+            MpcHcExePath = current.MpcHcExePath ?? "",
             QuickSaveFolder = current.QuickSaveFolder ?? "",
             PlaylistFolder = current.PlaylistFolder ?? "",
             Hotkey = _hotkeys.Binding,
@@ -11034,6 +11273,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _pinnedSaveToFolder = extras.SaveToFolder;
             Session.OutputDirectory = ResolveSaveToDirectory();
             foldersChanged = true;
+        }
+        if (extras.MpcHcExePath != (s.MpcHcExePath ?? ""))
+        {
+            s.MpcHcExePath = extras.MpcHcExePath;
+            _mpc.ExePath = extras.MpcHcExePath;
         }
         if (extras.QuickSaveFolder != (s.QuickSaveFolder ?? ""))
         {
@@ -12802,7 +13046,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             {
                 i++;
                 _batchRemaining = cuts.Count - i + 1;
-                StatusText = $"Exporting {b.StartDisplay} → {b.EndDisplay} as {label}";
+                StatusText = cuts.Count > 1
+                    ? $"Exporting segment {i}/{cuts.Count}:  from {b.StartDisplay} - {b.EndDisplay} as {label}"
+                    : $"Exporting {b.StartDisplay} → {b.EndDisplay} as {label}";
                 Job.SetFile(i - 1, Path.GetFileName(Session.VideoPath));
 
                 var outPath = await ResolveOutputPathAsync(
@@ -13562,7 +13808,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (!CanRevealVideo) return;
 
-        var folder = System.IO.Path.GetDirectoryName(Session.VideoPath);
+        OpenFolder(System.IO.Path.GetDirectoryName(Session.VideoPath));
+    }
+
+    /// <summary>Opens a folder in Explorer. Does nothing if it is not there.</summary>
+    private static void OpenFolder(string? folder)
+    {
         if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return;
 
         try

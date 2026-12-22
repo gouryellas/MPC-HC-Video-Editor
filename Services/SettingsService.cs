@@ -300,6 +300,18 @@ public class AppSettings
     public PollSpeed PollSpeed { get; set; } = PollSpeed.Balanced;
 
     /// <summary>
+    /// The player's executable, when it is somewhere nothing can find it.
+    /// Blank means look for it: the registry first, then the usual install
+    /// folders.
+    /// </summary>
+    /// <remarks>
+    /// Written the one time the Start button has to ask, so it only ever
+    /// asks once. Also the way to point the program at a particular build
+    /// when more than one is installed.
+    /// </remarks>
+    public string MpcHcExePath { get; set; } = string.Empty;
+
+    /// <summary>
     /// Port MPC-HC's web interface listens on — Options ▸ Player ▸ Web
     /// Interface. Only used for seeking; everything else goes through window
     /// messages and works regardless.

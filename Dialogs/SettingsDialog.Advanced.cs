@@ -45,6 +45,12 @@ public enum AdvancedKind
 public sealed class AdvancedExtras
 {
     public string SaveToFolder { get; set; } = "";
+
+    /// <summary>
+    /// The player's executable, when it had to be pointed at by hand.
+    /// Blank is the normal case: it is found rather than told.
+    /// </summary>
+    public string MpcHcExePath { get; set; } = "";
     public string QuickSaveFolder { get; set; } = "";
     public string PlaylistFolder { get; set; } = "";
     public HotkeyBinding Hotkey { get; set; } = HotkeyBinding.None;
@@ -405,6 +411,24 @@ public partial class SettingsDialog
                 Folder("SaveToFolder", () => x.SaveToFolder, v => x.SaveToFolder = v),
                 Folder("QuickSaveFolder", () => x.QuickSaveFolder, v => x.QuickSaveFolder = v),
                 Folder("PlaylistFolder", () => x.PlaylistFolder, v => x.PlaylistFolder = v),
+
+                // A file, not a folder, so it takes a plain box: the path to
+                // mpc-hc.exe for an install nothing can find on its own.
+                new AdvancedSetting("MpcHcExePath",
+                    "The full path to mpc-hc.exe, or blank to find it.",
+                    () => x.MpcHcExePath,
+                    text =>
+                    {
+                        if (text.Length == 0)
+                        {
+                            x.MpcHcExePath = "";
+                            return true;
+                        }
+
+                        if (!File.Exists(text)) return false;
+                        x.MpcHcExePath = text;
+                        return true;
+                    }),
 
                 // The background picture has its own window, so these have no
                 // control on this page to read. They go to the settings that

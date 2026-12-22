@@ -2583,6 +2583,98 @@ public partial class MainWindow : Window
     }
 
     // ------------------------------------------------------------------
+    // Double-clicking a thumbnail plays that cut in MPC-HC
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Plays the cut whose picture was double-clicked.
+    /// </summary>
+    /// <remarks>
+    /// Read off the press rather than the release: the list item captures the
+    /// mouse once it is pressed, so the release only ever reports the item
+    /// itself, never the picture inside it. A double click cannot start a
+    /// drag, and the first click still selects the card as before. Only the
+    /// picture counts: the check box, the quick-save button and the
+    /// timestamps keep their own jobs.
+    /// </remarks>
+    private void StoryboardThumb_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        ThumbTrace($"down clicks={e.ClickCount} src={e.OriginalSource?.GetType().Name}");
+        if (e.ClickCount != 2 || _vm is null) return;
+        if (e.OriginalSource is not DependencyObject source) return;
+        if (IsOnControl(source)) { ThumbTrace("on a control"); return; }
+
+        var container = ItemsControl.ContainerFromElement((ItemsControl)sender, source) as ListViewItem;
+        if (container?.DataContext is not Bookmark bookmark) { ThumbTrace("no bookmark"); return; }
+        if (!IsOverThumbnail(container, e)) { ThumbTrace("not over a picture"); return; }
+
+        ThumbTrace($"play #{bookmark.Index} canExec={_vm.PlayCutCommand.CanExecute(bookmark)}");
+        if (_vm.PlayCutCommand.CanExecute(bookmark))
+            _vm.PlayCutCommand.Execute(bookmark);
+        e.Handled = true;
+    }
+
+    [System.Diagnostics.Conditional("THUMBTRACE")]
+    private static void ThumbTrace(string text) =>
+        File.AppendAllText(Path.Combine(Path.GetTempPath(), "thumbclick.log"),
+            $"{DateTime.Now:HH:mm:ss.fff} {text}{Environment.NewLine}");
+
+    /// <summary>
+    /// Whether the press landed on a control drawn on or beside the picture —
+    /// the check box, the quick-save button, a timestamp, a nudge arrow — which
+    /// keeps its own job.
+    /// </summary>
+    private static bool IsOnControl(DependencyObject? source)
+    {
+        while (source is not null and not ListViewItem)
+        {
+            if (source is ButtonBase or TextBox or Hyperlink) return true;
+            source = source is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(source)
+                : LogicalTreeHelper.GetParent(source);
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the pointer is inside one of the card's picture frames.
+    /// </summary>
+    /// <remarks>
+    /// Measured against the frame the picture sits in rather than asked of
+    /// whatever was hit: the number plate, the name strip and the hover
+    /// length all lie over the picture, and the black letterbox around a
+    /// frame of another shape is not the image either — but all of it reads
+    /// as the picture to the person clicking it.
+    /// </remarks>
+    private static bool IsOverThumbnail(DependencyObject root, MouseEventArgs e)
+    {
+        foreach (var image in Descendants<Image>(root))
+        {
+            var path = BindingOperations.GetBindingExpression(image, Image.SourceProperty)
+                ?.ParentBinding.Path?.Path;
+            if (path is null || !path.Contains("Thumbnail", StringComparison.Ordinal)) continue;
+
+            var frame = VisualTreeHelper.GetParent(image) as FrameworkElement ?? image;
+            if (!frame.IsVisible) continue;
+            var at = e.GetPosition(frame);
+            if (at.X >= 0 && at.Y >= 0 && at.X <= frame.ActualWidth && at.Y <= frame.ActualHeight)
+                return true;
+        }
+        return false;
+    }
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match) yield return match;
+            foreach (var deeper in Descendants<T>(child)) yield return deeper;
+        }
+    }
+
+    // ------------------------------------------------------------------
     // Committing a chapter name
     // ------------------------------------------------------------------
 

@@ -1217,7 +1217,8 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
         IList<Bookmark> bookmarks,
         IProgress<FFmpegProgressEventArgs>? progress = null,
         CancellationToken ct = default,
-        VideoFormats.Format? format = null)
+        VideoFormats.Format? format = null,
+        string verb = "Processing")
     {
         if (bookmarks.Count == 0)
             throw new ArgumentException("No bookmarks provided");
@@ -1264,7 +1265,7 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
                     // What the segment is, not only which number it is. The
                     // log keeps every line, and "2/5" on its own says
                     // nothing once anything else has scrolled past it.
-                    Message = $"Processing segment {i + 1}/{total}",
+                    Message = $"{verb} segment {i + 1}/{total}",
                     Detail = $"\"{sourceName}\" from {b.StartDisplay} - {b.EndDisplay} " +
                              $"@ {b.EffectiveDurationDisplay}",
                     Current = (int)(i / (double)total * segmentShare),
@@ -2262,7 +2263,7 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
                 // prepared or in what order.
                 progress?.Report(new FFmpegProgressEventArgs
                 {
-                    Message = $"Processing file {i + 1}/{files.Count}",
+                    Message = $"Merging file {i + 1}/{files.Count}",
                     Detail = $"\"{Path.GetFileName(files[i])}\" @ " +
                              Models.Bookmark.FormatDuration(await GetDurationAsync(files[i])),
                     Current = i,

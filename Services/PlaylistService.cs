@@ -224,10 +224,16 @@ public class PlaylistService
     }
 
     /// <summary>
-    /// Appends one or more files to a playlist. Files already present
-    /// (case-insensitive) are skipped to avoid duplicates. Creates the file
-    /// if it doesn't exist.
+    /// Appends one or more files to a playlist. A file whose <em>name</em> is
+    /// already listed is skipped, case-insensitively, whatever folder either
+    /// copy is in. Creates the file if it doesn't exist.
     /// </summary>
+    /// <remarks>
+    /// By name rather than by path because two copies of one video in two
+    /// folders are the same video to anyone reading the list: the entries
+    /// show the name, so the playlist came back with what looked like the
+    /// same line twice. One of them on the list is enough.
+    /// </remarks>
     public void AddFiles(string plsPath, IEnumerable<string> files)
     {
         // Read through the detecting reader and rewrite whole, rather than
@@ -236,15 +242,37 @@ public class PlaylistService
         // legacy for its existing entries while gaining UTF-8 ones — a file in
         // two encodings at once. Rewriting converts it properly, once.
         var entries = ReadEntries(plsPath);
-        var seen = new HashSet<string>(entries, StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(entries.Select(NameKey), StringComparer.OrdinalIgnoreCase);
 
         foreach (var f in files)
         {
-            if (string.IsNullOrWhiteSpace(f) || !seen.Add(f)) continue;
+            if (string.IsNullOrWhiteSpace(f) || !seen.Add(NameKey(f))) continue;
             entries.Add(f);
         }
 
         WriteEntries(plsPath, entries);
+    }
+
+    /// <summary>
+    /// What two entries are compared on: the file name alone.
+    /// </summary>
+    /// <remarks>
+    /// The whole string for anything with no name to take — a URL, or a path
+    /// malformed enough that <see cref="Path.GetFileName(string)"/> comes
+    /// back empty. Comparing those on nothing would make every one of them a
+    /// duplicate of the last.
+    /// </remarks>
+    private static string NameKey(string path)
+    {
+        try
+        {
+            var name = Path.GetFileName(path.Trim());
+            return name.Length == 0 ? path.Trim() : name;
+        }
+        catch
+        {
+            return path.Trim();
+        }
     }
 
     /// <summary>

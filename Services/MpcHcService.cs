@@ -809,9 +809,52 @@ public partial class MpcHcService
     {
         var hwnd = FindMpcWindow();
         if (hwnd == IntPtr.Zero) return;
-        ShowWindow(hwnd, 9); // SW_RESTORE
-        SetForegroundWindow(hwnd);
+
+        // Restore only a minimized player. SW_RESTORE on a maximized or
+        // full-screen one would drop it back to its normal size.
+        ShowWindow(hwnd, IsIconic(hwnd) ? 9 /* SW_RESTORE */ : 5 /* SW_SHOW */);
+
+        // Windows only lets the foreground app hand the foreground on, and
+        // quietly refuses otherwise. Joining the input of the thread that has
+        // it makes the request count as coming from that thread.
+        var foreground = GetForegroundWindow();
+        var ourThread = GetCurrentThreadId();
+        var fgThread = foreground == IntPtr.Zero ? 0u : GetWindowThreadProcessId(foreground, IntPtr.Zero);
+        var attached = fgThread != 0 && fgThread != ourThread && AttachThreadInput(ourThread, fgThread, true);
+        try
+        {
+            // Topmost and straight back again: lifts it above every window,
+            // including ones that would otherwise stay over it, without
+            // leaving it pinned on top afterwards.
+            SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpShowWindow);
+            SetWindowPos(hwnd, HwndNoTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpShowWindow);
+            BringWindowToTop(hwnd);
+            SetForegroundWindow(hwnd);
+        }
+        finally
+        {
+            if (attached) AttachThreadInput(ourThread, fgThread, false);
+        }
     }
+
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, IntPtr processId);
+
+    [DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    private static readonly IntPtr HwndTopmost = new(-1);
+    private static readonly IntPtr HwndNoTopmost = new(-2);
+    private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpShowWindow = 0x0040;
 
     /// <summary>
     /// Launches the given video file in MPC-HC (or, if MPC-HC cannot be
@@ -843,7 +886,7 @@ public partial class MpcHcService
         if (string.IsNullOrWhiteSpace(path)) return false;
 
         // 1) Try to locate mpc-hc.exe / mpc-hc64.exe / mpc-be.exe directly.
-        var exe = FindMpcExecutable();
+        var exe = FindExecutable();
         if (exe != null)
         {
             try
@@ -932,7 +975,7 @@ public partial class MpcHcService
         if (paths is null || paths.Count == 0) return false;
         if (paths.Count == 1) return LaunchVideo(paths[0]);
 
-        var exe = FindMpcExecutable();
+        var exe = FindExecutable();
         if (exe is null) return LaunchVideo(paths[0]);
 
         // Measured on the same quoting the launch uses, which is now the
@@ -974,7 +1017,7 @@ public partial class MpcHcService
     /// and a portable install's settings sit beside its executable.
     /// </remarks>
     public static MpcHcWebConfig? DetectWebInterface()
-        => MpcHcConfig.Detect(FindMpcExecutable());
+        => MpcHcConfig.Detect(FromRegistry() ?? FindMpcExecutable());
 
     /// <summary>
     /// The Web Interface configuration read at the last call to
@@ -1002,6 +1045,95 @@ public partial class MpcHcService
             ? $"MPC-HC is serving on port {config.Port} (read from {config.Source})."
             : $"MPC-HC's Web Interface is turned OFF. Its port is set to {config.Port}, but nothing " +
               "will answer until \"Listen on port\" is ticked in Options → Player → Web Interface.";
+    }
+
+    /// <summary>
+    /// A player chosen by hand, which wins over everything found by looking.
+    /// Blank or missing and it is ignored.
+    /// </summary>
+    /// <remarks>
+    /// Set from the settings. The point of it is the install nothing can
+    /// find — a portable copy on another drive, or a second build somebody
+    /// wants used in place of the one in Program Files.
+    /// </remarks>
+    public string? ExePath { get; set; }
+
+    /// <summary>
+    /// Where MPC-HC is: the chosen path, then the registry, then the usual
+    /// install folders. Null when none of the three finds it.
+    /// </summary>
+    public string? FindExecutable()
+    {
+        if (!string.IsNullOrWhiteSpace(ExePath) && File.Exists(ExePath)) return ExePath;
+
+        return FromRegistry() ?? FindMpcExecutable();
+    }
+
+    /// <summary>
+    /// The player's own record of where it is.
+    /// </summary>
+    /// <remarks>
+    /// MPC-HC writes <c>ExePath</c> under its settings key the first time it
+    /// runs, and an installed copy also leaves an App Paths entry. Between
+    /// them they cover the portable copy and the install in a folder nobody
+    /// would think to scan — which is everything the folder scan below
+    /// cannot see.
+    /// </remarks>
+    private static string? FromRegistry()
+    {
+        var keys = new[]
+        {
+            (@"Software\MPC-HC\MPC-HC", "ExePath"),
+            (@"Software\MPC-BE\MPC-BE", "ExePath"),
+            (@"Software\Microsoft\Windows\CurrentVersion\App Paths\mpc-hc64.exe", ""),
+            (@"Software\Microsoft\Windows\CurrentVersion\App Paths\mpc-hc.exe", ""),
+            (@"Software\Microsoft\Windows\CurrentVersion\App Paths\mpc-be64.exe", ""),
+            (@"Software\Microsoft\Windows\CurrentVersion\App Paths\mpc-be.exe", "")
+        };
+
+        foreach (var (path, value) in keys)
+        {
+            foreach (var root in new[] { Microsoft.Win32.Registry.CurrentUser,
+                                         Microsoft.Win32.Registry.LocalMachine })
+            {
+                try
+                {
+                    using var key = root.OpenSubKey(path);
+                    if (key?.GetValue(value) is not string found) continue;
+
+                    found = found.Trim('"');
+                    if (File.Exists(found)) return found;
+                }
+                catch
+                {
+                    // A key we cannot read is a key with nothing in it as far
+                    // as this is concerned; the folder scan still runs.
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Starts the player with nothing loaded.
+    /// </summary>
+    /// <returns><c>false</c> when it could not be found or would not start.</returns>
+    public bool LaunchPlayer()
+    {
+        var exe = FindExecutable();
+        if (exe is null) return false;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = exe, UseShellExecute = false });
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Swallowed("MpcHc.LaunchPlayer", ex);
+            return false;
+        }
     }
 
     /// <summary>
