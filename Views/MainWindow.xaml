@@ -2384,7 +2384,7 @@
         <Grid DockPanel.Dock="Bottom" x:Name="StatusStrip"
               MinHeight="{Binding StatusbarHeight}"
               Visibility="{Binding ShowStatusbar, Converter={StaticResource BoolToVis}}">
-            <!-- Word for word the Status bar section of the Options menu, in
+            <!-- The Status bar section of the Options menu without its header, in
                  the same order, as the toolbar's and the seekbar's menus are
                  for their own sections. -->
             <Grid.ContextMenu>
@@ -2392,7 +2392,6 @@
                     <ContextMenu.Resources>
                         <Style TargetType="MenuItem" BasedOn="{StaticResource ThemedMenuItem}"/>
                     </ContextMenu.Resources>
-                    <MenuItem Header="Status bar" Style="{StaticResource MenuSectionHeader}"/>
                     <MenuItem Header="Customize status bar…" Command="{Binding CustomizeStatusbarCommand}">
                         <MenuItem.Icon>
                             <Image Style="{DynamicResource MenuIcon}"
