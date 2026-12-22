@@ -3,6 +3,31 @@
 Every released version, newest first. Generated from the published
 GitHub releases; Help ▸ About shows this same file.
 
+## 6.0.1 — 2026-12-22
+
+### (Improvement) UI scale
+
+- You can adjust the scale of the program using the UI slider, which is now visible in the bookmark area at all times, in addition to the settings.
+- The difference between last version's scaling is that it will now also change the size of the window with it.
+
+### (New) menu bar visiblity
+
+- Can be shown or hidden. If hidden, hovering the mouse at the top will show it. It will automatically again when mouse-over is gone.
+- You can manually hide or show it by hitting 'alt', or by setting the visibility in View > Layout.
+
+### (Change) Side panel icons
+
+- The icons of the side panel elements (CURRENT 'whatever') will open a File > Open window for each file type when clicked.
+- Added a run icon for MPC-HC status. It searches for where you have MPC-HC installed in 3 different ways and will run it once found.
+
+### Fixes
+
+- Dragging video files to the player was not prompting the merge operation correctly. It does now.
+- Merging files whose names already carried a tag produced two tags. With one tag selected, the old one is dropped.
+- Adding files to a playlist will now skip a file that is already on it
+- Hover notes were invisible with the black theme. You can see them again.
+- Hover notes now open at an offset of the mouse so that they can be more easily read.
+
 ## 6.0.0 — 2026-12-15
 
 ### Naming tags
