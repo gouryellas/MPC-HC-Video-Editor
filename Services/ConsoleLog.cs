@@ -56,8 +56,8 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
 /// words the status bar used.
 /// </para>
 /// <para>
-/// Every line also goes to <see cref="ActivityLog"/>, which keeps a file a
-/// day beside the executable. What is on screen is a window onto that: how
+/// Every line also goes to <see cref="ActivityLog"/>, which keeps one file
+/// beside the executable. What is on screen is a window onto that: how
 /// many lines it shows, and whether it comes back filled after a restart,
 /// are settings. What is written down is not.
 /// </para>
