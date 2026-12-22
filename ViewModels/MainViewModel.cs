@@ -11568,7 +11568,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // way — it is what "Follow system theme" reverts to once turned off.
         s.ThemeKey = dlg.ThemeKey;
         s.FollowSystemTheme = dlg.FollowSystemTheme;
-        ThemeService.ApplyFromKey(dlg.FollowSystemTheme ? SystemTheme.ResolveThemeKey() : dlg.ThemeKey);
+
+        // Only when it differs from what is showing. Applying replaces every
+        // theme brush and repaints the whole program, and this runs on every
+        // automatic save.
+        var theme = ThemePalette.FromKey(dlg.FollowSystemTheme ? SystemTheme.ResolveThemeKey() : dlg.ThemeKey);
+        if (theme.Key != ThemeService.Current.Key) ThemeService.Apply(theme);
         s.OnNameCollision = dlg.OnNameCollision;
         s.PollSpeed = dlg.PollSpeed;
         s.MpcWebInterfacePort = dlg.MpcWebInterfacePort;

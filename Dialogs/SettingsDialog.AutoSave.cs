@@ -118,6 +118,10 @@ public partial class SettingsDialog
     private void AutoSave(object? source)
     {
         if (!_autoSaveReady) return;
+
+        // A scrollbar is a RangeBase like a slider, so scrolling a page raises
+        // the same ValueChanged. It changes no setting.
+        if (source is ScrollBar) return;
         if (source is DependencyObject d && KeybindingsTab.IsAncestorOf(d)) return;
 
         // Restarted rather than left to run, so a burst of changes is one

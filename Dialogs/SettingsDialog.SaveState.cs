@@ -66,7 +66,12 @@ public partial class SettingsDialog
             AddHandler(ToggleButton.UncheckedEvent, recheck, true);
             AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => QueueRecheck()), true);
             AddHandler(Selector.SelectionChangedEvent, new SelectionChangedEventHandler((_, _) => QueueRecheck()), true);
-            AddHandler(RangeBase.ValueChangedEvent, new RoutedPropertyChangedEventHandler<double>((_, _) => QueueRecheck()), true);
+            // Sliders only: scrolling a page raises this too, and comparing
+            // every value on each step of a scroll is what made it lag.
+            AddHandler(RangeBase.ValueChangedEvent, new RoutedPropertyChangedEventHandler<double>((_, e) =>
+            {
+                if (e.OriginalSource is not ScrollBar) QueueRecheck();
+            }), true);
 
             // The hotkey, the folders and the colours are set by buttons and
             // pickers rather than by a control's own value, so a click or a
