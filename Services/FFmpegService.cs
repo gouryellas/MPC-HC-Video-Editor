@@ -3124,21 +3124,94 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
     /// tall enough to read. <c>filter=peak</c> keeps that content's own
     /// jagged detail instead of averaging it smooth.
     ///
+    /// Decoding the audio is most of the wait, and one ffmpeg does it on about
+    /// one core, so a long video is split into stretches drawn at once and
+    /// joined. On a three-hour file and twelve cores, eight pieces took 3
+    /// seconds where one took 14.
+    ///
     /// This decodes the entire audio track, so it is slow on a long file and
     /// belongs off the UI thread and behind a cache. It is also why it went away
     /// in 5.1: nothing was drawing the result.
     /// </remarks>
     public async Task<byte[]?> RenderWaveformAsync(
-        string videoPath, string color = "#8C8C8C", int width = 1600, int height = 60, CancellationToken ct = default)
+        string videoPath, string color = "#8C8C8C", int width = 1600, int height = 60, CancellationToken ct = default,
+        int? pieces = null)
     {
         if (string.IsNullOrWhiteSpace(videoPath) || !File.Exists(videoPath)) return null;
 
-        var args = $"-hide_banner -loglevel error -nostats {OpenVideo(videoPath)}-i {Quoted(videoPath)} " +
-                   $"-filter_complex \"aformat=channel_layouts=mono,aresample=8000,agate=threshold=0.005:ratio=2.5:range=0.1:attack=5:release=300:detection=peak," +
-                   $"showwavespic=s={width}x{height}:colors={ToFfmpegColor(color)}:split_channels=0:scale=sqrt:filter=peak\" " +
-                   $"-frames:v 1 -f image2pipe -c:v png -";
+        var duration = await GetDurationAsync(videoPath).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
 
-        return await PipePngAsync(args, ct).ConfigureAwait(false);
+        var count = pieces ?? (duration >= WaveformSplitSeconds ? Math.Clamp(Environment.ProcessorCount, 1, 8) : 1);
+        // Every piece has to be the same whole number of pixels wide.
+        while (count > 1 && width % count != 0) count--;
+        if (duration <= 0) count = 1;
+
+        var slice = duration / count;
+
+        string Args(int piece)
+        {
+            // A piece is padded out to its full length, so that audio ending
+            // early is not stretched across the whole of its share of the bar.
+            var seek = count == 1 ? "" : string.Create(CultureInfo.InvariantCulture,
+                $"-ss {piece * slice:F3} -t {slice:F3} ");
+            var pad = count == 1 ? "" : string.Create(CultureInfo.InvariantCulture,
+                $"apad=whole_dur={slice:F3},");
+
+            return $"-hide_banner -loglevel error -nostats {OpenVideo(videoPath)}{seek}-vn -i {Quoted(videoPath)} " +
+                   $"-filter_complex \"aformat=channel_layouts=mono,aresample=8000,{pad}" +
+                   $"agate=threshold=0.005:ratio=2.5:range=0.1:attack=5:release=300:detection=peak," +
+                   $"showwavespic=s={width / count}x{height}:colors={ToFfmpegColor(color)}:split_channels=0:scale=sqrt:filter=peak\" " +
+                   $"-frames:v 1 -f image2pipe -c:v png -";
+        }
+
+        if (count == 1) return await PipePngAsync(Args(0), ct).ConfigureAwait(false);
+
+        var parts = await Task.WhenAll(Enumerable.Range(0, count).Select(i => PipePngAsync(Args(i), ct)))
+            .ConfigureAwait(false);
+
+        return JoinSideBySide(parts, width / count, height);
+    }
+
+    /// <summary>
+    /// Videos at least this long have their waveform drawn in pieces.
+    /// </summary>
+    private const double WaveformSplitSeconds = 600;
+
+    /// <summary>
+    /// Lays equal-width PNGs next to each other. A missing one is left clear,
+    /// and null comes back only if all of them are missing.
+    /// </summary>
+    private static byte[]? JoinSideBySide(byte[]?[] parts, int partWidth, int height)
+    {
+        if (parts.All(p => p is null)) return null;
+
+        var width = partWidth * parts.Length;
+        var stride = width * 4;
+        var pixels = new byte[stride * height];
+
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (parts[i] is not { } png) continue;
+
+            using var input = new MemoryStream(png);
+            var frame = System.Windows.Media.Imaging.BitmapFrame.Create(input,
+                System.Windows.Media.Imaging.BitmapCreateOptions.None,
+                System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+            var bgra = new System.Windows.Media.Imaging.FormatConvertedBitmap(
+                frame, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+            bgra.CopyPixels(new System.Windows.Int32Rect(0, 0, partWidth, height),
+                pixels, stride, i * partWidth * 4);
+        }
+
+        var joined = System.Windows.Media.Imaging.BitmapSource.Create(
+            width, height, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, pixels, stride);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(joined));
+
+        using var output = new MemoryStream();
+        encoder.Save(output);
+        return output.ToArray();
     }
 
     /// <summary>
