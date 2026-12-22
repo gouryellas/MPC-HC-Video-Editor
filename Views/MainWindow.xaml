@@ -2360,7 +2360,10 @@
                                                     <DataTrigger Binding="{Binding Level}" Value="Ok">
                                                         <Setter Property="Foreground" Value="{DynamicResource StatusOk}"/>
                                                     </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Level}" Value="Working">
+                                                    <DataTrigger Binding="{Binding Level}" Value="Title">
+                                                        <Setter Property="Foreground" Value="{DynamicResource ConsoleTitle}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Level}" Value="Warning">
                                                         <Setter Property="Foreground" Value="{DynamicResource ValueYellow}"/>
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding Level}" Value="Failed">

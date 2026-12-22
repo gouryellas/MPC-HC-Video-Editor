@@ -365,6 +365,8 @@ public partial class SyncBookmarksDialog : Window
         var failures = new List<string>();
         var done = 0;
 
+        ConsoleLog.Line($"Pairing {rows.Count} video(s) with their bookmarks", StatusLevel.Title);
+
         await Task.Run(() =>
         {
             foreach (var row in rows)
@@ -407,7 +409,7 @@ public partial class SyncBookmarksDialog : Window
             failures.Count == 0
                 ? $"Paired {done} video(s) with their bookmarks"
                 : $"Paired {done} video(s), {failures.Count} could not be paired",
-            failures.Count == 0 ? StatusLevel.Ok : StatusLevel.Failed);
+            failures.Count == 0 ? StatusLevel.Ok : StatusLevel.Warning);
     }
 
     /// <summary>

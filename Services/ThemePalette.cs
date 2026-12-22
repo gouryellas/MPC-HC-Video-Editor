@@ -203,6 +203,12 @@ public sealed record ThemePalette(
     /// </remarks>
     public string ValuePurple => IsLight ? "#6B3FA0" : "#B389E8";
 
+    /// <summary>The blue of an operation's first line in the console.</summary>
+    /// <remarks>
+    /// Its own value because <c>LinkBlue</c> is not blue in every theme.
+    /// </remarks>
+    public string ConsoleTitle => IsLight ? "#1F5FB0" : "#6CA8F0";
+
     /// <summary>Text written straight onto <see cref="Accent"/>.</summary>
     /// <remarks>
     /// Not <see cref="OnAccent"/>, which is near-white in every theme because

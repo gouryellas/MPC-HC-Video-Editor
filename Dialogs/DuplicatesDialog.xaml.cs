@@ -986,6 +986,8 @@ public partial class DuplicatesDialog : Window
         ProgressPanel.Visibility = Visibility.Visible;
         Say("Deleting…", $"0 of {rows.Count:N0}");
 
+        ConsoleLog.Line($"Deleting {rows.Count:N0} duplicate(s)", StatusLevel.Title);
+
         foreach (var row in rows)
         {
             // Off the UI thread. The shell's own delete is synchronous, and
@@ -1040,7 +1042,7 @@ public partial class DuplicatesDialog : Window
             $"{freed / 1024.0 / 1024:0.#} MB" +
             (failures.Count == 0 ? "" : $" — {failures.Count:N0} could not be deleted") +
             (RecycleBin.SendToBin ? " (Recycle Bin)" : " (unlinked)"),
-            failures.Count == 0 ? StatusLevel.Ok : StatusLevel.Failed);
+            failures.Count == 0 ? StatusLevel.Ok : StatusLevel.Warning);
 
         if (failures.Count > 0)
             MessageBox.Show(this,

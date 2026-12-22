@@ -29,6 +29,8 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
         StatusLevel.Ok => "ok ",
         StatusLevel.Working => "…  ",
         StatusLevel.Failed => "err",
+        StatusLevel.Title => ">  ",
+        StatusLevel.Warning => "!  ",
         _ => "   "
     };
 

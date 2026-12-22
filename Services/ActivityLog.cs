@@ -165,6 +165,8 @@ public static class ActivityLog
             "ok " => StatusLevel.Ok,
             "…  " => StatusLevel.Working,
             "err" => StatusLevel.Failed,
+            ">  " => StatusLevel.Title,
+            "!  " => StatusLevel.Warning,
             _ => StatusLevel.Normal
         };
 

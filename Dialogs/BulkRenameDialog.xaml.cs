@@ -709,6 +709,8 @@ public partial class BulkRenameDialog : Window
         var failures = new List<string>();
         var done = 0;
 
+        ConsoleLog.Line($"Renaming {rows.Count} file(s)", StatusLevel.Title);
+
         await Task.Run(() =>
         {
             foreach (var row in rows)
@@ -751,6 +753,8 @@ public partial class BulkRenameDialog : Window
                 catch (Exception ex)
                 {
                     failures.Add($"{row.Original} — {ex.Message}");
+                    ConsoleLog.Line($"Could not rename \"{row.Original}\" — {ex.Message}",
+                                    StatusLevel.Failed);
                 }
             }
         });
@@ -769,7 +773,7 @@ public partial class BulkRenameDialog : Window
             failures.Count == 0
                 ? $"Renamed {done} file(s) in \"{rows[0].Folder}\""
                 : $"Renamed {done} file(s) in \"{rows[0].Folder}\", left {failures.Count} alone",
-            failures.Count == 0 ? StatusLevel.Ok : StatusLevel.Failed);
+            failures.Count == 0 ? StatusLevel.Ok : StatusLevel.Warning);
     }
 
     /// <summary>

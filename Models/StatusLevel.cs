@@ -18,8 +18,7 @@ public enum StatusLevel
     Ok,
 
     /// <summary>
-    /// Something is under way. The console writes these in the warning
-    /// colour, which here means neither "done" nor "wrong" but "running".
+    /// Something is under way. Kept for reading back older log files.
     /// </summary>
     /// <remarks>
     /// The status bar does not flash for it — flashes mark the end of
@@ -28,5 +27,14 @@ public enum StatusLevel
     Working,
 
     /// <summary>An operation failed.</summary>
-    Failed
+    Failed,
+
+    /// <summary>The first line of an operation. Blue in the console.</summary>
+    Title,
+
+    /// <summary>
+    /// A warning, or a problem the operation carried on past. Yellow in the
+    /// console.
+    /// </summary>
+    Warning
 }

@@ -181,7 +181,12 @@ public partial class JobProgress : ObservableObject
         _clock.Restart();
         _tick.Start();
         IsRunning = true;
+
+        Started?.Invoke(action);
     }
+
+    /// <summary>Raised as a job begins, with its name.</summary>
+    public event Action<string>? Started;
 
     /// <summary>
     /// Names the file being worked on, and how many are finished behind it.

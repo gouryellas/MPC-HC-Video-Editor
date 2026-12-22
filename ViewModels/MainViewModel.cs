@@ -131,15 +131,26 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (!_echoStatus) return;
 
-        // Plain reporting while something is running is the running
-        // commentary — "Merging…", "Splitting 2/5" — and the log says so
-        // in yellow. A line that already carries a level of its own keeps
-        // it: a failure during an operation is still a failure.
-        var level = StatusLevel == StatusLevel.Normal && IsBusy
-            ? StatusLevel.Working
-            : StatusLevel;
+        // Plain unless the call site says how it went, with one of the
+        // three below. Not the strip's flash level: that lasts a few
+        // seconds and would colour whatever happened to be said next.
+        Console.Add(value);
+    }
 
-        Console.Add(value, level);
+    /// <summary>Says something finished or was saved: green in the log.</summary>
+    private void Done(string text) => Log(text, StatusLevel.Ok);
+
+    /// <summary>Says something needs attention: yellow in the log.</summary>
+    private void Warn(string text) => Log(text, StatusLevel.Warning);
+
+    /// <summary>Says something did not work: red in the log.</summary>
+    private void Fail(string text) => Log(text, StatusLevel.Failed);
+
+    /// <summary>One sentence for both the bar and the log, at a level.</summary>
+    private void Log(string text, StatusLevel level)
+    {
+        Console.Add(text, level);
+        StatusOnly(text);
     }
 
     /// <summary>Whether the status bar's words are copied into the console.</summary>
@@ -297,7 +308,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _settings.Current.OverlayTop = null;
         _settings.Save();
 
-        StatusText = "Overlay was off screen \u2014 put back in its corner";
+        Warn("Overlay was off screen \u2014 put back in its corner");
     }
 
     /// <summary>Whether the status bar is shown.</summary>
@@ -345,7 +356,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         try
         {
             Clipboard.SetText(Console.AsText());
-            StatusText = "Console log copied.";
+            Done("Console log copied.");
         }
         catch (Exception ex)
         {
@@ -472,7 +483,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (!kept) return;
 
         _settings.Save();
-        StatusText = "Status bar colors saved.";
+        Done("Status bar colors saved.");
     }
 
     /// <summary>What the console log is painted.</summary>
@@ -503,7 +514,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (!kept) return;
 
         _settings.Save();
-        StatusText = "Console colors saved.";
+        Done("Console colors saved.");
     }
 
     /// <summary>Whether console lines carry the time.</summary>
@@ -546,7 +557,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ClockShown));
         StatusbarAppearance.Apply(s, ThemeService.Current);
 
-        StatusText = "Status bar reset.";
+        Done("Status bar reset.");
     }
 
     /// <summary>Puts the console log back to how it ships.</summary>
@@ -566,7 +577,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ConsoleLogHeight));
         StatusbarAppearance.Apply(s, ThemeService.Current);
 
-        StatusText = "Console reset.";
+        Done("Console reset.");
     }
     [ObservableProperty] private double _progressPercent;
 
@@ -1243,7 +1254,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         BackgroundPicture.Reshuffle();
         ApplyWallpaper();
 
-        StatusText = "Background reset.";
+        Done("Background reset.");
     }
 
     [RelayCommand(CanExecute = nameof(ColorsCanBeChanged))]
@@ -1260,7 +1271,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _settings.Save();
 
         ButtonColors.Apply(_settings.Current.ButtonColors, ThemeService.Current);
-        StatusText = "Button colors updated";
+        Done("Button colors updated");
     }
 
     /// <summary>Opens the toolbar editor.</summary>
@@ -1308,7 +1319,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _settings.Save();
 
         ApplyToolbarLayout(dlg.Layout);
-        StatusText = dlg.HideToolbar ? "Toolbar updated and hidden" : "Toolbar updated";
+        Done(dlg.HideToolbar ? "Toolbar updated and hidden" : "Toolbar updated");
     }
 
     /// <summary>
@@ -1366,7 +1377,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         SeekbarAppearance.Apply(s, ThemeService.Current);
         if (waveformColorChanged) _ = RefreshWaveformAsync(Session.VideoPath, force: true);
-        StatusText = "Seekbar colors updated";
+        Done("Seekbar colors updated");
     }
 
     /// <summary>
@@ -1407,7 +1418,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SeekbarBracketStyle));
         OnPropertyChanged(nameof(SeekbarOpacity));
         OnPropertyChanged(nameof(SeekbarBarEnabled));
-        StatusText = dlg.HideSeekbar ? "Seekbar updated and hidden" : "Seekbar updated";
+        Done(dlg.HideSeekbar ? "Seekbar updated and hidden" : "Seekbar updated");
     }
 
     /// <summary>
@@ -1467,7 +1478,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(SeekbarBarEnabled));
         OnPropertyChanged(nameof(SeekbarOpacity));
         OnPropertyChanged(nameof(SeekbarBracketStyle));
-        StatusText = "Seekbar back to its defaults";
+        Done("Seekbar back to its defaults");
     }
 
     /// <summary>
@@ -1490,7 +1501,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _settings.Current.ToolbarCustomized = false;
         _settings.Save();
         BuildToolbar();
-        StatusText = "Toolbar back in its original order";
+        Done("Toolbar back in its original order");
     }
 
     /// <summary>Drives the minimal overlay's "(no bookmarks yet)" line.</summary>
@@ -1788,13 +1799,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             Diagnostics.Swallowed("BookmarkSync.Adopt", ex);
-            StatusText = "Those bookmarks could not be paired with this video.";
+            Fail("Those bookmarks could not be paired with this video.");
             return;
         }
 
         LoadBookmarkFile(csv);
 
-        StatusText = $"Loaded {match.Cuts} bookmark(s) from \"{match.CsvName}\"";
+        Done($"Loaded {match.Cuts} bookmark(s) from \"{match.CsvName}\"");
         Console.Add(
             silent
                 ? $"Paired this video with \"{match.CsvName}\" — same file, renamed. {match.Cuts} bookmark(s) loaded."
@@ -2459,7 +2470,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         // The line that divides one session from the last, which a log kept
         // between them otherwise runs together.
-        Console.Add($"MPC-HC Video Editor {AppVersion.Display} started", StatusLevel.Ok);
+        Console.Add($"MPC-HC Video Editor {AppVersion.Display} started", StatusLevel.Title);
 
         // Once a second, which is as fine as a clock showing minutes needs.
         // It costs a property change nobody can see for 59 of every 60, and
@@ -2598,6 +2609,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // the session. Subscribing once is what that comment was reaching for;
         // the setting it worried about is read inside the handler anyway, so
         // nothing needed re-pushing.
+        // The blue line that opens each operation in the log.
+        Job.Started += action => Console.Add(action, StatusLevel.Title);
+
         Job.Finished += PlayCompletionSound;
 
         // And the status bar says so too, from the one place every
@@ -3315,7 +3329,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private bool NothingToModify()
     {
-        StatusText = "Nothing chosen — check the bookmarks you want, or click a row first.";
+        Warn("Nothing chosen — check the bookmarks you want, or click a row first.");
         return true;
     }
 
@@ -3562,7 +3576,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             {
                 // Drive unplugged, permissions, bad path saved by hand —
                 // don't fail the split, just use the video's folder.
-                StatusText = $"Quick save folder unavailable ({ex.Message}) — saving next to the video.";
+                Warn($"Quick save folder unavailable ({ex.Message}) — saving next to the video.");
             }
         }
 
@@ -4274,9 +4288,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         // Never report "<none>" as loaded — that placeholder belongs only to
         // the right panel's CURRENT VIDEO line.
-        StatusText = Session.HasVideo
+        Done(Session.HasVideo
             ? $"Loaded: {Session.VideoFileName}  ({Session.Bookmarks.Count} {Bookmarks(Session.Bookmarks.Count)})"
-            : "No video loaded";
+            : "No video loaded");
     }
 
     /// <summary>
@@ -4313,12 +4327,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (IsBusy)
         {
-            StatusText = "Another operation is running — wait for it to finish.";
+            Warn("Another operation is running — wait for it to finish.");
             return;
         }
         if (!_mpc.IsRunning)
         {
-            StatusText = "Open a video in MPC-HC first.";
+            Warn("Open a video in MPC-HC first.");
             return;
         }
 
@@ -4410,7 +4424,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // never asked for.
         if (WhyCannotOpenAt(timestamp) is { } refusal)
         {
-            StatusText = $"Not added — {refusal}. Marks go forwards.";
+            Warn($"Not added — {refusal}. Marks go forwards.");
 
             // Says the time it refused and the time it wanted, because this is
             // read over a video and "invalid" would send the user to the main
@@ -4467,10 +4481,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // reasoning the overlap check below already followed.
         if (closing <= incomplete.StartSeconds)
         {
-            StatusText = $"Cannot close bookmark {incomplete.Index} at " +
+            Warn($"Cannot close bookmark {incomplete.Index} at " +
                          $"{Bookmark.FormatTime(closing)} — that is " +
                          (Math.Abs(closing - incomplete.StartSeconds) < 0.001 ? "its opening time" : "before its opening time") +
-                         $" of {incomplete.StartDisplay}. Seek past it and press again.";
+                         $" of {incomplete.StartDisplay}. Seek past it and press again.");
 
             ShowRefusal($"Bookmark {incomplete.Index} still open",
                         $"A closing time has to come after {incomplete.StartDisplay}");
@@ -4484,9 +4498,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // than thrown away along with it.
         if (OverlappingCut(incomplete.StartSeconds, closing, incomplete) is { } clash)
         {
-            StatusText = $"Closing at {Bookmark.FormatTime(closing)} would run over bookmark " +
+            Warn($"Closing at {Bookmark.FormatTime(closing)} would run over bookmark " +
                          $"{clash.Index} ({clash.StartDisplay} – {clash.EndDisplay}) — " +
-                         $"bookmark {incomplete.Index} is still open";
+                         $"bookmark {incomplete.Index} is still open");
             ShowRefusal($"Would overlap bookmark {clash.Index}",
                         $"Bookmark {clash.Index} is {clash.StartDisplay} – {clash.EndDisplay}. " +
                         $"Bookmark {incomplete.Index} is still open — close it before {clash.StartDisplay}");
@@ -4497,7 +4511,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         incomplete.EndSeconds = closing;
         SaveBookmarks();
         Session.NotifyDurationChanged();
-        StatusText = $"Bookmark {incomplete.Index} closed ({incomplete.DurationDisplay})";
+        Done($"Bookmark {incomplete.Index} closed ({incomplete.DurationDisplay})");
         _toast.Show($"Bookmark {incomplete.Index} closed",
                     $"{incomplete.StartDisplay} → {incomplete.EndDisplay}  ({incomplete.DurationDisplay})",
                     "✅",
@@ -4521,7 +4535,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (toDelete.Count == 0)
         {
-            StatusText = "Nothing to delete — check the boxes next to the bookmarks you want, or click a row first.";
+            Warn("Nothing to delete — check the boxes next to the bookmarks you want, or click a row first.");
             return;
         }
 
@@ -4549,18 +4563,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
             }
 
             Session.NotifyDurationChanged();
-            StatusText = toDelete.Count == 1
+            Done(toDelete.Count == 1
                 ? $"Deleted bookmark {toDelete[0].Index} — bookmark file deleted"
-                : $"Deleted {toDelete.Count} bookmarks — bookmark file deleted";
+                : $"Deleted {toDelete.Count} bookmarks — bookmark file deleted");
             return;
         }
 
         Renumber();
         SaveBookmarks();
         Session.NotifyDurationChanged();
-        StatusText = toDelete.Count == 1
+        Done(toDelete.Count == 1
             ? $"Deleted bookmark {toDelete[0].Index}"
-            : $"Deleted {toDelete.Count} bookmarks";
+            : $"Deleted {toDelete.Count} bookmarks");
     }
 
     /// <summary>
@@ -4814,7 +4828,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             SaveBookmarks();
             Session.NotifyDurationChanged();
-            StatusText = $"Removed the closing mark {removedEnd} — bookmark {last.Index} is open again";
+            Done($"Removed the closing mark {removedEnd} — bookmark {last.Index} is open again");
 
             // Said over the player as well. Undo is on the overlay now, and
             // the status bar it used to report to is behind the video at
@@ -4835,12 +4849,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (!TryDeleteBookmarkFile(out var error))
             {
                 Session.NotifyDurationChanged();
-                StatusText = "Undid the bookmark but could not delete the file: " + error;
+                Fail("Undid the bookmark but could not delete the file: " + error);
                 return;
             }
 
             Session.NotifyDurationChanged();
-            StatusText = $"Removed bookmark {removedStart} — bookmark file deleted";
+            Done($"Removed bookmark {removedStart} — bookmark file deleted");
             _toast.Show($"Bookmark {removedIndex} removed", $"{removedStart} — none left", "↶");
             return;
         }
@@ -4848,7 +4862,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Renumber();
         SaveBookmarks();
         Session.NotifyDurationChanged();
-        StatusText = $"Removed the opening mark {removedStart} (bookmark {removedIndex})";
+        Done($"Removed the opening mark {removedStart} (bookmark {removedIndex})");
         _toast.Show($"Bookmark {removedIndex} removed", removedStart, "↶");
     }
 
@@ -4877,7 +4891,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var cuts = InOperationOrder(Session.Bookmarks.Where(b => b.IsValid));
         if (cuts.Count == 0)
         {
-            StatusText = "No valid bookmarks to play — complete at least one bookmark first.";
+            Warn("No valid bookmarks to play — complete at least one bookmark first.");
             return;
         }
         await PlayCutsAsync(cuts, "all");
@@ -5046,7 +5060,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var cuts = InOperationOrder(Session.Bookmarks.Where(b => b.IsSelected && b.IsValid));
         if (cuts.Count == 0)
         {
-            StatusText = "No valid selected bookmarks — check at least one bookmark first.";
+            Warn("No valid selected bookmarks — check at least one bookmark first.");
             return;
         }
         await PlayCutsAsync(cuts, "selected");
@@ -5117,12 +5131,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (IsBusy)
         {
-            StatusText = "Another operation is running — wait for it to finish.";
+            Warn("Another operation is running — wait for it to finish.");
             return;
         }
         if (!_mpc.IsRunning || string.IsNullOrEmpty(Session.VideoPath))
         {
-            StatusText = "Open a video in MPC-HC first.";
+            Warn("Open a video in MPC-HC first.");
             return;
         }
 
@@ -5162,7 +5176,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
                 if (!await _mpc.SeekToAsync(b.StartSeconds))
                 {
-                    StatusText = "Seek failed — playback stopped.";
+                    Fail("Seek failed — playback stopped.");
                     break;
                 }
 
@@ -5260,13 +5274,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
             {
                 // Already paused — the player is where the user left it, and
                 // pausing it again would say nothing.
-                StatusText = "Playback stopped — left paused too long.";
+                Warn("Playback stopped — left paused too long.");
             }
             else
             {
                 try { _mpc.Pause(); } catch { }
                 AssumePlaying(false);
-                StatusText = $"Finished playing {cuts.Count} bookmark(s).";
+                Done($"Finished playing {cuts.Count} bookmark(s).");
             }
         }
         finally
@@ -5373,7 +5387,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var csv = Session.CsvPath;
         if (string.IsNullOrEmpty(csv) || !File.Exists(csv))
         {
-            StatusText = "No bookmark file to edit.";
+            Warn("No bookmark file to edit.");
             return;
         }
 
@@ -5415,7 +5429,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusText = $"Could not open the {label}: {ex.Message}";
+            Fail($"Could not open the {label}: {ex.Message}");
         }
     }
 
@@ -5517,7 +5531,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             Session.Bookmarks.Clear();
             TryDeleteBookmarkFile(out _);
             Session.NotifyDurationChanged();
-            StatusText = "Bookmark file was emptied — deleted it";
+            Done("Bookmark file was emptied — deleted it");
             return;
         }
 
@@ -5529,7 +5543,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             Session.Bookmarks.Add(b);
         }
         Session.NotifyDurationChanged();
-        StatusText = $"Reloaded {loaded.Count} bookmark(s) from disk";
+        Done($"Reloaded {loaded.Count} bookmark(s) from disk");
     }
 
     private DateTime _lastBookmarkWriteUtc;
@@ -5753,14 +5767,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Says something went well, in the bar and on it.</summary>
     private void ReportSuccess(string text)
     {
-        StatusText = text;
+        Done(text);
         FlashStatus(StatusLevel.Ok);
     }
 
     /// <summary>Says something did not, on the same terms.</summary>
     private void ReportFailure(string text)
     {
-        StatusText = text;
+        Fail(text);
         FlashStatus(StatusLevel.Failed);
     }
 
@@ -6215,7 +6229,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         switch (Classify(real))
         {
             case DropKind.Nothing:
-                StatusText = "Dropped file not found.";
+                Fail("Dropped file not found.");
                 return;
 
             case DropKind.Pictures:
@@ -6267,15 +6281,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// exactly the kind of thing somebody goes looking for afterwards,
     /// once they have noticed it in the file itself.
     ///
-    /// Red, as the console's failures are: the operation finished, but
-    /// what it produced is not what was asked for.
+    /// Yellow, as the console's warnings are: the operation finished, but
+    /// what it produced may not be what was asked for.
     /// </remarks>
     private void WarnAboutOutput(string headline, string detail)
     {
         _toast.Show(headline, detail, "⚠", force: true,
                     hold: TimeSpan.FromSeconds(Math.Max(6, _toast.HoldDuration.TotalSeconds)));
 
-        Console.Add($"{headline} — {detail}", StatusLevel.Failed);
+        Console.Add($"{headline} — {detail}", StatusLevel.Warning);
     }
 
     /// <summary>A progress report as the status bar and the log want it.</summary>
@@ -6331,7 +6345,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
-            StatusText = "Dropped file not found.";
+            Fail("Dropped file not found.");
             return;
         }
 
@@ -6381,7 +6395,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (string.IsNullOrWhiteSpace(plsPath) || !File.Exists(plsPath))
         {
-            StatusText = "Playlist file not found.";
+            Fail("Playlist file not found.");
             return;
         }
 
@@ -6412,21 +6426,21 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (present.Count == 0)
         {
-            StatusText = entries.Count == 0
+            Warn(entries.Count == 0
                 ? $"{Path.GetFileName(plsPath)} is empty — nothing to open"
-                : $"None of the {entries.Count} files in {Path.GetFileName(plsPath)} were found";
+                : $"None of the {entries.Count} files in {Path.GetFileName(plsPath)} were found");
             return false;
         }
 
         if (!_mpc.LaunchVideos(present))
         {
-            StatusText = "Could not start the player.";
+            Fail("Could not start the player.");
             return false;
         }
 
         var missing = entries.Count - present.Count;
-        StatusText = $"Opened {present.Count} video(s) from {Path.GetFileName(plsPath)}" +
-                     (missing > 0 ? $" ({missing} missing, skipped)" : "");
+        Done($"Opened {present.Count} video(s) from {Path.GetFileName(plsPath)}" +
+                     (missing > 0 ? $" ({missing} missing, skipped)" : ""));
 
         await Task.Delay(500);
         _mpc.BringToFront();
@@ -6690,7 +6704,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var fileCount = chosen.Length;
         var outName = Path.GetFileName(outPath);
 
-        IsBusy = true; ProgressPercent = 0; StatusText = "Merging…";
+        IsBusy = true; ProgressPercent = 0; StatusOnly("Merging…");
         Job.Begin("Merging files", fileCount);
         Job.SetFile(0, Path.GetFileName(chosen[0]));
 
@@ -6746,7 +6760,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             completed = true;
         }
-        catch (Exception ex) { StatusText = "Merge failed"; ShowError(ex.Message, "Merge failed"); }
+        catch (Exception ex) { Fail("Merge failed"); ShowError(ex.Message, "Merge failed"); }
         finally
         {
             IsBusy = false; ProgressPercent = 0;
@@ -6847,12 +6861,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (!TryDeleteBookmarkFile(out var error))
         {
-            StatusText = "Could not delete the bookmark file: " + error;
+            Fail("Could not delete the bookmark file: " + error);
             return;
         }
 
         Session.NotifyDurationChanged();
-        StatusText = $"Deleted {Path.GetFileName(csvPath)}";
+        Done($"Deleted {Path.GetFileName(csvPath)}");
     }
 
     [RelayCommand(CanExecute = nameof(CanEnterTimeManual))]
@@ -6913,7 +6927,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     StartSeconds = start,
                     EndSeconds = end
                 });
-                StatusText = $"Added bookmark {Bookmark.FormatTime(start)} → {Bookmark.FormatTime(end)}";
+                Done($"Added bookmark {Bookmark.FormatTime(start)} → {Bookmark.FormatTime(end)}");
             }
             else
             {
@@ -6944,7 +6958,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     }
 
                     open.EndSeconds = start;
-                    StatusText = $"Closed bookmark {open.Index} ({open.DurationDisplay})";
+                    Done($"Closed bookmark {open.Index} ({open.DurationDisplay})");
                 }
                 else
                 {
@@ -7031,7 +7045,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var succeeded = false;
         string? jobSummary = null;
 
-        IsBusy = true; ProgressPercent = 0; StatusText = trimming ? "Trimming…" : "Merging…";
+        IsBusy = true; ProgressPercent = 0; StatusOnly(trimming ? "Trimming…" : "Merging…");
         Job.Begin(trimming ? "Trimming cut" : "Merging cuts");
         Job.SetFile(1, Path.GetFileName(outPath));
         try
@@ -7210,7 +7224,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // is nothing the originals are redundant to.
             succeeded = written > 0;
         }
-        catch (Exception ex) { StatusText = "Split failed"; ShowError(ex.Message, "Split failed"); }
+        catch (Exception ex) { Fail("Split failed"); ShowError(ex.Message, "Split failed"); }
         finally
         {
             IsBusy = false; ProgressPercent = 0;
@@ -7274,12 +7288,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (bookmark == null)
         {
-            StatusText = "No bookmark to save.";
+            Warn("No bookmark to save.");
             return null;
         }
         if (!bookmark.IsValid)
         {
-            StatusText = "Bookmark is incomplete — close it before saving.";
+            Warn("Bookmark is incomplete — close it before saving.");
             return null;
         }
         if (string.IsNullOrEmpty(Session.VideoPath) || !File.Exists(Session.VideoPath))
@@ -7384,7 +7398,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // ShowError rather than a bare MessageBox: it carries the error
             // icon, which is what makes Windows play the failure sound, and it
             // colours the status bar on the way past.
-            StatusText = "Quick save failed";
+            Fail("Quick save failed");
             ShowError(ex.Message, "Quick save failed");
         }
         finally
@@ -7421,7 +7435,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (!string.IsNullOrWhiteSpace(formatKey)
             && ImageConversionService.FindFormat(formatKey) is null)
         {
-            StatusText = $"Unknown image format '{formatKey}'.";
+            Fail($"Unknown image format '{formatKey}'.");
             return;
         }
 
@@ -7523,9 +7537,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             : $"Converted with {errors.Count} error(s) — output in",
             OutputFolderPicker.Describe(_lastImageFolder, written));
 
-        StatusText = errors.Count == 0
+        Log(errors.Count == 0
             ? $"Converted {done} image(s) to {format.Display}"
-            : $"Finished with {errors.Count} error(s)";
+            : $"Finished with {errors.Count} error(s)", errors.Count == 0 ? StatusLevel.Ok : StatusLevel.Warning);
 
         if (errors.Count > 0)
             MessageBox.Show(string.Join("\n", errors), "Image conversion",
@@ -7581,9 +7595,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         new ImageInfoDialog(facts) { Owner = DialogOwner }.ShowDialog();
 
-        StatusText = located == 0
+        Done(located == 0
             ? $"Read {facts.Count} image(s)"
-            : $"Read {facts.Count} image(s) — {located} say where they were taken";
+            : $"Read {facts.Count} image(s) — {located} say where they were taken");
     }
 
     /// <summary>Whether this is a picture the program can read.</summary>
@@ -7738,10 +7752,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
             : $"Resized with {errors.Count} error(s) — output in",
             OutputFolderPicker.Describe(_lastImageFolder, written));
 
-        StatusText = errors.Count == 0
+        Log(errors.Count == 0
             ? $"Resized {done} image(s) to {size}"
               + (reformatted > 0 ? $" — {reformatted} written as PNG" : "")
-            : $"Finished with {errors.Count} error(s)";
+            : $"Finished with {errors.Count} error(s)", errors.Count == 0 ? StatusLevel.Ok : StatusLevel.Warning);
 
         if (errors.Count > 0)
             MessageBox.Show(string.Join("\n", errors), "Resize images",
@@ -7868,10 +7882,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
             : $"Rotated with {errors.Count} error(s) — output in",
             OutputFolderPicker.Describe(_lastImageFolder, written));
 
-        StatusText = errors.Count == 0
+        Log(errors.Count == 0
             ? $"Rotated {done} image(s) {turn}"
               + (reformatted > 0 ? $" — {reformatted} written as PNG" : "")
-            : $"Finished with {errors.Count} error(s)";
+            : $"Finished with {errors.Count} error(s)", errors.Count == 0 ? StatusLevel.Ok : StatusLevel.Warning);
 
         if (errors.Count > 0)
             MessageBox.Show(string.Join("\n", errors), "Rotate images",
@@ -7937,9 +7951,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             : $"Organized with {result.Failures.Count} error(s) — files in",
             plan.Folder);
 
-        StatusText = result.Failures.Count == 0
+        Log(result.Failures.Count == 0
             ? $"Organized {result.Moved} file(s)"
-            : $"Finished with {result.Failures.Count} error(s)";
+            : $"Finished with {result.Failures.Count} error(s)", result.Failures.Count == 0 ? StatusLevel.Ok : StatusLevel.Warning);
 
         if (result.Failures.Count > 0)
             MessageBox.Show(string.Join("\n", result.Failures.Take(10)), "Organize files",
@@ -8006,10 +8020,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
             : $"Sorted with {result.Failures.Count} error(s) — pictures in",
             plan.Folder);
 
-        StatusText = result.Failures.Count == 0
+        Log(result.Failures.Count == 0
             ? $"Sorted {result.Renamed} picture(s) into {scenes} scene(s)"
               + (plan.Skipped > 0 ? $" — {plan.Skipped} could not be read" : "")
-            : $"Finished with {result.Failures.Count} error(s)";
+            : $"Finished with {result.Failures.Count} error(s)", result.Failures.Count == 0 ? StatusLevel.Ok : StatusLevel.Warning);
 
         if (result.Failures.Count > 0)
             MessageBox.Show(string.Join("\n", result.Failures.Take(10)), "Sort images",
@@ -8194,7 +8208,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var where = _settings.Current.DeleteToRecycleBin ? "the recycling bin" : "nowhere — deleted outright";
 
         Console.Add($"Moved ({gone.Count}) file(s), {listed} to {where} from \"{folder}\"",
-                    StatusLevel.Failed);
+                    StatusLevel.Ok);
     }
 
     /// <summary>Past-tense counterpart of <see cref="DeletionNote"/>, for the status bar.</summary>
@@ -8346,6 +8360,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             : $"Deleted {deleted}, could not delete {failed.Count}");
 
         LogDeleted(deletedPaths);
+        if (failed.Count > 0)
+            Console.Add($"Could not delete {failed.Count} original image(s)", StatusLevel.Failed);
 
         if (failed.Count > 0)
             MessageBox.Show(string.Join("\n", failed), "Delete originals",
@@ -8415,7 +8431,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             : $"Converted with {errors.Count} error(s) — output in",
             ResolveSaveToDirectory());
 
-        StatusText = errors.Count == 0 ? $"Converted {done} file(s) to {label}" : $"Finished with {errors.Count} error(s)";
+        Log(errors.Count == 0 ? $"Converted {done} file(s) to {label}" : $"Finished with {errors.Count} error(s)", errors.Count == 0 ? StatusLevel.Ok : StatusLevel.Warning);
         if (errors.Count > 0) MessageBox.Show(string.Join("\n", errors));
 
         // Convert has no bookmark file of its own — the loaded session's CSV
@@ -8620,12 +8636,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var detail = wroteAudio > 0 || wroteVideo > 0 ? $"{what} — {produced}" : what;
 
             Job.End(detail);
-            StatusText = detail;
+            Log(detail, wroteAudio > 0 || wroteVideo > 0 ? StatusLevel.Warning : StatusLevel.Failed);
         }
         else
         {
             Job.Complete(produced + " to", ResolveSaveToDirectory());
-            StatusText = wantVideo && !wantAudio ? "Audio removal finished" : "Audio extraction finished";
+            Done(wantVideo && !wantAudio ? "Audio removal finished" : "Audio extraction finished");
         }
 
         // Same rule as Convert: these are files the user picked here, so the
@@ -8683,7 +8699,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var succeeded = false;
         string? summary = null;
 
-        IsBusy = true; ProgressPercent = 0; StatusText = "Finding silences…";
+        IsBusy = true; ProgressPercent = 0; StatusOnly("Finding silences…");
         Job.Begin("Removing silences");
         Job.SetFile(0, Path.GetFileName(source));
 
@@ -8752,7 +8768,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusText = "Remove silences failed";
+            Fail("Remove silences failed");
             ShowError(ex.Message, "Remove silences failed");
         }
         finally
@@ -8884,13 +8900,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (errors.Count > 0)
         {
             Job.End($"{made} · {errors.Count} failed");
-            StatusText = $"Finished with {errors.Count} error(s)";
+            Warn($"Finished with {errors.Count} error(s)");
             ShowError(string.Join("\n\n", errors), "Compress to size");
         }
         else
         {
             Job.Complete(made + " in", ResolveSaveToDirectory());
-            StatusText = made;
+            Done(made);
         }
 
         await RunPostOperationCleanup(compressed, includeBookmarks: false);
@@ -8963,13 +8979,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (errors.Count > 0)
         {
             Job.End($"{made} · {errors.Count} failed");
-            StatusText = $"Finished with {errors.Count} error(s)";
+            Warn($"Finished with {errors.Count} error(s)");
             ShowError(string.Join("\n\n", errors), "Add watermark");
         }
         else
         {
             Job.Complete(made + " in", ResolveSaveToDirectory());
-            StatusText = made;
+            Done(made);
         }
 
         await RunPostOperationCleanup(marked, includeBookmarks: false);
@@ -9060,13 +9076,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (errors.Count > 0)
         {
             Job.End($"{made} · {errors.Count} failed");
-            StatusText = $"Finished with {errors.Count} error(s)";
+            Warn($"Finished with {errors.Count} error(s)");
             ShowError(string.Join("\n\n", errors), "Strip metadata");
         }
         else
         {
             Job.Complete(made + " into", ResolveSaveToDirectory());
-            StatusText = made;
+            Done(made);
         }
 
         // Photos as well as videos: the copy is the point of the operation,
@@ -9102,7 +9118,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (ResolvePlaylistTarget() is not { } target) return;
 
         _playlists.AddFiles(target, new[] { Session.VideoPath });
-        StatusText = $"Added {Path.GetFileName(Session.VideoPath)} → {Path.GetFileName(target)}";
+        Done($"Added {Path.GetFileName(Session.VideoPath)} → {Path.GetFileName(target)}");
         PlaylistsChanged?.Invoke();
     }
 
@@ -9168,7 +9184,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (clips.Count == 0)
         {
-            StatusText = "Tick the clips you want added first.";
+            Warn("Tick the clips you want added first.");
             return;
         }
 
@@ -9191,16 +9207,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (written.Count == 0)
         {
-            StatusText = "Nothing was saved, so nothing was added.";
+            Warn("Nothing was saved, so nothing was added.");
             return;
         }
 
         _playlists.AddFiles(target, written);
         PlaylistsChanged?.Invoke();
 
-        StatusText = written.Count == 1
+        Done(written.Count == 1
             ? $"Added {Path.GetFileName(written[0])} → {Path.GetFileName(target)}"
-            : $"Added {written.Count} clips → {Path.GetFileName(target)}";
+            : $"Added {written.Count} clips → {Path.GetFileName(target)}");
 
         _toast.Show(written.Count == 1 ? "Clip added to playlist" : $"{written.Count} clips added to playlist",
                     Path.GetFileName(target), "➕");
@@ -9277,7 +9293,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            StatusText = "No playlist entry selected.";
+            Warn("No playlist entry selected.");
             return;
         }
 
@@ -9294,7 +9310,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     $"{root} is not connected, so this file cannot be reached:\n\n{path}\n\n" +
                     "Whether it still exists is unknown. Reconnect the drive and try again.",
                     "Drive not connected", MessageBoxButton.OK, MessageBoxImage.Information);
-                StatusText = $"{root} is not connected — this entry cannot be checked.";
+                Warn($"{root} is not connected — this entry cannot be checked.");
                 return;
             }
 
@@ -9306,14 +9322,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 "This video file is gone — its drive is connected and the file is not " +
                 $"there:\n\n{path}",
                 "File not found", MessageBoxButton.OK, MessageBoxImage.Warning);
-            StatusText = "File is gone — use 'Remove' on the playlist menu item.";
+            Warn("File is gone — use 'Remove' on the playlist menu item.");
             return;
         }
 
         bool launched = _mpc.LaunchVideo(path);
         if (!launched)
         {
-            StatusText = "Could not launch MPC-HC.";
+            Fail("Could not launch MPC-HC.");
             return;
         }
 
@@ -9338,18 +9354,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var (plsPath, index) = args;
         if (string.IsNullOrEmpty(plsPath) || index < 1)
         {
-            StatusText = "Invalid playlist entry.";
+            Fail("Invalid playlist entry.");
             return;
         }
 
         if (_playlists.RemoveEntry(plsPath, index))
         {
-            StatusText = $"Removed entry {index} from {Path.GetFileName(plsPath)}";
+            Done($"Removed entry {index} from {Path.GetFileName(plsPath)}");
             PlaylistsChanged?.Invoke();
         }
         else
         {
-            StatusText = "Could not remove entry — it may already be gone.";
+            Fail("Could not remove entry — it may already be gone.");
         }
     }
 
@@ -9379,12 +9395,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (string.IsNullOrWhiteSpace(plsPath))
         {
-            StatusText = "No playlist selected.";
+            Warn("No playlist selected.");
             return;
         }
         if (!File.Exists(plsPath))
         {
-            StatusText = "Playlist file not found.";
+            Fail("Playlist file not found.");
             PlaylistsChanged?.Invoke();
             return;
         }
@@ -9408,11 +9424,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ? string.Empty
             : $" — {skipped} left alone, {JoinRoots(RootsOf(result.Unverifiable))} not connected";
 
-        StatusText = removed > 0
+        Log(removed > 0
             ? $"Removed {removed} {Entries(removed)} from {name}{aside}"
             : skipped > 0
                 ? $"{name}: nothing confirmed gone{aside}"
-                : $"{name}: every entry's file is present.";
+                : $"{name}: every entry's file is present.", removed > 0 ? StatusLevel.Ok : StatusLevel.Warning);
 
         PlaylistsChanged?.Invoke();
     }
@@ -9688,7 +9704,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusText = "Export failed";
+            Fail("Export failed");
             ShowError(ex.Message, "Export bookmarks");
         }
     }
@@ -9725,7 +9741,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusText = "Import failed";
+            Fail("Import failed");
             ShowError(ex.Message, "Import bookmarks");
             return;
         }
@@ -9868,7 +9884,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             var progress = new Progress<FFmpegProgressEventArgs>(e => Job.Report(e.Message, e.Current));
             await _ffmpeg.ExportChaptersAsync(Session.VideoPath, sfd.FileName, usable, progress);
-            StatusText = $"Wrote {usable.Count} chapters → {Path.GetFileName(sfd.FileName)}";
+            Done($"Wrote {usable.Count} chapters → {Path.GetFileName(sfd.FileName)}");
             succeeded = true;
         }
         catch (Exception ex)
@@ -9956,7 +9972,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (string.IsNullOrWhiteSpace(plsPath) || !File.Exists(plsPath))
         {
-            StatusText = "Playlist file not found.";
+            Fail("Playlist file not found.");
             ShowError("That playlist file is no longer there.", FindMovedFiles);
             return;
         }
@@ -9973,7 +9989,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (unreachable == 0)
         {
-            StatusText = $"{name}: every entry's file is where it says it is.";
+            Done($"{name}: every entry's file is where it says it is.");
             ShowInfo($"Every one of {name}'s entries points at a file that is there. " +
                      "Nothing needs finding.", FindMovedFiles);
             return;
@@ -10029,8 +10045,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (gone == 0)
         {
-            StatusText = $"{name}: {unreachable} {Entries(unreachable)} are on a drive that is not " +
-                         "connected, so there is nothing that can be searched for.";
+            Warn($"{name}: {unreachable} {Entries(unreachable)} are on a drive that is not " +
+                         "connected, so there is nothing that can be searched for.");
             ShowInfo($"{unreachable} {Entries(unreachable)} were not found on {chosen}, and the drive " +
                      "they name is not connected — so there is no way to tell whether those files " +
                      "still exist.\n\nNothing was changed. Connect that drive, or pick the one the " +
@@ -10105,7 +10121,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             StatusText = $"Searching {where} — {p.Files:N0} files in {p.Folders:N0} folders";
         });
 
-        StatusText = $"Searching {where}…";
+        Console.Add($"Searching {where}", StatusLevel.Title);
+        StatusOnly($"Searching {where}…");
         IsBusy = true;
         try
         {
@@ -10116,7 +10133,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // Found nothing is not a failure — the search ran and answered.
             // It is simply not worth a flare either way.
             if (moved.Count == 0)
-                StatusText = $"{name}: none of the {gone} missing {Entries(gone)} could be found under {where}.";
+                Warn($"{name}: none of the {gone} missing {Entries(gone)} could be found under {where}.");
             else
                 ReportSuccess($"Relocated {moved.Count} of {gone} {Entries(gone)} in {name}");
 
@@ -10176,12 +10193,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (string.IsNullOrWhiteSpace(plsPath))
         {
-            StatusText = "No playlist selected.";
+            Warn("No playlist selected.");
             return;
         }
         if (!File.Exists(plsPath))
         {
-            StatusText = "Playlist file not found.";
+            Fail("Playlist file not found.");
             PlaylistsChanged?.Invoke();
             return;
         }
@@ -10201,12 +10218,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // silently route to a now-nonexistent file.
             if (string.Equals(LoadedPlaylistPath, plsPath, StringComparison.OrdinalIgnoreCase))
                 LoadedPlaylistPath = null;
-            StatusText = $"Deleted playlist: {Path.GetFileName(plsPath)}";
+            Done($"Deleted playlist: {Path.GetFileName(plsPath)}");
             PlaylistsChanged?.Invoke();
         }
         else
         {
-            StatusText = "Could not delete playlist — it may be in use by another program.";
+            Fail("Could not delete playlist — it may be in use by another program.");
             MessageBox.Show("Could not delete the playlist file — it may be locked by another program.",
                 "Delete failed", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -10224,12 +10241,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (string.IsNullOrWhiteSpace(plsPath))
         {
-            StatusText = "No playlist selected.";
+            Warn("No playlist selected.");
             return;
         }
         if (!File.Exists(plsPath))
         {
-            StatusText = "Playlist file not found.";
+            Fail("Playlist file not found.");
             PlaylistsChanged?.Invoke();
             return;
         }
@@ -10298,7 +10315,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         else
         {
-            StatusText = "Could not create playlist.";
+            Fail("Could not create playlist.");
         }
     }
 
@@ -10313,7 +10330,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (string.IsNullOrWhiteSpace(plsPath))
         {
-            StatusText = "No playlist selected.";
+            Warn("No playlist selected.");
             return;
         }
         if (!Session.HasVideo)
@@ -10324,13 +10341,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         if (!File.Exists(plsPath))
         {
-            StatusText = "Playlist file not found.";
+            Fail("Playlist file not found.");
             PlaylistsChanged?.Invoke();
             return;
         }
 
         _playlists.AddFiles(plsPath, new[] { Session.VideoPath });
-        StatusText = $"Added {Path.GetFileName(Session.VideoPath)} → {Path.GetFileName(plsPath)}";
+        Done($"Added {Path.GetFileName(Session.VideoPath)} → {Path.GetFileName(plsPath)}");
         PlaylistsChanged?.Invoke();
     }
 
@@ -10358,12 +10375,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (string.IsNullOrWhiteSpace(plsPath))
         {
-            StatusText = "No playlist selected.";
+            Warn("No playlist selected.");
             return;
         }
         if (!File.Exists(plsPath))
         {
-            StatusText = "Playlist file not found.";
+            Fail("Playlist file not found.");
             PlaylistsChanged?.Invoke();
             return;
         }
@@ -10391,10 +10408,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var added = _playlists.ReadEntries(plsPath).Count - before;
 
         var skipped = ofd.FileNames.Length - added;
-        StatusText = added == 0
+        Log(added == 0
             ? $"Already in {Path.GetFileName(plsPath)} — nothing added"
             : $"Added {added} file(s) → {Path.GetFileName(plsPath)}" +
-              (skipped > 0 ? $" ({skipped} already there)" : "");
+              (skipped > 0 ? $" ({skipped} already there)" : ""), added == 0 || skipped > 0 ? StatusLevel.Warning : StatusLevel.Ok);
 
         PlaylistsChanged?.Invoke();
     }
@@ -10511,7 +10528,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var path = dlg.FolderName.TrimEnd('\\');
         if (QuickSaveShortcuts.Any(s => string.Equals(s.Path, path + "\\", StringComparison.OrdinalIgnoreCase)))
         {
-            StatusText = "That folder is already a quick save shortcut.";
+            Warn("That folder is already a quick save shortcut.");
             return;
         }
 
@@ -10526,7 +10543,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         QuickSaveShortcuts.Add(entry);
         _settings.Current.QuickSaveShortcuts.Add(entry);
         _settings.Save();
-        StatusText = $"Added quick save shortcut: {entry.Name}";
+        Done($"Added quick save shortcut: {entry.Name}");
     }
 
     /// <summary>Points the quick save folder at a shortcut.</summary>
@@ -10538,7 +10555,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _settings.Current.QuickSaveFolder = entry.Path;
         _settings.Save();
         RefreshFolderDisplays();
-        StatusText = $"Quick save set to {entry.Path}";
+        Done($"Quick save set to {entry.Path}");
     }
 
     /// <summary>
@@ -10561,7 +10578,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             s => string.Equals(s.Path, entry.Path, StringComparison.OrdinalIgnoreCase));
 
         _settings.Save();
-        StatusText = $"Removed quick save shortcut: {entry.Name}";
+        Done($"Removed quick save shortcut: {entry.Name}");
     }
 
     /// <summary>
@@ -10680,7 +10697,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var path = ofd.FileName;
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
-            StatusText = "File not found.";
+            Fail("File not found.");
             return;
         }
 
@@ -10793,7 +10810,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ? _mpc.LaunchVideo(Session.VideoPath)
             : _mpc.LaunchPlayer();
 
-        StatusText = started ? "Starting MPC-HC…" : "MPC-HC could not be started.";
+        Log(started ? "Starting MPC-HC…" : "MPC-HC could not be started.", started ? StatusLevel.Normal : StatusLevel.Failed);
     }
 
     /// <summary>
@@ -10980,7 +10997,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             }
         }
 
-        StatusText = $"Loaded {Session.Bookmarks.Count} bookmark(s) from {Path.GetFileName(csvPath)}";
+        Done($"Loaded {Session.Bookmarks.Count} bookmark(s) from {Path.GetFileName(csvPath)}");
     }
 
     /// <summary>
@@ -11021,7 +11038,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (string.IsNullOrWhiteSpace(plsPath) || !File.Exists(plsPath))
         {
-            StatusText = "Playlist file not found.";
+            Fail("Playlist file not found.");
             return;
         }
 
@@ -11043,7 +11060,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         LoadedPlaylistPath = plsPath;
 
         var present = entries.Count(File.Exists);
-        StatusText = entries.Count switch
+        Done(entries.Count switch
         {
             0 => $"Loaded empty playlist: {Path.GetFileName(plsPath)} — use Add files to fill it",
             _ when present == 0 =>
@@ -11051,7 +11068,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _ when present < entries.Count =>
                 $"Loaded playlist: {Path.GetFileName(plsPath)} ({present} of {entries.Count} files found)",
             _ => $"Loaded playlist: {Path.GetFileName(plsPath)} ({entries.Count} files)"
-        };
+        });
 
         // Nothing is launched from here. See the remarks above.
     }
@@ -11071,7 +11088,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         var name = LoadedPlaylistName;
         LoadedPlaylistPath = null;
-        StatusText = $"Cleared loaded playlist: {name}";
+        Done($"Cleared loaded playlist: {name}");
     }
 
     /// <summary>
@@ -11088,7 +11105,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (string.IsNullOrWhiteSpace(path))
         {
-            StatusText = "No recent video selected.";
+            Warn("No recent video selected.");
             return;
         }
 
@@ -11126,7 +11143,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         bool launched = _mpc.LaunchVideo(path);
         if (!launched)
         {
-            StatusText = "Could not launch MPC-HC — loading metadata only.";
+            Fail("Could not launch MPC-HC — loading metadata only.");
         }
 
         // Load metadata + bookmarks into the editor right away so the
@@ -11163,7 +11180,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     break;
                 }
             }
-            StatusText = $"Removed from recent list: {Path.GetFileName(path)}";
+            Done($"Removed from recent list: {Path.GetFileName(path)}");
         }
     }
 
@@ -11178,7 +11195,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (RecentVideos.Count == 0) return;
         _settings.ClearRecents();
         RecentVideos.Clear();
-        StatusText = "Recent video list cleared.";
+        Done("Recent video list cleared.");
     }
 
     [RelayCommand]
@@ -11193,11 +11210,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // Re-read the persisted entry so we get the auto-derived Name.
             var entry = _settings.Current.Shortcuts.Last();
             Shortcuts.Add(new ShortcutEntry(entry.Path, entry.Name));
-            StatusText = $"Shortcut added: {entry.Name}";
+            Done($"Shortcut added: {entry.Name}");
         }
         else
         {
-            StatusText = "That folder is already in your shortcuts.";
+            Warn("That folder is already in your shortcuts.");
         }
     }
 
@@ -11224,7 +11241,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var match = Shortcuts.FirstOrDefault(s => string.Equals(
                 (s.Path ?? "").TrimEnd('\\', '/'), entry.Path.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase));
             if (match != null) Shortcuts.Remove(match);
-            StatusText = $"Removed shortcut: {entry.Name}";
+            Done($"Removed shortcut: {entry.Name}");
         }
     }
 
@@ -11246,7 +11263,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var newName = dlg.Value.Trim();
         if (string.IsNullOrEmpty(newName))
         {
-            StatusText = "Name cannot be empty.";
+            Warn("Name cannot be empty.");
             return;
         }
         if (newName == entry.Name) return;
@@ -11257,7 +11274,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 (s.Path ?? "").TrimEnd('\\', '/'), entry.Path.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase));
             if (match != null) match.Name = newName;
             BuildToolbar();
-            StatusText = $"Renamed shortcut to: {newName}";
+            Done($"Renamed shortcut to: {newName}");
         }
     }
 
@@ -11745,9 +11762,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         TrimRecentVideosToLimit();
 
-        StatusText = dlg.FfmpegFolderChanged
+        Done(dlg.FfmpegFolderChanged
             ? "Settings saved — restart to pick up the new ffmpeg folder"
-            : $"Settings saved — output format: {OutputFormat.Key.ToUpperInvariant()}";
+            : $"Settings saved — output format: {OutputFormat.Key.ToUpperInvariant()}");
     }
 
     /// <summary>
@@ -11837,7 +11854,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 break;
 
             default:
-                StatusText = "Could not check for a new version.";
+                Fail("Could not check for a new version.");
                 MessageBox.Show(
                     "The check could not be completed.\n\n" +
                     $"{result.Error}\n\n" +
@@ -11902,7 +11919,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             Suffixes.Add(new SuffixEntry(text));
             UpdateActiveSuffixDisplay();
-            StatusText = $"Tag added: [{text}]";
+            Done($"Tag added: [{text}]");
         }
         else
         {
@@ -11939,7 +11956,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // the saved layout at the new one, and this redraws the row from
             // it. See ManageSuffixes for the same pair.
             BuildToolbar();
-            StatusText = $"Tag renamed to: [{text}]";
+            Done($"Tag renamed to: [{text}]");
         }
         else
         {
@@ -11971,7 +11988,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             // Takes the deleted tag's button off the row with it.
             BuildToolbar();
-            StatusText = $"Removed tag: {entry.Display}";
+            Done($"Removed tag: {entry.Display}");
         }
     }
 
@@ -12055,7 +12072,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // Customize dialog went on offering it as something to place.
         BuildToolbar();
 
-        StatusText = $"{Suffixes.Count} tag(s) saved";
+        Done($"{Suffixes.Count} tag(s) saved");
     }
 
     /// <summary>
@@ -12118,12 +12135,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (!_mpc.IsRunning)
         {
-            StatusText = "MPC-HC is not running — open a video first.";
+            Warn("MPC-HC is not running — open a video first.");
             return;
         }
         if (string.IsNullOrEmpty(Session.VideoPath))
         {
-            StatusText = "No video loaded.";
+            Warn("No video loaded.");
             return;
         }
 
@@ -12132,7 +12149,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (await _mpc.SeekToAsync(seconds))
             StatusText = $"Seeked to {Bookmark.FormatTime(seconds)}";
         else
-            StatusText = "Could not seek — " + (_mpc.LastSeekFailureReason ?? "make sure MPC-HC is playing a video.");
+            Fail("Could not seek — " + (_mpc.LastSeekFailureReason ?? "make sure MPC-HC is playing a video."));
     }
 
     // ------------------------------------------------------------------
@@ -12808,7 +12825,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         RestoreBookmarks(restore);
         NotifyHistoryChanged();
-        StatusText = $"Undid {description}";
+        Done($"Undid {description}");
     }
 
     [RelayCommand(CanExecute = nameof(CanRedoEdit))]
@@ -12819,7 +12836,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         RestoreBookmarks(restore);
         NotifyHistoryChanged();
-        StatusText = $"Redid {description}";
+        Done($"Redid {description}");
     }
 
     /// <summary>
@@ -13143,7 +13160,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (frame is null)
         {
-            StatusText = "Could not read a frame from the video.";
+            Fail("Could not read a frame from the video.");
             return;
         }
 
@@ -13231,7 +13248,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             await _ffmpeg.CropVideoAsync(video, outPath, x, y, w, h, progress);
             written = true;
 
-            StatusText = $"Cropped to {w * 100:0}% × {h * 100:0}% — wrote {Path.GetFileName(outPath)}";
+            Done($"Cropped to {w * 100:0}% × {h * 100:0}% — wrote {Path.GetFileName(outPath)}");
         }
         catch (Exception ex)
         {
@@ -13360,7 +13377,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 written++;
             }
 
-            StatusText = $"Wrote {written} {label} file(s) to {outDir}";
+            Done($"Wrote {written} {label} file(s) to {outDir}");
         }
         catch (Exception ex)
         {
@@ -13532,9 +13549,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             written = Directory.GetFiles(outDir, stem + "*.png").Length;
 
-            StatusText = written == 0
+            Log(written == 0
                 ? "No thumbnails were produced — try a shorter interval."
-                : $"Wrote {written} {(tiling ? "sheet(s)" : "thumbnail(s)")} to {outDir}";
+                : $"Wrote {written} {(tiling ? "sheet(s)" : "thumbnail(s)")} to {outDir}", written == 0 ? StatusLevel.Warning : StatusLevel.Ok);
         }
         catch (Exception ex)
         {
@@ -13641,7 +13658,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var png = await _ffmpeg.ExtractFrameAsync(video, frameAt, height: 0);
             if (png is null || png.Length == 0)
             {
-                StatusText = "That frame could not be read";
+                Fail("That frame could not be read");
                 Notify($"No frame could be read at {Bookmark.FormatTime(frameAt)}.");
                 return;
             }
@@ -13659,15 +13676,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
                   "on screen. Settings ▸ Player turns it on."
                 : null;
 
-            StatusText = note is null
+            Log(note is null
                 ? $"Saved {Path.GetFileName(outPath)}"
-                : $"Saved {Path.GetFileName(outPath)} — approximate, see the note";
+                : $"Saved {Path.GetFileName(outPath)} — approximate, see the note", note is null ? StatusLevel.Ok : StatusLevel.Warning);
 
             _toast.Show("Frame saved", note ?? Path.GetFileName(outPath));
         }
         catch (Exception ex)
         {
-            StatusText = "The frame could not be saved";
+            Fail("The frame could not be saved");
             ShowError(ex.Message, "Could not save the frame");
         }
     }
@@ -14138,7 +14155,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusText = $"Could not open Explorer — {ex.Message}";
+            Fail($"Could not open Explorer — {ex.Message}");
         }
     }
 
