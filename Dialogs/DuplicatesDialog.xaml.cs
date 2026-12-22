@@ -1004,7 +1004,7 @@ public partial class DuplicatesDialog : Window
                 // One line a file, with where it was. This is the program
                 // deleting somebody's files, which is the thing a record
                 // exists for above all else.
-                ConsoleLog.Line($"Deleted duplicate  {row.Path}", StatusLevel.Ok);
+                ConsoleLog.Line($"Deleted duplicate  {row.Path}", StatusLevel.Deleted);
             }
             else
             {
@@ -1042,7 +1042,7 @@ public partial class DuplicatesDialog : Window
             $"{freed / 1024.0 / 1024:0.#} MB" +
             (failures.Count == 0 ? "" : $" — {failures.Count:N0} could not be deleted") +
             (RecycleBin.SendToBin ? " (Recycle Bin)" : " (unlinked)"),
-            failures.Count == 0 ? StatusLevel.Ok : StatusLevel.Warning);
+            failures.Count == 0 ? StatusLevel.Deleted : StatusLevel.Warning);
 
         if (failures.Count > 0)
             MessageBox.Show(this,

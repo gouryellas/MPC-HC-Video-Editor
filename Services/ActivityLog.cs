@@ -167,6 +167,7 @@ public static class ActivityLog
             "err" => StatusLevel.Failed,
             ">  " => StatusLevel.Title,
             "!  " => StatusLevel.Warning,
+            "del" => StatusLevel.Deleted,
             _ => StatusLevel.Normal
         };
 

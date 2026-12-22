@@ -2347,7 +2347,7 @@
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="{Binding When}" FontFamily="Consolas" FontSize="11"
-                                               Foreground="{DynamicResource TextMuted}" Margin="0,0,8,0"
+                                               Foreground="{DynamicResource ConsoleLogText}" Margin="0,0,8,0"
                                                Visibility="{Binding DataContext.ConsoleLogTimes,
                                                             RelativeSource={RelativeSource AncestorType=ItemsControl},
                                                             Converter={StaticResource BoolToVis}}"/>
@@ -2360,14 +2360,14 @@
                                                     <DataTrigger Binding="{Binding Level}" Value="Ok">
                                                         <Setter Property="Foreground" Value="{DynamicResource StatusOk}"/>
                                                     </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Level}" Value="Title">
-                                                        <Setter Property="Foreground" Value="{DynamicResource ConsoleTitle}"/>
+                                                    <DataTrigger Binding="{Binding Level}" Value="Deleted">
+                                                        <Setter Property="Foreground" Value="{DynamicResource StatusError}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Level}" Value="Failed">
+                                                        <Setter Property="Foreground" Value="{DynamicResource ValueYellow}"/>
                                                     </DataTrigger>
                                                     <DataTrigger Binding="{Binding Level}" Value="Warning">
                                                         <Setter Property="Foreground" Value="{DynamicResource ValueYellow}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Level}" Value="Failed">
-                                                        <Setter Property="Foreground" Value="{DynamicResource StatusError}"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>

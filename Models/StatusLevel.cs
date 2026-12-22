@@ -4,7 +4,7 @@
 /// How the last thing said in the status bar went.
 /// </summary>
 /// <remarks>
-/// Three values rather than a bool, because most of what the bar says is
+/// Levels rather than a bool, because most of what the bar says is
 /// neither. "Seeked to 1:04" and "Naming tag: none" are the ordinary traffic of
 /// a session, and colouring them either way would make the colour mean nothing
 /// by the time something actually succeeded or failed.
@@ -26,15 +26,18 @@ public enum StatusLevel
     /// </remarks>
     Working,
 
-    /// <summary>An operation failed.</summary>
+    /// <summary>An operation failed. Yellow in the console.</summary>
     Failed,
 
-    /// <summary>The first line of an operation. Blue in the console.</summary>
+    /// <summary>The first line of an operation.</summary>
     Title,
 
     /// <summary>
     /// A warning, or a problem the operation carried on past. Yellow in the
     /// console.
     /// </summary>
-    Warning
+    Warning,
+
+    /// <summary>Something was deleted or removed. Red in the console.</summary>
+    Deleted
 }

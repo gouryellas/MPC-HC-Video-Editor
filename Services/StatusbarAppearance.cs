@@ -40,7 +40,7 @@ public static class StatusbarAppearance
         resources[Fill] = Paint(settings.StatusbarColor, nameof(ThemePalette.PrimaryButton));
         resources[Text] = Paint(settings.StatusbarTextColor, nameof(ThemePalette.OnPrimaryButton));
         resources[LogFill] = Paint(settings.ConsoleLogColor, nameof(ThemePalette.InsetBackground));
-        resources[LogText] = Paint(settings.ConsoleLogTextColor, nameof(ThemePalette.TextBody));
+        resources[LogText] = Paint(settings.ConsoleLogTextColor, nameof(ThemePalette.ConsoleText));
     }
 
     /// <summary>

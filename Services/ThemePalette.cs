@@ -203,11 +203,12 @@ public sealed record ThemePalette(
     /// </remarks>
     public string ValuePurple => IsLight ? "#6B3FA0" : "#B389E8";
 
-    /// <summary>The blue of an operation's first line in the console.</summary>
+    /// <summary>What the console's ordinary lines are written in.</summary>
     /// <remarks>
-    /// Its own value because <c>LinkBlue</c> is not blue in every theme.
+    /// White on a dark theme. A light one keeps its body text, because
+    /// white on a pale panel cannot be read.
     /// </remarks>
-    public string ConsoleTitle => IsLight ? "#1F5FB0" : "#6CA8F0";
+    public string ConsoleText => IsLight ? TextBody : "#FFFFFF";
 
     /// <summary>Text written straight onto <see cref="Accent"/>.</summary>
     /// <remarks>

@@ -140,10 +140,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Says something finished or was saved: green in the log.</summary>
     private void Done(string text) => Log(text, StatusLevel.Ok);
 
+    /// <summary>Says something was deleted or removed: red in the log.</summary>
+    private void Gone(string text) => Log(text, StatusLevel.Deleted);
+
     /// <summary>Says something needs attention: yellow in the log.</summary>
     private void Warn(string text) => Log(text, StatusLevel.Warning);
 
-    /// <summary>Says something did not work: red in the log.</summary>
+    /// <summary>Says something did not work: yellow in the log.</summary>
     private void Fail(string text) => Log(text, StatusLevel.Failed);
 
     /// <summary>One sentence for both the bar and the log, at a level.</summary>
@@ -2609,7 +2612,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // the session. Subscribing once is what that comment was reaching for;
         // the setting it worried about is read inside the handler anyway, so
         // nothing needed re-pushing.
-        // The blue line that opens each operation in the log.
+        // The line that opens each operation in the log.
         Job.Started += action => Console.Add(action, StatusLevel.Title);
 
         Job.Finished += PlayCompletionSound;
@@ -4574,7 +4577,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             }
 
             Session.NotifyDurationChanged();
-            Done(toDelete.Count == 1
+            Gone(toDelete.Count == 1
                 ? $"Deleted bookmark {toDelete[0].Index} — bookmark file deleted"
                 : $"Deleted {toDelete.Count} bookmarks — bookmark file deleted");
             return;
@@ -4583,7 +4586,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Renumber();
         SaveBookmarks();
         Session.NotifyDurationChanged();
-        Done(toDelete.Count == 1
+        Gone(toDelete.Count == 1
             ? $"Deleted bookmark {toDelete[0].Index}"
             : $"Deleted {toDelete.Count} bookmarks");
     }
@@ -4839,7 +4842,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             SaveBookmarks();
             Session.NotifyDurationChanged();
-            Done($"Removed the closing mark {removedEnd} — bookmark {last.Index} is open again");
+            Gone($"Removed the closing mark {removedEnd} — bookmark {last.Index} is open again");
 
             // Said over the player as well. Undo is on the overlay now, and
             // the status bar it used to report to is behind the video at
@@ -4865,7 +4868,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             }
 
             Session.NotifyDurationChanged();
-            Done($"Removed bookmark {removedStart} — bookmark file deleted");
+            Gone($"Removed bookmark {removedStart} — bookmark file deleted");
             _toast.Show($"Bookmark {removedIndex} removed", $"{removedStart} — none left", "↶");
             return;
         }
@@ -4873,7 +4876,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Renumber();
         SaveBookmarks();
         Session.NotifyDurationChanged();
-        Done($"Removed the opening mark {removedStart} (bookmark {removedIndex})");
+        Gone($"Removed the opening mark {removedStart} (bookmark {removedIndex})");
         _toast.Show($"Bookmark {removedIndex} removed", removedStart, "↶");
     }
 
@@ -5542,7 +5545,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             Session.Bookmarks.Clear();
             TryDeleteBookmarkFile(out _);
             Session.NotifyDurationChanged();
-            Done("Bookmark file was emptied — deleted it");
+            Gone("Bookmark file was emptied — deleted it");
             return;
         }
 
@@ -6877,7 +6880,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
 
         Session.NotifyDurationChanged();
-        Done($"Deleted {Path.GetFileName(csvPath)}");
+        Gone($"Deleted {Path.GetFileName(csvPath)}");
     }
 
     [RelayCommand(CanExecute = nameof(CanEnterTimeManual))]
@@ -8219,7 +8222,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var where = _settings.Current.DeleteToRecycleBin ? "the recycling bin" : "nowhere — deleted outright";
 
         Console.Add($"Moved ({gone.Count}) file(s), {listed} to {where} from \"{folder}\"",
-                    StatusLevel.Ok);
+                    StatusLevel.Deleted);
     }
 
     /// <summary>Past-tense counterpart of <see cref="DeletionNote"/>, for the status bar.</summary>
@@ -9371,7 +9374,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (_playlists.RemoveEntry(plsPath, index))
         {
-            Done($"Removed entry {index} from {Path.GetFileName(plsPath)}");
+            Gone($"Removed entry {index} from {Path.GetFileName(plsPath)}");
             PlaylistsChanged?.Invoke();
         }
         else
@@ -9439,7 +9442,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ? $"Removed {removed} {Entries(removed)} from {name}{aside}"
             : skipped > 0
                 ? $"{name}: nothing confirmed gone{aside}"
-                : $"{name}: every entry's file is present.", removed > 0 ? StatusLevel.Ok : StatusLevel.Warning);
+                : $"{name}: every entry's file is present.", removed > 0 ? StatusLevel.Deleted : StatusLevel.Warning);
 
         PlaylistsChanged?.Invoke();
     }
@@ -10282,7 +10285,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // silently route to a now-nonexistent file.
             if (string.Equals(LoadedPlaylistPath, plsPath, StringComparison.OrdinalIgnoreCase))
                 LoadedPlaylistPath = null;
-            Done($"Deleted playlist: {Path.GetFileName(plsPath)}");
+            Gone($"Deleted playlist: {Path.GetFileName(plsPath)}");
             PlaylistsChanged?.Invoke();
         }
         else
@@ -10642,7 +10645,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             s => string.Equals(s.Path, entry.Path, StringComparison.OrdinalIgnoreCase));
 
         _settings.Save();
-        Done($"Removed quick save shortcut: {entry.Name}");
+        Gone($"Removed quick save shortcut: {entry.Name}");
     }
 
     /// <summary>
@@ -11244,7 +11247,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     break;
                 }
             }
-            Done($"Removed from recent list: {Path.GetFileName(path)}");
+            Gone($"Removed from recent list: {Path.GetFileName(path)}");
         }
     }
 
@@ -11305,7 +11308,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var match = Shortcuts.FirstOrDefault(s => string.Equals(
                 (s.Path ?? "").TrimEnd('\\', '/'), entry.Path.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase));
             if (match != null) Shortcuts.Remove(match);
-            Done($"Removed shortcut: {entry.Name}");
+            Gone($"Removed shortcut: {entry.Name}");
         }
     }
 
@@ -12057,7 +12060,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             // Takes the deleted tag's button off the row with it.
             BuildToolbar();
-            Done($"Removed tag: {entry.Display}");
+            Gone($"Removed tag: {entry.Display}");
         }
     }
 

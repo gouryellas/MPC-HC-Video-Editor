@@ -90,7 +90,7 @@ public partial class ConsoleColorsDialog : Window
     private void Repaint()
     {
         _stripSample.Background = Paint(_logFill, nameof(ThemePalette.InsetBackground));
-        _stripText.Foreground = Paint(_logText, nameof(ThemePalette.TextBody));
+        _stripText.Foreground = Paint(_logText, nameof(ThemePalette.ConsoleText));
 
         _repaint?.Invoke();
 
