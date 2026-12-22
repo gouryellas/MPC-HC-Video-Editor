@@ -89,6 +89,7 @@ public partial class MainViewModel
         ["ShowFullView"]        = ShowFullViewCommand,
         ["ToggleSeekbar"]       = ToggleSeekbarCommand,
         ["ToggleToolbar"]       = ToggleToolbarCommand,
+        ["ToggleMenubar"]       = ToggleMenubarCommand,
         ["ShowListView"]        = ShowListViewCommand,
         ["ShowSlidesView"]      = ShowSlidesViewCommand,
         ["ShowCompactView"]     = ShowCompactViewCommand,

@@ -200,8 +200,14 @@ public partial class MainWindow : Window
         SizeChanged += (_, _) => UpdateMinimumSize();
 
         // After the new scale has been laid out, so the sizes read are the new ones.
+        // The minimums first — they are what the window is about to be fitted
+        // against — then the window itself.
         Helpers.UiScale.Changed += () =>
-            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, UpdateMinimumSize);
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
+            {
+                UpdateMinimumSize();
+                GrowWithScale();
+            });
 
         // And once on the way in. SizeChanged does fire during the first
         // layout, but UpdateMinimumSize returns early until the window is
@@ -215,6 +221,21 @@ public partial class MainWindow : Window
         {
             UpdateMinimumSize();
             ScreenFit.Fit(this);
+        };
+
+        WireScaleBar();
+
+        // A peeked bar whose menu is closed with the pointer elsewhere has no
+        // MouseLeave left to come: the one it would have had was swallowed
+        // when the popup took the pointer.
+        Loaded += (_, _) =>
+        {
+            foreach (var item in HeaderMenu.Items.OfType<MenuItem>())
+                item.SubmenuClosed += (_, _) =>
+                {
+                    if (_vm is { ShowMenubar: false } && !HeaderMenu.IsMouseOver)
+                        _vm.PeekMenubar = false;
+                };
         };
 
         // Before the window is drawn, so it never appears at a size it is about
@@ -429,6 +450,139 @@ public partial class MainWindow : Window
     /// </para>
     /// </remarks>
     /// <summary>The floor the XAML sets, which no measurement goes under.</summary>
+    /// <summary>
+    /// Stops the status bar's scale slider and <see cref="Helpers.UiScale"/>
+    /// pushing each other in circles.
+    /// </summary>
+    private bool _settingScale;
+
+    /// <summary>
+    /// The status bar's UI scale slider: the same setting Settings holds, not
+    /// a second one.
+    /// </summary>
+    /// <remarks>
+    /// Reads the scale in force rather than the saved value, so it is right
+    /// after a Settings page that applied one and was then cancelled — the
+    /// Changed event carries that revert back here.
+    ///
+    /// Written straight to the settings as well as applied, because nothing
+    /// else will: the Settings page saves its own slider on Save, and this
+    /// one has no Save to wait for.
+    /// </remarks>
+    private void WireScaleBar()
+    {
+        if (ScaleBar is null) return;
+
+        ShowScale(Helpers.UiScale.Current);
+
+        var dragging = false;
+
+        ScaleBar.AddHandler(System.Windows.Controls.Primitives.Thumb.DragStartedEvent,
+            new System.Windows.Controls.Primitives.DragStartedEventHandler((_, _) => dragging = true));
+
+        ScaleBar.AddHandler(System.Windows.Controls.Primitives.Thumb.DragCompletedEvent,
+            new System.Windows.Controls.Primitives.DragCompletedEventHandler((_, _) =>
+            {
+                dragging = false;
+                ApplyScale(ScaleBar.Value);
+            }));
+
+        ScaleBar.ValueChanged += (_, _) =>
+        {
+            ScaleValue.Text = $"{ScaleBar.Value * 100:0}%";
+            if (!dragging && !_settingScale) ApplyScale(ScaleBar.Value);
+        };
+
+        // Settings moving the scale moves this, including the revert a
+        // cancelled Settings page does.
+        Helpers.UiScale.Changed += () => ShowScale(Helpers.UiScale.Current);
+    }
+
+    private void ApplyScale(double scale)
+    {
+        Helpers.UiScale.Set(scale);
+        _vm?.SaveUiScale(Helpers.UiScale.Current);
+    }
+
+    private void ShowScale(double scale)
+    {
+        if (ScaleBar is null) return;
+
+        _settingScale = true;
+        try
+        {
+            ScaleBar.Value = Math.Clamp(scale, Helpers.UiScale.Minimum, Helpers.UiScale.Maximum);
+            ScaleValue.Text = $"{ScaleBar.Value * 100:0}%";
+        }
+        finally { _settingScale = false; }
+    }
+
+    /// <summary>
+    /// The pointer reached the top of the window with the menu bar hidden.
+    /// </summary>
+    private void MenuPeek_Enter(object sender, MouseEventArgs e)
+    {
+        if (_vm is { ShowMenubar: false }) _vm.PeekMenubar = true;
+    }
+
+    /// <summary>
+    /// And left it again. Only a peeked bar goes away — one that is on
+    /// because the setting says so stays where it is.
+    /// </summary>
+    /// <remarks>
+    /// Checked against the pointer rather than taken on trust: opening one
+    /// of the menus raises MouseLeave on the bar as the popup takes the
+    /// pointer, and the bar would vanish out from under the menu that was
+    /// just opened.
+    /// </remarks>
+    private void MenuPeek_Leave(object sender, MouseEventArgs e)
+    {
+        if (_vm is null || _vm.ShowMenubar) return;
+
+        if (HeaderMenu.Items.OfType<MenuItem>().Any(m => m.IsSubmenuOpen)) return;
+
+        _vm.PeekMenubar = false;
+    }
+
+    /// <summary>The scale the window was last sized for.</summary>
+    private double _sizedForScale = Helpers.UiScale.Current;
+
+    /// <summary>
+    /// Grows or shrinks the window by the same factor the scale just moved
+    /// by, so the frame still holds what it held.
+    /// </summary>
+    /// <remarks>
+    /// Everything inside is drawn larger, and a window that stays the size it
+    /// was is a window with less of the program in it — at a big enough scale
+    /// the side panel goes off the edge entirely, which is how the scale
+    /// looked broken rather than large. The minimums already follow the scale
+    /// (see <see cref="UpdateMinimumSize"/>); this is the size itself.
+    ///
+    /// By the ratio rather than to a computed size, so a window the user made
+    /// wider stays proportionally wider. <see cref="ScreenFit"/> then keeps it
+    /// on the monitor, which is the one thing a scale change cannot be allowed
+    /// to push it off.
+    ///
+    /// Only a normal window. A maximized one is already the size of the
+    /// screen, and setting Width on it changes nothing except the size it
+    /// restores to.
+    /// </remarks>
+    private void GrowWithScale()
+    {
+        var now = Helpers.UiScale.Current;
+        var ratio = now / _sizedForScale;
+        _sizedForScale = now;
+
+        if (WindowState != WindowState.Normal) return;
+        if (Math.Abs(ratio - 1) < 0.001) return;
+        if (double.IsNaN(ActualWidth) || ActualWidth <= 0) return;
+
+        Width = ActualWidth * ratio;
+        Height = ActualHeight * ratio;
+
+        ScreenFit.Fit(this);
+    }
+
     private const double StartingMinHeight = 560;
 
     private void UpdateMinimumSize()

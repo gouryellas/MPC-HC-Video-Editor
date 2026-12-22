@@ -758,6 +758,16 @@ public class AppSettings
     public bool ShowToolbar { get; set; } = true;
 
     /// <summary>
+    /// Whether the menu bar is shown.
+    /// </summary>
+    /// <remarks>
+    /// Hidden, it is still one Alt away, and the top edge of the window
+    /// brings it back while the pointer is there — a bar that can be put
+    /// away and not found again is a bar that takes the program with it.
+    /// </remarks>
+    public bool ShowMenubar { get; set; } = true;
+
+    /// <summary>
     /// What each family of operations is painted: "theme", "none", or a hex
     /// colour. A family that is absent follows the theme.
     /// </summary>
@@ -926,6 +936,18 @@ public class AppSettings
     /// so a downgrade does not throw away bindings a later version added.
     /// </remarks>
     public Dictionary<string, string> Keybindings { get; set; } = new();
+
+    /// <summary>
+    /// Whether the menu bar's Alt binding has been put in once.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Keybindings"/> is otherwise empty by design, every entry
+    /// one somebody set on purpose. This one is the exception: hiding the
+    /// menu bar without a key to bring it back is a trap, so the key is
+    /// there from the start. The flag is what stops it coming back after
+    /// it has been cleared or rebound.
+    /// </remarks>
+    public bool SeededMenubarKey { get; set; }
 
     /// <summary>
     /// The actions made global, by id — heard while MPC-HC is in front as
@@ -1604,12 +1626,26 @@ public class SettingsService
     }
 
     /// <summary>
+    /// Puts Alt on the menu bar's toggle the first time, and never again.
+    /// </summary>
+    /// <seealso cref="AppSettings.SeededMenubarKey"/>
+    private void SeedMenubarKey()
+    {
+        if (Current.SeededMenubarKey) return;
+
+        Current.SeededMenubarKey = true;
+        if (!Current.Keybindings.ContainsKey("ToggleMenubar"))
+            Current.Keybindings["ToggleMenubar"] = "LeftAlt";
+    }
+
+    /// <summary>
     /// Forces every numeric setting into a range the app can actually work
     /// with. Called on load and again on save.
     /// </summary>
     private void ClampNumericSettings()
     {
         MigrateNameTemplate();
+        SeedMenubarKey();
 
         // 1–65535 is the whole legal port space; anything outside it cannot be
         // what the user meant, so fall back rather than guess.

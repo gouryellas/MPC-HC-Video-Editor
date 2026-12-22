@@ -217,6 +217,28 @@ public sealed record ThemePalette(
     public string OnAccentFill => Brightness(Accent) > 0.18 ? "#141414" : "#FFFFFF";
 
     /// <summary>
+    /// The footnote mark on a menu, which is the accent except where the
+    /// accent cannot be seen against the menu.
+    /// </summary>
+    /// <remarks>
+    /// The marks are drawn in <see cref="Accent"/> so they stand out from
+    /// whatever surface they sit on. Black breaks that: its accent is white
+    /// and its menu bar is #F5F5F5, so every mark in every menu went white on
+    /// near-white and the whole convention vanished in that one theme.
+    ///
+    /// Compared by luminance rather than by <see cref="IsLight"/>, because
+    /// what matters is these two colours against each other — Black is a dark
+    /// theme with a light menu bar, which is exactly the case IsLight gets
+    /// wrong. Below a quarter apart the accent is given up and the menu's own
+    /// text colour is used: duller than the accent, but legible, which the
+    /// accent was not.
+    /// </remarks>
+    public string MenuMark =>
+        Math.Abs(Brightness(Accent) - Brightness(MenuBarBackground)) >= 0.25
+            ? Accent
+            : MenuBarForeground;
+
+    /// <summary>
     /// Relative luminance, 0 to 1.
     /// </summary>
     /// <remarks>

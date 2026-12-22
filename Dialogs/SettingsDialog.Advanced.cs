@@ -106,6 +106,9 @@ public sealed class AdvancedExtras
     /// <summary>Whether the status bar is shown at all.</summary>
     public bool ShowStatusbar { get; set; } = true;
 
+    /// <summary>Whether the menu bar is shown at all.</summary>
+    public bool ShowMenubar { get; set; } = true;
+
     /// <summary>How tall the console log is, in pixels.</summary>
     public double ConsoleLogHeight { get; set; } = 160;
 
@@ -448,6 +451,7 @@ public partial class SettingsDialog
                        v => x.BackgroundImageTint = v, 0, 100),
                 Flag("ShowConsoleLog", () => x.ShowConsoleLog, v => x.ShowConsoleLog = v),
                 Flag("ShowStatusbar", () => x.ShowStatusbar, v => x.ShowStatusbar = v),
+                Flag("ShowMenubar", () => x.ShowMenubar, v => x.ShowMenubar = v),
                 Flag("ConsoleLogTimes", () => x.ConsoleLogTimes, v => x.ConsoleLogTimes = v),
                 Flag("StatusbarClock", () => x.ShowStatusbarClock, v => x.ShowStatusbarClock = v),
                 Flag("StatusbarFlash", () => x.StatusbarFlash, v => x.StatusbarFlash = v),

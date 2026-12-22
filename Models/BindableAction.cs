@@ -98,6 +98,7 @@ public static class BindableActions
         new("ShowFullView",       "Show the full view",           "View"),
         new("ToggleSeekbar",      "Show or hide the seekbar",     "View"),
         new("ToggleToolbar",      "Show or hide the toolbar",     "View"),
+        new("ToggleMenubar",      "Show or hide the menu bar",    "View"),
 
         // The View menu's layouts, under the names it gives them.
         new("ShowListView",       "List",                         "View"),

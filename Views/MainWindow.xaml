@@ -922,7 +922,18 @@
              a strange thing to have to know. Everything here is reachable with
              the mouse, and the one keyboard action worth having — the hotkey
              itself — is global and configurable. -->
-        <Menu x:Name="HeaderMenu" DockPanel.Dock="Top" Background="{DynamicResource MenuBarBackground}" Foreground="{DynamicResource MenuBarForeground}" FlowDirection="LeftToRight" Padding="4">
+        <!-- The strip the hidden menu bar lives behind. Only there while the
+             bar is away, and only a few pixels tall: the pointer reaching the
+             top of the window brings the menu back for as long as it stays in
+             it. A bar that can be put away and not found again is a bar that
+             takes the program with it. -->
+        <Border x:Name="MenuPeekStrip" DockPanel.Dock="Top" Height="4" Background="Transparent"
+                MouseEnter="MenuPeek_Enter"
+                Visibility="{Binding ShowMenubar, Converter={StaticResource NotBoolToVis}}"/>
+
+        <Menu x:Name="HeaderMenu" DockPanel.Dock="Top" Background="{DynamicResource MenuBarBackground}" Foreground="{DynamicResource MenuBarForeground}" FlowDirection="LeftToRight" Padding="4"
+              MouseLeave="MenuPeek_Leave"
+              Visibility="{Binding MenubarVisible, Converter={StaticResource BoolToVis}}">
             <!-- x:Name, and not the header text, is what the code-behind finds
                  these by. Four menus are filled in at runtime, and looking them
                  up by header meant any change to the wording — a rename, an
@@ -2099,6 +2110,25 @@
                      left to right-click, so the switch cannot live only on
                      the thing it switches. -->
                 <MenuItem Header="Layout" Style="{StaticResource MenuSectionHeader}"/>
+                <!-- First, because it is the topmost bar on screen. The
+                     asterisk carries the one thing somebody hiding it needs
+                     to know, and the tooltip says it. -->
+                <MenuItem Command="{Binding ToggleMenubarCommand}">
+                    <MenuItem.Header>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding HideMenubarHeader}" VerticalAlignment="Center"/>
+                            <ContentControl Style="{StaticResource Qmhp}">
+                                <ContentControl.ToolTip>
+                                    <TextBlock MaxWidth="330" TextWrapping="Wrap"
+                                               Text="Hit alt to show or hide the menu."/>
+                                </ContentControl.ToolTip>
+                            </ContentControl>
+                        </StackPanel>
+                    </MenuItem.Header>
+                    <MenuItem.Icon>
+                        <Image Style="{DynamicResource MenubarEye}"/>
+                    </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="{Binding HideToolbarHeader}"
                           Command="{Binding ToggleToolbarCommand}">
                     <MenuItem.Icon>
@@ -4061,6 +4091,31 @@
                                         </TextBlock.Style>
                                     </TextBlock>
     
+                                    <!-- The UI scale, beside the views because
+                                         both are about how the work is shown
+                                         rather than what is in it.
+
+                                         The same setting the Settings page
+                                         holds, not a copy: both write UiScale
+                                         and both read it back, so whichever
+                                         moved last is what the other shows.
+
+                                         Applied when the drag ends rather than
+                                         during it — the window rescales around
+                                         the slider, which would otherwise walk
+                                         out from under the pointer. A click on
+                                         the track or an arrow key applies at
+                                         once, as it does in Settings. -->
+                                    <TextBlock Text="UI" VerticalAlignment="Center" FontSize="11"
+                                               Foreground="{DynamicResource TextDim}" Margin="0,0,6,0"/>
+                                    <Slider x:Name="ScaleBar" Width="86" VerticalAlignment="Center"
+                                            Minimum="0.75" Maximum="2.0"
+                                            TickFrequency="0.05" IsSnapToTickEnabled="True"
+                                            ToolTip="How big everything is drawn — the same setting as Settings ▸ UI scale"/>
+                                    <TextBlock x:Name="ScaleValue" VerticalAlignment="Center" MinWidth="34"
+                                               TextAlignment="Right" FontFamily="Consolas"
+                                               Foreground="{DynamicResource TextDim}" Margin="6,0,10,0"/>
+
                                     <ToggleButton Content="☰" Style="{StaticResource ViewToggle}"
                                                   IsChecked="{Binding CutsAsList, Mode=TwoWay}"/>
     

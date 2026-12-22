@@ -1,6 +1,7 @@
 ﻿<Application x:Class="MpcHcVideoEditor.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:helpers="clr-namespace:MpcHcVideoEditor.Helpers"
              StartupUri="Views/MainWindow.xaml"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
@@ -66,6 +67,15 @@
             <Setter Property="Source" Value="pack://application:,,,/Assets/icons/icon-eye_show.png"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ShowStatusbar}" Value="False">
+                    <Setter Property="Source" Value="pack://application:,,,/Assets/icons/icon-eye_hide.png"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="MenubarEye" TargetType="Image" BasedOn="{StaticResource MenuIcon}">
+            <Setter Property="Source" Value="pack://application:,,,/Assets/icons/icon-eye_show.png"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShowMenubar}" Value="False">
                     <Setter Property="Source" Value="pack://application:,,,/Assets/icons/icon-eye_hide.png"/>
                 </DataTrigger>
             </Style.Triggers>
@@ -141,6 +151,11 @@
              template paints a system-coloured border of its own that no
              amount of Background setting removes. -->
         <Style TargetType="ToolTip">
+            <!-- Only consulted by a tooltip whose Placement is Custom, which
+                 is the footnote marks and nothing else. Every other tooltip
+                 in the program is placed as it always was. -->
+            <Setter Property="CustomPopupPlacementCallback"
+                    Value="{x:Static helpers:TipPlacement.AboveRight}"/>
             <Setter Property="Background" Value="{DynamicResource InsetBackground}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBody}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
@@ -165,6 +180,8 @@
 
         <Style x:Key="Qmhp" TargetType="ContentControl">
             <Setter Property="VerticalAlignment" Value="Center"/>
+            <!-- Up and to the right of the mark — see TipPlacement. -->
+            <Setter Property="ToolTipService.Placement" Value="Custom"/>
             <Setter Property="Focusable" Value="False"/>
             <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
             <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
@@ -201,6 +218,33 @@
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+            <Style.Triggers>
+                <!-- In a menu the mark takes MenuMark instead, which is the
+                     accent everywhere it can be seen against the menu bar and
+                     the menu's own text colour where it cannot. The Black
+                     theme is where it cannot: white accent, near-white menu.
+
+                     Found by asking an ancestor MenuItem for its Role. With
+                     no MenuItem above it the binding has nothing to read and
+                     the trigger never fires, which is the whole test; the
+                     four values are every kind of item there is. -->
+                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=MenuItem}, Path=Role}"
+                             Value="SubmenuItem">
+                    <Setter Property="Foreground" Value="{DynamicResource MenuMark}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=MenuItem}, Path=Role}"
+                             Value="SubmenuHeader">
+                    <Setter Property="Foreground" Value="{DynamicResource MenuMark}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=MenuItem}, Path=Role}"
+                             Value="TopLevelItem">
+                    <Setter Property="Foreground" Value="{DynamicResource MenuMark}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=MenuItem}, Path=Role}"
+                             Value="TopLevelHeader">
+                    <Setter Property="Foreground" Value="{DynamicResource MenuMark}"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
 
         <!-- Scrollbars, themed.

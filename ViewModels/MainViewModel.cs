@@ -1667,6 +1667,52 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <inheritdoc cref="HideToolbarHeader"/>
     public string HideSeekbarHeader => HideSeekbar ? "Show seekbar" : "Hide seekbar";
 
+    /// <summary>
+    /// Whether the menu bar is shown at all.
+    /// </summary>
+    /// <remarks>
+    /// Phrased the positive way, like the status bar's and the console's:
+    /// the thing bound to it is the bar's own visibility.
+    /// </remarks>
+    public bool ShowMenubar
+    {
+        get => _settings.Current.ShowMenubar;
+        set
+        {
+            if (_settings.Current.ShowMenubar == value) return;
+            _settings.Current.ShowMenubar = value;
+            _settings.Save();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HideMenubarHeader));
+            OnPropertyChanged(nameof(MenubarVisible));
+
+            // A bar that is on again has nothing to peek at.
+            if (value) PeekMenubar = false;
+        }
+    }
+
+    /// <inheritdoc cref="HideToolbarHeader"/>
+    public string HideMenubarHeader => ShowMenubar ? "Hide menu bar" : "Show menu bar";
+
+    /// <summary>
+    /// The hidden menu bar, shown for as long as the pointer is at the top
+    /// of the window.
+    /// </summary>
+    /// <remarks>
+    /// Not a setting and never saved: this is a look, not a decision. The
+    /// setting is <see cref="ShowMenubar"/>, and hiding stays hidden.
+    /// </remarks>
+    [ObservableProperty] private bool _peekMenubar;
+
+    partial void OnPeekMenubarChanged(bool value) => OnPropertyChanged(nameof(MenubarVisible));
+
+    /// <summary>Whether the menu bar is on screen, for either reason.</summary>
+    public bool MenubarVisible => ShowMenubar || PeekMenubar;
+
+    /// <summary>Puts the menu bar away, or brings it back.</summary>
+    [RelayCommand]
+    private void ToggleMenubar() => ShowMenubar = !ShowMenubar;
+
     /// <summary>Puts the toolbar away, or brings it back.</summary>
     [RelayCommand]
     private void ToggleToolbar() => HideToolbar = !HideToolbar;
@@ -10512,6 +10558,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
     // greyed in a menu, where there is no empty line beside it making the
     // offer.
 
+    /// <summary>
+    /// Keeps a scale set from the status bar, so it survives a restart the
+    /// same way one set in Settings does.
+    /// </summary>
+    public void SaveUiScale(double scale)
+    {
+        if (Math.Abs(_settings.Current.UiScale - scale) < 0.001) return;
+
+        _settings.Current.UiScale = scale;
+        _settings.Save();
+    }
+
     /// <summary>The CURRENT DIRECTORY icon: open the folder, or pick one.</summary>
     [RelayCommand]
     private void ShowFolderOrPick()
@@ -11134,6 +11192,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             BookmarkTextColor = current.BookmarkTextColor ?? "theme",
             ShowConsoleLog = current.ShowConsoleLog,
             ShowStatusbar = current.ShowStatusbar,
+            ShowMenubar = current.ShowMenubar,
             ConsoleLogTimes = current.ConsoleLogTimes,
             ShowStatusbarClock = current.ShowStatusbarClock,
             StatusbarFlash = current.StatusbarFlash,
@@ -11316,6 +11375,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (extras.ShowConsoleLog != s.ShowConsoleLog) ShowConsoleLog = extras.ShowConsoleLog;
         if (extras.ShowStatusbar != s.ShowStatusbar) ShowStatusbar = extras.ShowStatusbar;
+        if (extras.ShowMenubar != s.ShowMenubar) ShowMenubar = extras.ShowMenubar;
 
         var stripChanged =
             s.ShowStatusbarClock != extras.ShowStatusbarClock ||
