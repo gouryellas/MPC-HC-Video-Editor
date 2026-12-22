@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
 using MpcHcVideoEditor.Helpers;
+using MpcHcVideoEditor.Models;
 using MpcHcVideoEditor.Services;
 
 namespace MpcHcVideoEditor.Dialogs;
@@ -596,7 +597,7 @@ public partial class DuplicatesDialog : Window
         {
             ScanButton.SetResourceReference(BackgroundProperty, "PrimaryButton");
             ScanButton.SetResourceReference(BorderBrushProperty, "PrimaryButtonBorder");
-            ScanButton.SetResourceReference(ForegroundProperty, "OnAccent");
+            ScanButton.SetResourceReference(ForegroundProperty, "OnPrimaryButton");
             ScanButton.SetResourceReference(TagProperty, "PrimaryButtonBorder");
         }
     }
@@ -997,11 +998,18 @@ public partial class DuplicatesDialog : Window
                 freed += row.File.Bytes;
                 gone.Add(row);
                 foreach (var group in _groups) group.Files.Remove(row);
+
+                // One line a file, with where it was. This is the program
+                // deleting somebody's files, which is the thing a record
+                // exists for above all else.
+                ConsoleLog.Line($"Deleted duplicate  {row.Path}", StatusLevel.Ok);
             }
             else
             {
                 row.IsChecked = false;
                 failures.Add($"{row.Name} — {error}");
+
+                ConsoleLog.Line($"Could not delete  {row.Path} — {error}", StatusLevel.Failed);
             }
 
             Say("Deleting…", $"{++done:N0} of {rows.Count:N0}");
@@ -1026,6 +1034,13 @@ public partial class DuplicatesDialog : Window
         Say("", failures.Count == 0
             ? $"Deleted {deleted:N0} file(s), freeing {freed / 1024.0 / 1024:0.#} MB."
             : $"Deleted {deleted:N0} of {rows.Count:N0} — {failures.Count:N0} could not be.");
+
+        ConsoleLog.Line(
+            $"Deleted {deleted:N0} duplicate(s), freeing " +
+            $"{freed / 1024.0 / 1024:0.#} MB" +
+            (failures.Count == 0 ? "" : $" — {failures.Count:N0} could not be deleted") +
+            (RecycleBin.SendToBin ? " (Recycle Bin)" : " (unlinked)"),
+            failures.Count == 0 ? StatusLevel.Ok : StatusLevel.Failed);
 
         if (failures.Count > 0)
             MessageBox.Show(this,

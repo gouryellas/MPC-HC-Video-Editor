@@ -405,6 +405,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var wasShown = s.ShowConsoleLog;
         var wasTimes = s.ConsoleLogTimes;
         var wasHeight = s.ConsoleLogHeight;
+        var wasKept = s.PersistConsoleLog;
+        var wasLines = s.ConsoleLogLines;
 
         var dlg = new CustomizeConsoleDialog(s)
         {
@@ -427,6 +429,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
         s.ShowConsoleLog = kept ? dlg.ShowConsoleLog : wasShown;
         s.ConsoleLogTimes = kept ? dlg.ConsoleLogTimes : wasTimes;
         s.ConsoleLogHeight = kept ? dlg.ConsoleLogHeight : wasHeight;
+        s.PersistConsoleLog = kept ? dlg.PersistConsoleLog : wasKept;
+        s.ConsoleLogLines = kept ? dlg.ConsoleLogLines : wasLines;
+
+        // A console told to show fewer lines shows fewer at once, rather
+        // than at the next restart.
+        Console.Limit = s.ConsoleLogLines;
+
         if (kept) _settings.Save();
 
         OnPropertyChanged(nameof(ShowConsoleLog));
@@ -1709,6 +1718,140 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Whether the menu bar is on screen, for either reason.</summary>
     public bool MenubarVisible => ShowMenubar || PeekMenubar;
 
+    /// <summary>
+    /// Offers the bookmarks of a video that was renamed out from under them.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A bookmark file knows its video by the path written in its header. A
+    /// rename leaves that path pointing at nothing, and since the file keeps
+    /// the old name too, nothing connects the two again: the video opens
+    /// empty, as though it had never been worked on.
+    /// </para>
+    /// <para>
+    /// Only for a video with no bookmarks. One that has them is not missing
+    /// anything, which is why the search does not run at all in that case
+    /// rather than running and staying quiet.
+    /// </para>
+    /// <para>
+    /// A certain match is taken without asking — certainty being the video's
+    /// own size recorded in the file, which a rename cannot change. Anything
+    /// short of that is put to the user with what it is going on, and no is
+    /// no: nothing is written and the question does not come back.
+    /// </para>
+    /// </remarks>
+    private void OfferOrphanedBookmarks(string videoPath)
+    {
+        if (!_settings.Current.SyncBookmarksOnLoad) return;
+        if (!_askedSync.Add(videoPath)) return;
+
+        BookmarkSync.Match? match;
+        try { match = BookmarkSync.FindFor(videoPath, _bookmarks); }
+        catch (Exception ex) { Diagnostics.Swallowed("BookmarkSync.FindFor", ex); return; }
+
+        if (match is null) return;
+
+        if (!match.Certain)
+        {
+            var was = match.ClaimedVideo is null
+                ? ""
+                : $"It was written for \"{Path.GetFileName(match.ClaimedVideo)}\", which is no longer there.\n\n";
+
+            var prompt =
+                $"\"{match.CsvName}\" holds {match.Cuts} bookmark(s) and looks like it belongs " +
+                $"to this video ({match.Why}).\n\n" + was +
+                "Load those bookmarks and rename the file to match this video?";
+
+            if (!Confirm(prompt, "Bookmarks for a renamed video")) return;
+        }
+
+        AdoptBookmarks(match, videoPath, match.Certain);
+    }
+
+    /// <summary>Videos already looked at this session, asked about or not.</summary>
+    /// <remarks>
+    /// One question per video. The poll re-opens the same file whenever the
+    /// player is pointed back at it, and that is not a new reason to ask
+    /// something already answered.
+    /// </remarks>
+    private readonly HashSet<string> _askedSync = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Takes the pairing: the file is renamed, rewritten and loaded.</summary>
+    private void AdoptBookmarks(BookmarkSync.Match match, string videoPath, bool silent)
+    {
+        string csv;
+
+        try
+        {
+            csv = BookmarkSync.Adopt(match.CsvPath, videoPath, _bookmarks);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Swallowed("BookmarkSync.Adopt", ex);
+            StatusText = "Those bookmarks could not be paired with this video.";
+            return;
+        }
+
+        LoadBookmarkFile(csv);
+
+        StatusText = $"Loaded {match.Cuts} bookmark(s) from \"{match.CsvName}\"";
+        Console.Add(
+            silent
+                ? $"Paired this video with \"{match.CsvName}\" — same file, renamed. {match.Cuts} bookmark(s) loaded."
+                : $"Paired this video with \"{match.CsvName}\". {match.Cuts} bookmark(s) loaded.",
+            StatusLevel.Ok);
+    }
+
+    /// <summary>Points the session at a bookmark file and reads it in.</summary>
+    private void LoadBookmarkFile(string csv)
+    {
+        Session.CsvPath = csv;
+        IsBookmarkFileLoaded = File.Exists(csv);
+        RefreshBookmarksFileDisplay();
+
+        Session.Bookmarks.Clear();
+        if (File.Exists(csv))
+            foreach (var b in _bookmarks.LoadFromCsv(csv))
+                Session.Bookmarks.Add(b);
+
+        RememberBookmarkFile();
+        ResetHistory();
+    }
+
+    /// <summary>
+    /// Pairs a folder's videos with bookmark files left behind by a rename.
+    /// </summary>
+    [RelayCommand]
+    private void SyncBookmarks()
+    {
+        var startIn = !string.IsNullOrWhiteSpace(_lastSyncFolder)
+            ? _lastSyncFolder
+            : Session.HasVideo
+                ? Path.GetDirectoryName(Session.VideoPath)
+                : ResolveSaveToDirectory();
+
+        var dlg = new SyncBookmarksDialog(_bookmarks, IsVideoFile, startIn) { Owner = DialogOwner };
+        dlg.ShowDialog();
+
+        _lastSyncFolder = dlg.Folder;
+
+        // The window does the pairing itself and writes its own lines, the
+        // way Rename files and Find duplicates do: what it did is on screen
+        // beside the list it did it to, and in the log. Nothing is left to
+        // report here.
+        if (!dlg.Paired) return;
+
+        // The video in front may have just been given a file of its own.
+        if (Session.HasVideo && !IsBookmarkFileLoaded)
+        {
+            var csv = _bookmarks.GetCsvPathForVideo(Session.VideoPath);
+            if (File.Exists(csv)) LoadBookmarkFile(csv);
+        }
+    }
+
+    /// <summary>The folder the last sync scan ran on, per session.</summary>
+    private string _lastSyncFolder = string.Empty;
+
     /// <summary>Puts the menu bar away, or brings it back.</summary>
     [RelayCommand]
     private void ToggleMenubar() => ShowMenubar = !ShowMenubar;
@@ -2303,6 +2446,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // The bar and the log are painted from their own keys, which have
         // to exist before the first frame is drawn.
         StatusbarAppearance.Apply(_settings.Current, ThemeService.Current);
+
+        // What the console holds, and what it starts with. The file has
+        // everything either way; this is the window onto it.
+        Console.Limit = _settings.Current.ConsoleLogLines;
+
+        if (_settings.Current.PersistConsoleLog)
+            Console.Restore(ActivityLog.Tail(_settings.Current.ConsoleLogLines));
+
+        // Where the windows that do their own work write their lines.
+        ConsoleLog.Current = Console;
+
+        // The line that divides one session from the last, which a log kept
+        // between them otherwise runs together.
+        Console.Add($"MPC-HC Video Editor {AppVersion.Display} started", StatusLevel.Ok);
 
         // Once a second, which is as fine as a clock showing minutes needs.
         // It costs a property change nobody can see for 59 of every 60, and
@@ -4082,6 +4239,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         DurationDisplay = Bookmark.FormatTime(Session.VideoDurationSeconds);
 
+        // Nothing of its own: it may have had cuts under another name.
+        if (!IsBookmarkFileLoaded) OfferOrphanedBookmarks(path);
+
         // Only actual videos belong in the history. Handing the player a .pls
         // makes it report the playlist as its current file, and the auto-load
         // path then tried to add the playlist itself as a recent "video".
@@ -5625,6 +5785,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void ShowError(string message, string title)
     {
         FlashStatus(StatusLevel.Failed);
+
+        // The reason, not just the headline. The box is read once and
+        // closed; "Merge failed" an hour later in the log is a report of
+        // something having gone wrong with the part that says what left
+        // out.
+        Console.Add($"{title} — {message}", StatusLevel.Failed);
 
         var owner = DialogOwner;
 
@@ -10706,7 +10872,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var ofd = new OpenFileDialog
         {
             Filter = "Bookmark CSV|*.csv|All Files|*.*",
-            Title = "Open a bookmark file"
+            Title = "Open a bookmark file",
+
+            // Where this program's own bookmark files are, since that is
+            // where the one being looked for almost always is. Not a
+            // restriction: anywhere else is one navigation away.
+            InitialDirectory = Helpers.PortablePaths.BookmarksFolder
         };
 
         if (ofd.ShowDialog() != true) return;
@@ -11163,6 +11334,55 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void OpenKeybindings() => ShowSettings(keybindings: true);
 
+    /// <summary>Every setting and its value, as the file would hold them.</summary>
+    /// <remarks>
+    /// Through the serialiser rather than property by property: Settings
+    /// writes eighty-odd values from four tabs, and a hand-written list of
+    /// the ones worth naming would be out of date by the next feature.
+    /// </remarks>
+    private Dictionary<string, string> SettingsSnapshot()
+    {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(
+                System.Text.Json.JsonSerializer.Serialize(_settings.Current));
+
+            foreach (var field in doc.RootElement.EnumerateObject())
+                map[field.Name] = field.Value.ToString();
+        }
+        catch (Exception ex)
+        {
+            Helpers.Diagnostics.Swallowed("Settings.Snapshot", ex);
+        }
+
+        return map;
+    }
+
+    /// <summary>Names the settings that moved, for the log.</summary>
+    /// <remarks>
+    /// Names rather than values. The point is to be able to say "this
+    /// stopped working the day the encoder was changed", and a line
+    /// carrying eight before-and-after pairs is one nobody reads.
+    /// </remarks>
+    private void LogSettingChanges(
+        IReadOnlyDictionary<string, string> before,
+        IReadOnlyDictionary<string, string> after)
+    {
+        var changed = after
+            .Where(kv => !before.TryGetValue(kv.Key, out var was) || was != kv.Value)
+            .Select(kv => kv.Key)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+
+        // Settings closed on Save with nothing touched is the ordinary
+        // case, and a line reporting it is a line in the way.
+        if (changed.Count == 0) return;
+
+        Console.Add($"Settings changed: {string.Join(", ", changed)}", StatusLevel.Ok);
+    }
+
     private void ShowSettings(bool keybindings)
     {
         var current = _settings.Current;
@@ -11191,6 +11411,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             BackgroundImageTint = current.BackgroundImageTint,
             BookmarkTextColor = current.BookmarkTextColor ?? "theme",
             ShowConsoleLog = current.ShowConsoleLog,
+            PersistConsoleLog = current.PersistConsoleLog,
+            ConsoleLogLines = current.ConsoleLogLines,
             ShowStatusbar = current.ShowStatusbar,
             ShowMenubar = current.ShowMenubar,
             ConsoleLogTimes = current.ConsoleLogTimes,
@@ -11230,6 +11452,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Writes what Settings says, for its Save button.</summary>
     private void ApplySettings(SettingsDialog dlg, AdvancedExtras extras)
     {
+        // What the settings looked like before any of this, so the log can
+        // name what moved rather than reporting that something did.
+        var before = SettingsSnapshot();
+
         // Dropped first. While it stands, UseChapterNames answers for the
         // dialog rather than for the settings, and from here on the settings
         // are the truth again — ApplyChapterNaming below is what moves the
@@ -11284,6 +11510,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // to know it was off, since nothing was decoded for it while it was.
         var waveformWasOff = !s.ShowSeekbarWaveform;
         s.ShowSeekbar = dlg.ShowSeekbar;
+        s.SyncBookmarksOnLoad = dlg.SyncBookmarksOnLoad;
         s.ShowSeekbarWaveform = dlg.ShowSeekbarWaveform;
 
         // Captured before the assignment: applying it needs to know which way
@@ -11374,6 +11601,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
 
         if (extras.ShowConsoleLog != s.ShowConsoleLog) ShowConsoleLog = extras.ShowConsoleLog;
+        s.PersistConsoleLog = extras.PersistConsoleLog;
+        s.ConsoleLogLines = (int)Math.Round(extras.ConsoleLogLines);
+        Console.Limit = s.ConsoleLogLines;
         if (extras.ShowStatusbar != s.ShowStatusbar) ShowStatusbar = extras.ShowStatusbar;
         if (extras.ShowMenubar != s.ShowMenubar) ShowMenubar = extras.ShowMenubar;
 
@@ -11449,6 +11679,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         s.SaveToFolder = dlg.RememberSaveToFolder ? _pinnedSaveToFolder : "";
 
         _settings.Save();
+
+        LogSettingChanges(before, SettingsSnapshot());
 
         // After the save, so the list and the file on disk agree with the
         // setting that has just been written.

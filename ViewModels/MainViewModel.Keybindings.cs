@@ -49,6 +49,7 @@ public partial class MainViewModel
         ["ScanEditPoints"]      = ScanEditPointsCommand,
         ["ExportCutList"]       = ExportCutListCommand,
         ["ImportCutList"]       = ImportCutListCommand,
+        ["SyncBookmarks"]       = SyncBookmarksCommand,
 
         // Operations.
         ["MergeSelected"]       = MergeSelectedCommand,

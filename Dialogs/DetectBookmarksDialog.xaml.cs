@@ -342,7 +342,7 @@ public partial class DetectBookmarksDialog : Window
             // brushes frozen out of the theme that was current a minute ago.
             ScanButton.SetResourceReference(BackgroundProperty, "PrimaryButton");
             ScanButton.SetResourceReference(BorderBrushProperty, "PrimaryButtonBorder");
-            ScanButton.SetResourceReference(ForegroundProperty, "OnAccent");
+            ScanButton.SetResourceReference(ForegroundProperty, "OnPrimaryButton");
         }
     }
 

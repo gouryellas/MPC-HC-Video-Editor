@@ -1405,7 +1405,7 @@
                             <ContentControl Style="{StaticResource Qmhp}">
                                 <ContentControl.ToolTip>
                                     <TextBlock MaxWidth="330" TextWrapping="Wrap"
-                                               Text="Groups a folder's pictures into sets and renames them so each set stays together. Shows the grouping before anything is renamed."/>
+                                               Text="Groups a folder's pictures into sets and renames them so each set stays together. Shows the grouping before anything is renamed. This is an experimental feature."/>
                                 </ContentControl.ToolTip>
                             </ContentControl>
                         </StackPanel>
@@ -1648,6 +1648,23 @@
                     <MenuItem.Icon>
                         <Image Style="{DynamicResource MenuIcon}"
                                Source="pack://application:,,,/Assets/icons/icon-menu-import_bookmarks.png"/>
+                    </MenuItem.Icon>
+                </MenuItem>
+                <MenuItem Command="{Binding SyncBookmarksCommand}">
+                    <MenuItem.Header>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Sync bookmarks" VerticalAlignment="Center"/>
+                            <ContentControl Style="{StaticResource Qmhp}">
+                                <ContentControl.ToolTip>
+                                    <TextBlock MaxWidth="330" TextWrapping="Wrap"
+                                               Text="This will attempt to pair a folder's video files to existing bookmark files. For example, a bookmark file may exist for a video, but the video's filename was changed at some point and is no longer in sync with the bookmark file it was paired to."/>
+                                </ContentControl.ToolTip>
+                            </ContentControl>
+                        </StackPanel>
+                    </MenuItem.Header>
+                    <MenuItem.Icon>
+                        <Image Style="{DynamicResource MenuIcon}"
+                               Source="pack://application:,,,/Assets/icons/icon-menu-re_order.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Delete" Style="{StaticResource MenuSectionHeader}"/>

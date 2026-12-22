@@ -30,6 +30,30 @@
             <Setter Property="Margin" Value="0,0,0,8"/>
         </Style>
 
+        <!-- Disabled is unclickable, not faded: the box keeps its colours
+             while the tick above it is off, the way every other control in
+             this program does. -->
+        <Style TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource InsetBackground}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="4,2"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="3">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="Hint" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
             <Setter Property="FontSize" Value="12"/>
@@ -54,7 +78,27 @@
             <TextBlock Style="{StaticResource Hint}"
                        Text="Everything the status bar has said this session, kept in order underneath it."/>
 
-            <CheckBox x:Name="ConsoleTimesCheck" Content="Stamp each line with the time"/>
+            <CheckBox x:Name="ConsoleTimesCheck" Content="Stamp each line with the date and time"/>
+
+            <CheckBox x:Name="PersistCheck" Content="Keep the log between sessions"
+                      Margin="0,8,0,4"/>
+            <TextBlock Style="{StaticResource Hint}"
+                       Text="Off, the console starts empty each time. Everything is written to a log file either way."/>
+
+            <Grid Margin="22,0,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Lines to show" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox x:Name="LinesBox" Grid.Column="1" Width="60"
+                         VerticalContentAlignment="Center" MaxLength="3"/>
+                <TextBlock Grid.Column="2" Text="1 - 500" VerticalAlignment="Center"
+                           Margin="8,0,0,0" Foreground="{DynamicResource TextDim}"/>
+            </Grid>
+            <TextBlock Style="{StaticResource Hint}" Margin="22,6,0,8"
+                       Text="How many lines the console holds, and how many come back."/>
 
             <Grid Margin="0,8,0,0">
                 <Grid.ColumnDefinitions>

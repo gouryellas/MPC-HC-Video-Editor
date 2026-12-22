@@ -6,8 +6,16 @@ namespace MpcHcVideoEditor.Services;
 /// <summary>One line of the console log.</summary>
 public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
 {
-    /// <summary>The time, as the log shows it.</summary>
-    public string When => At.ToString("HH:mm:ss");
+    /// <summary>When the line was written: the date and the time.</summary>
+    /// <remarks>
+    /// Both, always. A log kept between sessions holds lines from any day,
+    /// and "09:14:02" with no date in front of it reads as this morning
+    /// whatever week it came from. The same shape the file uses, so a line
+    /// read on screen and the same line read in the file match. Written the
+    /// way a clock is read rather than the way a computer sorts.
+    /// </remarks>
+    public string When => At.ToString("M/d/yyyy h:mm tt",
+                                      System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
     /// The mark at the head of the line, standing in for the colour.
@@ -45,10 +53,10 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
 /// words the status bar used.
 /// </para>
 /// <para>
-/// In memory only. A log that writes to disk is a log that has to be cleaned
-/// up, rotated and asked about on first run, and nothing here is worth any
-/// of that — the file beside the executable already exists for the parts
-/// that are.
+/// Every line also goes to <see cref="ActivityLog"/>, which keeps a file a
+/// day beside the executable. What is on screen is a window onto that: how
+/// many lines it shows, and whether it comes back filled after a restart,
+/// are settings. What is written down is not.
 /// </para>
 /// </remarks>
 public sealed class ConsoleLog
@@ -63,6 +71,54 @@ public sealed class ConsoleLog
     /// </remarks>
     public const int Keep = 500;
 
+    /// <summary>The fewest lines the console may be asked to show.</summary>
+    public const int Fewest = 1;
+
+    /// <summary>
+    /// How many lines this one keeps on screen, between
+    /// <see cref="Fewest"/> and <see cref="Keep"/>.
+    /// </summary>
+    /// <remarks>
+    /// Only what is shown. The file keeps everything either way, so a
+    /// console set to twenty lines is a short view of a long record rather
+    /// than a short record.
+    /// </remarks>
+    public int Limit
+    {
+        get => _limit;
+        set
+        {
+            _limit = Math.Clamp(value, Fewest, Keep);
+            Trim();
+        }
+    }
+
+    private int _limit = Keep;
+
+    /// <summary>
+    /// The console this session is writing to, for the places that have no
+    /// view model to reach it through.
+    /// </summary>
+    /// <remarks>
+    /// The dialogs that rename and delete files are windows of their own
+    /// doing their own work, and what they do is exactly what a record is
+    /// kept for. Set once, when the view model is built.
+    /// </remarks>
+    public static ConsoleLog? Current { get; set; }
+
+    /// <summary>Writes a line to this session's console, wherever from.</summary>
+    /// <remarks>
+    /// With no console yet — a dialog shown before the window, or a test —
+    /// the line still reaches the file, because the file is the record and
+    /// the console is only the view of it.
+    /// </remarks>
+    public static void Line(string text, StatusLevel level = StatusLevel.Normal)
+    {
+        if (Current is not null) Current.Add(text, level);
+        else if (!string.IsNullOrWhiteSpace(text))
+            ActivityLog.Write(new ConsoleLine(DateTime.Now, level, text));
+    }
+
     public ObservableCollection<ConsoleLine> Lines { get; } = new();
 
     /// <summary>Raised after a line is added, for the view to scroll.</summary>
@@ -72,14 +128,49 @@ public sealed class ConsoleLog
     {
         if (string.IsNullOrWhiteSpace(text)) return;
 
+        // The work that is worth logging is the work that runs off the UI
+        // thread — renaming a folder of files, deleting duplicates — and
+        // the collection behind this one is bound to a list on screen,
+        // which may only be touched from the thread that owns it.
+        //
+        // A line written from this thread while others are still queued
+        // joins the queue rather than jumping it: the summary at the end
+        // of a rename was landing above the last file it was summing up.
+        var ui = System.Windows.Application.Current?.Dispatcher;
+
+        if (ui is not null && (!ui.CheckAccess() || Volatile.Read(ref _waiting) > 0))
+        {
+            Interlocked.Increment(ref _waiting);
+
+            ui.BeginInvoke(() =>
+            {
+                try { Write(text, level); }
+                finally { Interlocked.Decrement(ref _waiting); }
+            });
+
+            return;
+        }
+
+        Write(text, level);
+    }
+
+    /// <summary>How many lines are queued for the UI thread.</summary>
+    private int _waiting;
+
+    /// <summary>Adds the line, on the thread that owns the collection.</summary>
+    private void Write(string text, StatusLevel level)
+    {
         // The status bar repeats itself — a poll that re-reports the same
         // state, a progress line that ends where it started — and a log of
         // the same sentence forty times is a log nobody reads.
         if (Lines.Count > 0 && Lines[^1].Text == text && Lines[^1].Level == level) return;
 
-        Lines.Add(new ConsoleLine(DateTime.Now, level, text));
+        var line = new ConsoleLine(DateTime.Now, level, text);
 
-        while (Lines.Count > Keep) Lines.RemoveAt(0);
+        Lines.Add(line);
+        ActivityLog.Write(line);
+
+        Trim();
 
         Added?.Invoke();
     }
@@ -96,6 +187,34 @@ public sealed class ConsoleLog
         Add($"        {path}");
     }
 
+    /// <summary>Drops the oldest lines down to <see cref="Limit"/>.</summary>
+    /// <remarks>
+    /// The oldest go first: the end of the log is the part anybody is
+    /// reading.
+    /// </remarks>
+    private void Trim()
+    {
+        while (Lines.Count > _limit) Lines.RemoveAt(0);
+    }
+
+    /// <summary>
+    /// Fills the console from the file, for a session picking up where the
+    /// last one left off.
+    /// </summary>
+    /// <remarks>
+    /// Written straight into the collection rather than through
+    /// <see cref="Add"/>, which would write every restored line back to the
+    /// file it was just read from.
+    /// </remarks>
+    public void Restore(IEnumerable<ConsoleLine> lines)
+    {
+        foreach (var line in lines) Lines.Add(line);
+
+        Trim();
+        Added?.Invoke();
+    }
+
+    /// <summary>Empties what is on screen. The file is untouched.</summary>
     public void Clear() => Lines.Clear();
 
     /// <summary>Every line, for the clipboard.</summary>

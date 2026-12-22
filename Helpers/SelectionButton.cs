@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 
 namespace MpcHcVideoEditor.Helpers;
@@ -64,6 +64,10 @@ public static class SelectionButton
     /// Resource references rather than brushes taken once: the theme can
     /// change under an open window, and a frozen brush would hold whichever
     /// theme happened to be current when the button last changed state.
+    ///
+    /// OnPrimaryButton, not OnAccent: the two are different roles and in a
+    /// theme whose accent is white — Black's is — OnAccent is black, which
+    /// on this button's dark fill is a label nobody can read.
     /// </remarks>
     private static void Paint(Button button)
     {
@@ -71,7 +75,7 @@ public static class SelectionButton
         {
             button.SetResourceReference(Control.BackgroundProperty, "PrimaryButton");
             button.SetResourceReference(Control.BorderBrushProperty, "PrimaryButtonBorder");
-            button.SetResourceReference(Control.ForegroundProperty, "OnAccent");
+            button.SetResourceReference(Control.ForegroundProperty, "OnPrimaryButton");
         }
         else
         {

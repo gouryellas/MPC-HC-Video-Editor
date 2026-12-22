@@ -7,6 +7,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
 using MpcHcVideoEditor.Helpers;
+using MpcHcVideoEditor.Models;
 using MpcHcVideoEditor.Services;
 
 namespace MpcHcVideoEditor.Dialogs;
@@ -504,7 +505,7 @@ public partial class BulkRenameDialog : Window
         {
             ScanButton.SetResourceReference(BackgroundProperty, "PrimaryButton");
             ScanButton.SetResourceReference(BorderBrushProperty, "PrimaryButtonBorder");
-            ScanButton.SetResourceReference(ForegroundProperty, "OnAccent");
+            ScanButton.SetResourceReference(ForegroundProperty, "OnPrimaryButton");
             ScanButton.SetResourceReference(TagProperty, "PrimaryButtonBorder");
         }
     }
@@ -738,6 +739,13 @@ public partial class BulkRenameDialog : Window
                     if (itself) ChangeCase(row.Path, target);
                     else File.Move(row.Path, target);
 
+                    // One line a file. Renaming is the operation whose
+                    // record is worth most afterwards: a name that cannot
+                    // be found a week later is findable through what it
+                    // used to be called.
+                    ConsoleLog.Line($"Renamed \"{row.Original}\" → \"{row.Proposed}\"",
+                                    StatusLevel.Ok);
+
                     done++;
                 }
                 catch (Exception ex)
@@ -756,6 +764,12 @@ public partial class BulkRenameDialog : Window
 
         Recheck();
         Report(done, failures);
+
+        ConsoleLog.Line(
+            failures.Count == 0
+                ? $"Renamed {done} file(s) in \"{rows[0].Folder}\""
+                : $"Renamed {done} file(s) in \"{rows[0].Folder}\", left {failures.Count} alone",
+            failures.Count == 0 ? StatusLevel.Ok : StatusLevel.Failed);
     }
 
     /// <summary>

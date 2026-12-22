@@ -115,6 +115,12 @@ public sealed class AdvancedExtras
     /// <summary>Whether console lines carry the time.</summary>
     public bool ConsoleLogTimes { get; set; } = true;
 
+    /// <summary>Whether the console comes back filled after a restart.</summary>
+    public bool PersistConsoleLog { get; set; }
+
+    /// <summary>How many lines the console shows.</summary>
+    public double ConsoleLogLines { get; set; } = ConsoleLog.Keep;
+
     /// <summary>Whether the clock sits at the bar's right-hand end.</summary>
     public bool ShowStatusbarClock { get; set; } = true;
 
@@ -358,6 +364,7 @@ public partial class SettingsDialog
             Flag("SmallButtonIcons", SmallIconsCheck),
             Flag("NoButtonBackground", FlatIconsCheck),
             Scale("UiScale", UiScaleSlider),
+            Flag("SyncBookmarksOnLoad", SyncBookmarksCheck),
             Flag("ShowSeekbar", ShowSeekbarCheck),
             Flag("ShowSeekbarWaveform", ShowSeekbarWaveformCheck),
             Flag("RunInSystemTray", ModeTray, ModeApplication),
@@ -453,6 +460,10 @@ public partial class SettingsDialog
                 Flag("ShowStatusbar", () => x.ShowStatusbar, v => x.ShowStatusbar = v),
                 Flag("ShowMenubar", () => x.ShowMenubar, v => x.ShowMenubar = v),
                 Flag("ConsoleLogTimes", () => x.ConsoleLogTimes, v => x.ConsoleLogTimes = v),
+                Flag("PersistConsoleLog", () => x.PersistConsoleLog,
+                     v => x.PersistConsoleLog = v),
+                Ranged("ConsoleLogLines", () => x.ConsoleLogLines,
+                       v => x.ConsoleLogLines = v, ConsoleLog.Fewest, ConsoleLog.Keep),
                 Flag("StatusbarClock", () => x.ShowStatusbarClock, v => x.ShowStatusbarClock = v),
                 Flag("StatusbarFlash", () => x.StatusbarFlash, v => x.StatusbarFlash = v),
                 Ranged("StatusbarHeight", () => x.StatusbarHeight,

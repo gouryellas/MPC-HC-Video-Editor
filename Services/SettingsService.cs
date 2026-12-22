@@ -546,6 +546,17 @@ public class AppSettings
     /// <summary>Whether each console line is stamped with the time.</summary>
     public bool ConsoleLogTimes { get; set; } = true;
 
+    /// <summary>Whether the console comes back filled after a restart.</summary>
+    /// <remarks>
+    /// Off, the console starts empty each time the program opens. The log
+    /// file is written either way — this only decides whether the last
+    /// session's lines are put back on screen.
+    /// </remarks>
+    public bool PersistConsoleLog { get; set; }
+
+    /// <summary>How many lines the console shows, 1 to 500.</summary>
+    public int ConsoleLogLines { get; set; } = ConsoleLog.Keep;
+
     /// <summary>Colours for the status bar and the log, or "theme".</summary>
     /// <remarks>
     /// The same three answers the seekbar's parts take — follow the theme,
@@ -766,6 +777,21 @@ public class AppSettings
     /// away and not found again is a bar that takes the program with it.
     /// </remarks>
     public bool ShowMenubar { get; set; } = true;
+
+    /// <summary>
+    /// Whether a video with no bookmarks is checked against the bookmark
+    /// files whose own video has gone missing.
+    /// </summary>
+    /// <remarks>
+    /// On, because the case it catches is one nobody can see from inside the
+    /// program: a video renamed after it was bookmarked opens with an empty
+    /// list and no sign that anything was ever there.
+    ///
+    /// Only for a video with no bookmarks of its own. One that has them has
+    /// nothing to be reunited with, so the search never runs and there is
+    /// nothing to interrupt.
+    /// </remarks>
+    public bool SyncBookmarksOnLoad { get; set; } = true;
 
     /// <summary>
     /// What each family of operations is painted: "theme", "none", or a hex
@@ -1655,6 +1681,11 @@ public class SettingsService
         // Below 1 the recent list is pointless; the File menu stops being a
         // menu somewhere above 50.
         Current.MaxHistory = Math.Clamp(Current.MaxHistory, 1, 50);
+
+        // Nought lines would be a console showing nothing while claiming to
+        // be open, and the file is what holds everything past five hundred.
+        Current.ConsoleLogLines =
+            Math.Clamp(Current.ConsoleLogLines, ConsoleLog.Fewest, ConsoleLog.Keep);
 
         // Under half a second a toast cannot be read; over ten it is in the way.
         Current.ToastSeconds = Sane(Current.ToastSeconds, 0.5, 10.0, 2.2);

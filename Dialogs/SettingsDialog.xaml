@@ -357,6 +357,16 @@
 
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
+                                <TextBlock Text="Bookmarks" Style="{StaticResource Heading}"/>
+                                <CheckBox x:Name="SyncBookmarksCheck"
+                                          Content="Look for bookmarks from a renamed video"/>
+                                <TextBlock Style="{StaticResource Hint}" Margin="22,6,0,0"
+                                           Text="Only when the video has none of its own."/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
                                 <TextBlock Text="History" Style="{StaticResource Heading}"/>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="Remember" Style="{StaticResource Label}"/>

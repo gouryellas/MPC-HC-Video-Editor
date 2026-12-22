@@ -98,6 +98,9 @@ public partial class SettingsDialog : Window
     /// <summary>Whether the waveform is drawn behind the seekbar.</summary>
     public bool ShowSeekbarWaveform { get; private set; }
 
+    /// <summary>Whether a video with no bookmarks is checked for orphaned ones.</summary>
+    public bool SyncBookmarksOnLoad { get; private set; }
+
     /// <summary>Whether the startup update check runs.</summary>
     public bool CheckForUpdates { get; private set; }
 
@@ -267,6 +270,7 @@ public partial class SettingsDialog : Window
         SmallIconsCheck.IsChecked = current.SmallButtonIcons;
         FlatIconsCheck.IsChecked = current.FlatButtonIcons;
         ShowSeekbarCheck.IsChecked = current.ShowSeekbar;
+        SyncBookmarksCheck.IsChecked = current.SyncBookmarksOnLoad;
         ShowSeekbarWaveformCheck.IsChecked = current.ShowSeekbarWaveform;
         CheckForUpdatesCheck.IsChecked = current.CheckForUpdates;
         OpenPlaysCheck.IsChecked = current.OpenPlaysInPlayer;
@@ -598,6 +602,7 @@ public partial class SettingsDialog : Window
         SmallButtonIcons = SmallIconsCheck.IsChecked == true;
         FlatButtonIcons = FlatIconsCheck.IsChecked == true;
         ShowSeekbar = ShowSeekbarCheck.IsChecked == true;
+        SyncBookmarksOnLoad = SyncBookmarksCheck.IsChecked == true;
         ShowSeekbarWaveform = ShowSeekbarWaveformCheck.IsChecked == true;
         CheckForUpdates = CheckForUpdatesCheck.IsChecked == true;
         OpenPlaysInPlayer = OpenPlaysCheck.IsChecked == true;

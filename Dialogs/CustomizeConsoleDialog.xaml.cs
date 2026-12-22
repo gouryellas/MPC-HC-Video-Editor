@@ -1,3 +1,4 @@
+﻿using System.Linq;
 using System.Windows;
 using MpcHcVideoEditor.Services;
 
@@ -23,13 +24,25 @@ public partial class CustomizeConsoleDialog : Window
     /// <summary>How tall it is, in pixels.</summary>
     public double ConsoleLogHeight { get; private set; }
 
+    /// <summary>Whether it comes back filled after a restart.</summary>
+    public bool PersistConsoleLog { get; private set; }
+
+    /// <summary>How many lines it shows.</summary>
+    public int ConsoleLogLines { get; private set; }
+
     public CustomizeConsoleDialog(AppSettings current)
     {
         InitializeComponent();
 
         ShowConsoleCheck.IsChecked = current.ShowConsoleLog;
         ConsoleTimesCheck.IsChecked = current.ConsoleLogTimes;
+        PersistCheck.IsChecked = current.PersistConsoleLog;
+        LinesBox.Text = current.ConsoleLogLines.ToString();
         HeightSlider.Value = current.ConsoleLogHeight;
+
+        // Digits only. A box that takes letters and corrects them on Save is
+        // a box that let somebody type the wrong thing first.
+        LinesBox.PreviewTextInput += (_, e) => e.Handled = !e.Text.All(char.IsDigit);
 
         foreach (var box in new[] { ShowConsoleCheck, ConsoleTimesCheck })
         {
@@ -57,6 +70,13 @@ public partial class CustomizeConsoleDialog : Window
         ShowConsoleLog = ShowConsoleCheck.IsChecked == true;
         ConsoleLogTimes = ConsoleTimesCheck.IsChecked == true;
         ConsoleLogHeight = Math.Round(HeightSlider.Value);
+        PersistConsoleLog = PersistCheck.IsChecked == true;
+
+        // An empty box, or one past the ends, means the nearest number that
+        // is a console — not a refusal to close the window.
+        ConsoleLogLines = int.TryParse(LinesBox.Text, out var lines)
+            ? Math.Clamp(lines, ConsoleLog.Fewest, ConsoleLog.Keep)
+            : ConsoleLog.Keep;
 
         DialogResult = true;
     }

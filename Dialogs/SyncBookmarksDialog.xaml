@@ -1,0 +1,357 @@
+<Window x:Class="MpcHcVideoEditor.Dialogs.SyncBookmarksDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Sync bookmarks"
+        Height="620" Width="900"
+        MinHeight="440" MinWidth="680"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackground}"
+        ShowInTaskbar="False">
+    <Window.Resources>
+        <Style TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+
+        <!-- Every piece of text in this window is the brightest the palette
+             has, at one size, as the rename window states it. -->
+        <Style x:Key="Quiet" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+
+        <!-- The rail's parts, matched to the rename and duplicates windows.
+             All three state these identically so none can drift by one
+             being edited and the others forgotten. -->
+        <Style x:Key="RailLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,5"/>
+        </Style>
+
+        <Style x:Key="RailCheck" TargetType="CheckBox">
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+
+        <!-- Templated for the reason the rename window templates its own:
+             the default chrome paints a disabled button in system colours,
+             which is a near-white block in a dark window. Disabled here is
+             unclickable and nothing else. -->
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource ControlBackground}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Shell"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Shell" Property="Background"
+                                        Value="{DynamicResource ControlHover}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- The one that carries its own colour: Scan, and the red Stop it
+             becomes. Each hovers to a shade of itself, held in Tag. -->
+        <Style x:Key="FilledButton" TargetType="Button"
+               BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Shell"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Shell" Property="Background"
+                                        Value="{Binding Tag,
+                                                RelativeSource={RelativeSource TemplatedParent}}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- The rail's buttons: pale, and deliberately so, as in the other
+             two windows. -->
+        <Style x:Key="RailButton" TargetType="Button"
+               BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Background" Value="#E8E8E8"/>
+            <Setter Property="BorderBrush" Value="#C2C2C2"/>
+            <Setter Property="Foreground" Value="#141414"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="16">
+
+        <!-- The folder, and the one button that acts on it. Scan sits
+             beside Choose because the two are read in that order: pick the
+             folder, then set it going — the same line the rename and
+             duplicates windows carry. -->
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Text="Folder" VerticalAlignment="Center"
+                       Foreground="#FFFFFF" Margin="0,0,10,0"/>
+
+            <Border Grid.Column="1" Background="{DynamicResource InsetBackground}"
+                    CornerRadius="4" Padding="8,6">
+                <TextBlock x:Name="FolderText" Text="No folder chosen"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource ValueGreen}"/>
+            </Border>
+
+            <Button Grid.Column="2" Content="Choose…" Click="ChooseFolder_Click"/>
+
+            <Button Grid.Column="3" x:Name="ScanButton" Content="Scan" Click="Scan_Click"
+                    MinWidth="78" Style="{StaticResource FilledButton}"
+                    Background="{DynamicResource PrimaryButton}"
+                    BorderBrush="{DynamicResource PrimaryButtonBorder}"
+                    Foreground="{DynamicResource OnPrimaryButton}"
+                    Tag="{DynamicResource PrimaryButtonBorder}"/>
+        </Grid>
+
+        <!-- The stage under way and what it has got through, then the
+             finished line in the same place. -->
+        <DockPanel DockPanel.Dock="Top" x:Name="ProgressPanel" Visibility="Collapsed"
+                   Margin="0,0,0,10" LastChildFill="False">
+            <TextBlock x:Name="StageText" DockPanel.Dock="Left" Width="158" FontSize="13"
+                       TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource Accent}"/>
+
+            <TextBlock x:Name="ElapsedText" DockPanel.Dock="Right" FontSize="13"
+                       Foreground="{DynamicResource Accent}"/>
+
+            <TextBlock x:Name="InfoText" DockPanel.Dock="Left" FontSize="13"
+                       TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource Accent}"/>
+        </DockPanel>
+
+        <!-- Only what acts on the list once it exists. -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+            <!-- Coloured by SelectionButton: grey until something is
+                 selected, the theme's action colour once it is. -->
+            <Button DockPanel.Dock="Left" x:Name="SyncButton" Content="Sync selected"
+                    Click="Sync_Click" IsEnabled="False" Margin="0"/>
+
+            <Button DockPanel.Dock="Right" Content="Close" Width="90" IsCancel="True"
+                    Style="{StaticResource CloseButton}"/>
+        </DockPanel>
+
+        <!-- What the sync did, in the window rather than in a box over it.
+             Declared after the button bar so it sits above it. -->
+        <Border x:Name="ResultPanel" DockPanel.Dock="Bottom" Visibility="Collapsed"
+                Margin="0,10,0,0" Padding="11,8" CornerRadius="6"
+                BorderThickness="1"
+                Background="{DynamicResource PanelBackground}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="&#x2715;" VerticalAlignment="Top"
+                        Padding="7,1" Margin="8,0,0,0" FontSize="12"
+                        Click="DismissResult_Click"
+                        Background="Transparent" BorderThickness="0"
+                        Foreground="#FFFFFF"/>
+
+                <TextBlock DockPanel.Dock="Top" x:Name="ResultHeadline"
+                           Foreground="#FFFFFF"
+                           FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/>
+
+                <ScrollViewer x:Name="ResultScroll" MaxHeight="110" Margin="0,6,0,0"
+                              VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="ResultList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap"
+                                           Margin="0,0,0,3" FontSize="12"
+                                           Foreground="#FFFFFF"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <!-- The rail. Same fixed column and headings as the other two
+             windows; what differs is only what this one has to offer. -->
+        <Border DockPanel.Dock="Left" Width="150" Margin="0,0,10,0"
+                Background="{DynamicResource PanelBackground}"
+                CornerRadius="6" Padding="10,9">
+            <StackPanel>
+                <TextBlock Text="Files" Style="{StaticResource RailLabel}"/>
+
+                <!-- Off by default, as the rename window has it: a scan
+                     reaching into every folder beneath the one chosen is a
+                     larger promise than pointing at a folder has made. -->
+                <CheckBox x:Name="RecurseCheck" Content="Include subfolders"
+                          Style="{StaticResource RailCheck}"/>
+
+                <TextBlock Text="Select" Style="{StaticResource RailLabel}"
+                           Margin="0,14,0,5"/>
+
+                <Button Content="All" Click="SelectAll_Click" Style="{StaticResource RailButton}"/>
+                <Button Content="None" Click="DeselectAll_Click" Style="{StaticResource RailButton}"/>
+
+                <!-- Said once, on the rail, where the rename window says
+                     what its rules do. -->
+                <TextBlock Text="The bookmark file is renamed to match the video. Nothing in the video is touched."
+                           Style="{StaticResource Quiet}" FontSize="12"
+                           TextWrapping="Wrap" Margin="0,16,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <Border Background="{DynamicResource PanelBackground}" CornerRadius="6" Padding="2">
+            <Grid>
+                <TextBlock x:Name="EmptyText" Margin="14" TextWrapping="Wrap"
+                           VerticalAlignment="Top"
+                           Foreground="#FFFFFF"
+                           Text="Choose a folder and press Scan. Nothing is paired until you say so."/>
+
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="RowList" Margin="6">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,0,4" Padding="8,6" CornerRadius="4"
+                                        Background="{DynamicResource InsetBackground}">
+                                    <!-- A paired row keeps its place and
+                                         turns green, rather than leaving
+                                         the list. -->
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="BorderThickness" Value="1"/>
+                                            <Setter Property="BorderBrush" Value="Transparent"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Done}" Value="True">
+                                                    <Setter Property="BorderBrush"
+                                                            Value="{DynamicResource StatusOk}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" Margin="0,0,8,0"
+                                                  Visibility="{Binding ActionVisibility}"/>
+
+                                        <!-- In the tick box's place once the
+                                             decision it offered has been
+                                             carried out. -->
+                                        <TextBlock Text="&#x2713;" FontWeight="Bold" FontSize="14"
+                                                   VerticalAlignment="Center" Margin="0,0,8,0"
+                                                   Visibility="{Binding DoneVisibility}"
+                                                   Foreground="{DynamicResource StatusOk}"/>
+
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding VideoName}"
+                                                       Foreground="#FFFFFF"
+                                                       TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding WhyLine}"
+                                                       Style="{StaticResource Quiet}"
+                                                       FontSize="12"
+                                                       TextWrapping="Wrap"/>
+                                        </StackPanel>
+
+                                        <TextBlock Grid.Column="2" Text="&#x2190;" Margin="10,0"
+                                                   VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Accent}"
+                                                   Visibility="{Binding ActionVisibility}"/>
+
+                                        <TextBlock Grid.Column="2" Text="&#x2190;" Margin="10,0"
+                                                   VerticalAlignment="Center"
+                                                   Visibility="{Binding DoneVisibility}"
+                                                   Foreground="{DynamicResource StatusOk}"/>
+
+                                        <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding CsvName}"
+                                                       TextTrimming="CharacterEllipsis">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="#FFFFFF"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Done}" Value="True">
+                                                                <Setter Property="Foreground"
+                                                                        Value="{DynamicResource StatusOk}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+
+                                            <TextBlock Text="{Binding CutsLine}"
+                                                       Style="{StaticResource Quiet}"
+                                                       FontSize="12"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </DockPanel>
+</Window>

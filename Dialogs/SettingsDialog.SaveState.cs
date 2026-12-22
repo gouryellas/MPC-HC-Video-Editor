@@ -169,7 +169,7 @@ public partial class SettingsDialog
             default:
                 SaveButton.SetResourceReference(BackgroundProperty, "PrimaryButton");
                 SaveButton.SetResourceReference(BorderBrushProperty, "PrimaryButtonBorder");
-                SaveButton.SetResourceReference(ForegroundProperty, "OnAccent");
+                SaveButton.SetResourceReference(ForegroundProperty, "OnPrimaryButton");
                 break;
         }
     }

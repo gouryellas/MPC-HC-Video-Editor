@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -206,7 +206,17 @@ public class BookmarkService
         // looking for it.
         var owner = string.IsNullOrWhiteSpace(videoPath) ? GetVideoPathFor(csvPath) : videoPath;
         if (!string.IsNullOrWhiteSpace(owner))
+        {
             sb.AppendLine(VideoHeaderPrefix + owner);
+
+            // And the video's size, which a rename does not change. The path
+            // alone cannot survive one; this is what lets a renamed video be
+            // reunited with its cuts for certain rather than by resemblance.
+            // See BookmarkSync. Under the path, never over it: the path is
+            // found by reading the first line and stopping.
+            if (BookmarkSync.SizeOf(owner!) is { } size)
+                sb.AppendLine(BookmarkSync.SizeHeaderPrefix + size);
+        }
 
         foreach (var b in bookmarks.OrderBy(x => x.StartSeconds))
         {

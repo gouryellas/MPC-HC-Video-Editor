@@ -62,6 +62,7 @@ public static class BindableActions
         new("ScanEditPoints",     "Mark bookmarks",               "Bookmarks"),
         new("ExportCutList",      "Export bookmarks",             "Bookmarks"),
         new("ImportCutList",      "Import bookmarks",             "Bookmarks"),
+        new("SyncBookmarks",      "Sync bookmarks",               "Bookmarks"),
 
         new("MergeSelected",      "Merge",                        "Operations"),
         new("SplitSelected",      "Split",                        "Operations"),
