@@ -3159,10 +3159,14 @@
                             </StackPanel>
                         </DataTemplate>
 
-                        <DataTemplate x:Key="NudgeTimes">
+                        <!-- The two marks and their arrows with no length, for a
+                             layout that puts the length somewhere else. The
+                             arrows keep their room here, unlike the compact
+                             set above. -->
+                        <DataTemplate x:Key="NudgeRange">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
                                         VerticalAlignment="Center">
-                                <!-- Complete: < start > – < end > (length) -->
+                                <!-- Complete: < start > – < end > -->
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
                                             Visibility="{Binding IsIncomplete, Converter={StaticResource NotBoolToVis}}">
                                     <Button Content="&lt;" Style="{StaticResource NudgeStartBack}"
@@ -3199,11 +3203,6 @@
                                     <TextBlock Style="{StaticResource RowGap}"/>
                                     <Button Content="&gt;" Style="{StaticResource NudgeEndForward}"
                                             Click="NudgeArrow_Click" Tag="end+"/>
-
-                                    <TextBlock Style="{StaticResource RowGap}"/>
-                                    <TextBlock Text="{Binding EffectiveDurationDisplay, StringFormat=({0})}"
-                                               Foreground="{DynamicResource ValueGreen}"
-                                               VerticalAlignment="Center"/>
                                 </StackPanel>
 
                                 <!-- Open: the mark that is set, and the word for
@@ -3227,6 +3226,23 @@
                                             Click="NudgeArrow_Click" Tag="start+"/>
                                     <TextBlock Text=" – open" FontStyle="Italic"
                                                Foreground="{DynamicResource StatusError}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+
+                        <!-- The same, with the length after it on one line. -->
+                        <DataTemplate x:Key="NudgeTimes">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                <ContentPresenter VerticalAlignment="Center"
+                                                  Content="{Binding}"
+                                                  ContentTemplate="{StaticResource NudgeRange}"/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                            Visibility="{Binding IsIncomplete, Converter={StaticResource NotBoolToVis}}">
+                                    <TextBlock Style="{StaticResource RowGap}"/>
+                                    <TextBlock Text="{Binding EffectiveDurationDisplay, StringFormat=({0})}"
+                                               Foreground="{DynamicResource ValueGreen}"
                                                VerticalAlignment="Center"/>
                                 </StackPanel>
                             </StackPanel>
@@ -3330,16 +3346,41 @@
                                         </Grid>
                                     </Border>
 
-                                    <!-- Times and length on one centred line,
-                                         nudge arrows and all. Both the complete
-                                         and the open case live in NudgeTimes. -->
-                                    <ContentPresenter Margin="0,5,0,0"
-                                                      HorizontalAlignment="Center"
-                                                      TextElement.FontFamily="Consolas"
-                                                      TextElement.FontSize="11"
-                                                      TextElement.Foreground="{DynamicResource TextSecondary}"
-                                                      Content="{Binding}"
-                                                      ContentTemplate="{StaticResource NudgeTimes}"/>
+                                    <!-- The times on one line and the length on
+                                         the next. Side by side they were wider
+                                         than the card once a clip or its marks ran
+                                         past 59 minutes, and it was the length that
+                                         went off the edge.
+
+                                         The Viewbox only ever shrinks: a mark ten
+                                         hours in is still a little too wide for
+                                         the card, and small beats cut off. -->
+                                    <Viewbox Margin="0,5,0,0" HorizontalAlignment="Center"
+                                             Stretch="Uniform" StretchDirection="DownOnly">
+                                        <ContentPresenter TextElement.FontFamily="Consolas"
+                                                          TextElement.FontSize="11"
+                                                          TextElement.Foreground="{DynamicResource TextSecondary}"
+                                                          Content="{Binding}"
+                                                          ContentTemplate="{StaticResource NudgeRange}"/>
+                                    </Viewbox>
+
+                                    <!-- Hidden rather than collapsed on an open
+                                         bookmark, so its card stays the same
+                                         height as the ones beside it. -->
+                                    <TextBlock Text="{Binding EffectiveDurationDisplay}"
+                                               FontFamily="Consolas" FontSize="11"
+                                               HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource ValueGreen}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsIncomplete}" Value="True">
+                                                        <Setter Property="Visibility" Value="Hidden"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>
