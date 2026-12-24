@@ -5891,7 +5891,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
                                          offerApplyToAll: _batchRemaining > 1)
             { Owner = DialogOwner };
 
-            if (AskInFront(dlg) != true) return Task.FromResult<string?>(null);
+            // Cancel and the red X both end the whole run, not just this file.
+            if (AskInFront(dlg) != true)
+            {
+                _runCanceled = true;
+                return Task.FromResult<string?>(null);
+            }
 
             // Remember it only for the choices that can repeat. A name typed
             // into Rename would collide with itself on the next file, so that
@@ -5959,6 +5964,24 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private ConflictResult? _conflictAllChoice;
 
     /// <summary>
+    /// Set when the file-exists prompt is canceled or closed. Loops stop on it.
+    /// </summary>
+    private bool _runCanceled;
+
+    /// <summary>
+    /// Closes off a canceled batch: no summary and no cleanup prompt.
+    /// </summary>
+    private bool EndCanceledRun()
+    {
+        if (!_runCanceled) return false;
+
+        IsBusy = false; ProgressPercent = 0;
+        Job.End();
+        StatusText = "Canceled.";
+        return true;
+    }
+
+    /// <summary>
     /// Starts a batch of <paramref name="fileCount"/> files, resetting the
     /// "apply to all" choice to whatever Settings says. A decision made during
     /// one batch must not silently carry into the next — least of all
@@ -5974,6 +5997,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         _batchRemaining = fileCount;
         _autoCorrectNames = false;
+        _runCanceled = false;
 
         _conflictAllChoice = _settings.Current.OnNameCollision switch
         {
@@ -7220,6 +7244,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
                 var outPath = await ResolveOutputPathAsync(
                     BuildSplitPath(outDir, Session.VideoFileName, i, format.Extension, b));
+                if (_runCanceled) break;
                 if (outPath == null) continue;   // canceled this clip
 
                 await _ffmpeg.MergeBookmarksAsync(Session.VideoPath, outPath, new[] { b }, null, default, format);
@@ -7229,14 +7254,17 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // StatusOnly: the green line below is the log's version of this,
             // and the bar's own words were landing above it as a second
             // "Created 7 clip(s)" saying less.
-            StatusOnly($"Created {written} clip(s) in {outDir}");
-            Console.Add($"Created {written} clip(s): {NameList(writtenNames)} " +
-                        $"in the folder \"{outDir}\" in {Job.TookDisplay}",
-                        StatusLevel.Ok);
+            if (written > 0 || !_runCanceled)
+            {
+                StatusOnly($"Created {written} clip(s) in {outDir}");
+                Console.Add($"Created {written} clip(s): {NameList(writtenNames)} " +
+                            $"in the folder \"{outDir}\" in {Job.TookDisplay}",
+                            StatusLevel.Ok);
+            }
+            if (_runCanceled) StatusText = "Split canceled.";
 
-            // A run in which every clip was canceled wrote nothing, so there
-            // is nothing the originals are redundant to.
-            succeeded = written > 0;
+            // A canceled run, or one that wrote nothing, gets no cleanup prompt.
+            succeeded = written > 0 && !_runCanceled;
         }
         catch (Exception ex) { Fail("Split failed"); ShowError(ex.Message, "Split failed"); }
         finally
@@ -7520,6 +7548,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             var outPath = await ResolveOutputPathAsync(
                 GetSuffixedOutputPath(file, format.Extension, _lastImageFolder));
+            if (_runCanceled) break;
             if (outPath == null) { done++; continue; }
 
             try
@@ -7543,6 +7572,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ProgressPercent = (double)done / ofd.FileNames.Length * 100;
             Job.Report("Writing", ProgressPercent);
         }
+
+        if (EndCanceledRun()) return;
 
         IsBusy = false; ProgressPercent = 0;
 
@@ -7737,6 +7768,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             var outPath = await ResolveOutputPathAsync(
                 GetSuffixedOutputPath(file, format.Extension, _lastImageFolder));
+            if (_runCanceled) break;
             if (outPath == null) { done++; continue; }
 
             try
@@ -7758,6 +7790,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ProgressPercent = (double)done / ofd.FileNames.Length * 100;
             Job.Report("Writing", ProgressPercent);
         }
+
+        if (EndCanceledRun()) return;
 
         IsBusy = false; ProgressPercent = 0;
 
@@ -7867,6 +7901,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             var outPath = await ResolveOutputPathAsync(
                 GetSuffixedOutputPath(file, format.Extension, _lastImageFolder));
+            if (_runCanceled) break;
             if (outPath == null) { done++; continue; }
 
             try
@@ -7888,6 +7923,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ProgressPercent = (double)done / ofd.FileNames.Length * 100;
             Job.Report("Writing", ProgressPercent);
         }
+
+        if (EndCanceledRun()) return;
 
         IsBusy = false; ProgressPercent = 0;
 
@@ -8409,6 +8446,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // silently skipped past.
             var outPath = await ResolveOutputPathAsync(
                 GetSuffixedOutputPath(file, format.Extension, ResolveSaveToDirectory()));
+            if (_runCanceled) break;
             if (outPath == null) { done++; continue; }
 
             StatusText = ofd.FileNames.Length > 1
@@ -8438,6 +8476,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             catch (Exception ex) { errors.Add($"{Path.GetFileName(file)}: {ex.Message}"); }
             done++;
         }
+        if (EndCanceledRun()) return;
+
         IsBusy = false; ProgressPercent = 0;
 
         Job.Complete(errors.Count == 0
@@ -8572,6 +8612,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 if (string.Equals(candidate, file, StringComparison.OrdinalIgnoreCase))
                     candidate = NextFreeName(candidate);
 
+                if (_runCanceled) return false;
+
                 var outPath = await ResolveOutputPathAsync(candidate, enforcePolicy: false);
                 if (outPath == null) return false;
 
@@ -8616,9 +8658,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 ok &= wrote;
             }
 
+            if (_runCanceled) break;
+
             if (ok) stripped.Add(file);
             done++;
         }
+
+        if (EndCanceledRun()) return;
 
         IsBusy = false; ProgressPercent = 0;
 
@@ -8872,6 +8918,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             var outPath = await ResolveOutputPathAsync(
                 GetSuffixedOutputPath(file, ".mp4", ResolveSaveToDirectory()));
+            if (_runCanceled) break;
             if (outPath == null) { done++; continue; }
 
             StatusText = files.Length > 1
@@ -8894,6 +8941,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             catch (Exception ex) { errors.Add($"{Path.GetFileName(file)}: {ex.Message}"); }
             done++;
         }
+
+        if (EndCanceledRun()) return;
 
         IsBusy = false; ProgressPercent = 0;
 
@@ -8963,6 +9012,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             var outPath = await ResolveOutputPathAsync(
                 GetSuffixedOutputPath(file, format.Extension, ResolveSaveToDirectory()));
+            if (_runCanceled) break;
             if (outPath == null) { done++; continue; }
 
             StatusText = files.Length > 1
@@ -8985,6 +9035,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             catch (Exception ex) { errors.Add($"{Path.GetFileName(file)}: {ex.Message}"); }
             done++;
         }
+
+        if (EndCanceledRun()) return;
 
         IsBusy = false; ProgressPercent = 0;
 
@@ -9058,6 +9110,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 candidate = NextFreeName(candidate);
 
             var outPath = await ResolveOutputPathAsync(candidate);
+            if (_runCanceled) break;
             if (outPath == null) { done++; continue; }
 
             try
@@ -9077,6 +9130,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             catch (Exception ex) { errors.Add($"{Path.GetFileName(file)}: {ex.Message}"); }
             done++;
         }
+
+        if (EndCanceledRun()) return;
 
         IsBusy = false; ProgressPercent = 0;
 
@@ -13298,6 +13353,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         Directory.CreateDirectory(outDir);
 
+        BeginNameBatch(1);
         var outPath = await ResolveOutputPathAsync(
             GetSuffixedOutputPath(video, OutputFormat.Extension, outDir));
         if (outPath == null) return;
@@ -13305,7 +13361,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         IsBusy = true; ProgressPercent = 0;
         Job.Begin("Cropping video", 1);
         Job.SetFile(0, Path.GetFileName(video));
-        BeginNameBatch(1);
 
         var written = false;
 
@@ -13434,6 +13489,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
                 var outPath = await ResolveOutputPathAsync(
                     BuildSplitPath(outDir, Session.VideoFileName, i, choice.Extension, b));
+                if (_runCanceled) break;
                 if (outPath == null) continue;
 
                 var slice = 100.0 / cuts.Count;
@@ -13449,7 +13505,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 written++;
             }
 
-            Done($"Wrote {written} {label} file(s) to {outDir}");
+            if (_runCanceled) StatusText = $"{label} export canceled.";
+            else Done($"Wrote {written} {label} file(s) to {outDir}");
         }
         catch (Exception ex)
         {
@@ -13459,14 +13516,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
         finally
         {
             IsBusy = false; ProgressPercent = 0;
-            if (written == 0) Job.End();
+            if (written == 0 || _runCanceled) Job.End();
         }
 
         // No cleanup call. The source is still the only copy of the footage —
         // an animation is a derivative to send somewhere, not a replacement for
         // the video, so deleting the original after one would be wrong whatever
         // the Cleanup setting says.
-        if (written > 0) Job.Complete($"Exported {written} {label} file(s) to", outDir);
+        if (written > 0 && !_runCanceled) Job.Complete($"Exported {written} {label} file(s) to", outDir);
     }
 
     // ------------------------------------------------------------------
@@ -13713,6 +13770,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ResolveSaveToDirectory() is { Length: > 0 } dir ? dir : Path.GetDirectoryName(video) ?? "",
             $"{Path.GetFileNameWithoutExtension(video)} {stamp}.png");
 
+        BeginNameBatch(1);
         var outPath = await ResolveOutputPathAsync(candidate);
         if (outPath == null) return;
 
