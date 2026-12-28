@@ -3958,7 +3958,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // audio at the same time roughly doubled how long they took.
             await _thumbnails.WaitUntilIdleAsync(token);
 
-            Log("Loading waveform\u2026", StatusLevel.Title);
+            Warn("Loading waveform\u2026");
 
             var png = await _ffmpeg.RenderWaveformAsync(
                 path, SeekbarAppearance.ResolveWaveformColor(_settings.Current), ct: token);
@@ -3987,7 +3987,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             Waveform = image;
             _waveformSource = path;
-            Done("Waveform loaded");
+            Log("Waveform loaded", StatusLevel.Pink);
         }
         catch (OperationCanceledException) { }
         catch
@@ -4470,7 +4470,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // is the state "Undo last bookmark" deletes the file from.
         SaveBookmarks();
 
-        StatusText = $"Bookmark {nextIndex} set at {Bookmark.FormatTime(timestamp)}  (press again to close)";
+        Warn($"Bookmark {nextIndex} set at {Bookmark.FormatTime(timestamp)}  (press again to close)");
         _toast.Show($"Bookmark {nextIndex} set",
                     $"{Bookmark.FormatTime(timestamp)} — press again to close",
                     force: NeedsHotkeyToast);

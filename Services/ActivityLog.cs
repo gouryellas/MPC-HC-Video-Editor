@@ -181,6 +181,7 @@ public static class ActivityLog
             "!  " => StatusLevel.Warning,
             "del" => StatusLevel.Deleted,
             "!! " => StatusLevel.Alert,
+            "** " => StatusLevel.Pink,
             _ => StatusLevel.Normal
         };
 

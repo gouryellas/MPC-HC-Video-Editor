@@ -42,5 +42,8 @@ public enum StatusLevel
     Deleted,
 
     /// <summary>Red in the console, for a line that is not a deletion.</summary>
-    Alert
+    Alert,
+
+    /// <summary>Pink in the console.</summary>
+    Pink
 }

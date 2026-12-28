@@ -2366,6 +2366,9 @@
                                                     <DataTrigger Binding="{Binding Level}" Value="Alert">
                                                         <Setter Property="Foreground" Value="{DynamicResource StatusError}"/>
                                                     </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Level}" Value="Pink">
+                                                        <Setter Property="Foreground" Value="{DynamicResource ConsolePink}"/>
+                                                    </DataTrigger>
                                                     <DataTrigger Binding="{Binding Level}" Value="Failed">
                                                         <Setter Property="Foreground" Value="{DynamicResource ValueYellow}"/>
                                                     </DataTrigger>

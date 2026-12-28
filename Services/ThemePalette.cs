@@ -210,6 +210,9 @@ public sealed record ThemePalette(
     /// </remarks>
     public string ConsoleText => IsLight ? TextBody : "#FFFFFF";
 
+    /// <summary>The console's pink.</summary>
+    public string ConsolePink => IsLight ? "#B0246F" : "#FF8AC4";
+
     /// <summary>Text written straight onto <see cref="Accent"/>.</summary>
     /// <remarks>
     /// Not <see cref="OnAccent"/>, which is near-white in every theme because
