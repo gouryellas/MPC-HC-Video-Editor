@@ -122,27 +122,24 @@ public partial class MainViewModel
         var pairs = Session.Bookmarks.Where(b => b.IsValid).OrderBy(b => b.StartSeconds).ToList();
         var gaps = new List<InsertGap>();
 
-        // The furthest any earlier pair reaches, and which one that is.
-        double covered = 0;
-        Bookmark? reaching = null;
-
-        foreach (var pair in pairs)
+        for (var i = 0; i < pairs.Count; i++)
         {
-            if (pair.StartSeconds >= covered)
-            {
-                gaps.Add(new InsertGap(
-                    reaching is null ? "before " + pair.Index
-                                     : $"between {reaching.Index} and {pair.Index}",
-                    covered, pair.StartSeconds, covered + 1));
-            }
+            var pair = pairs[i];
+
+            // Pairs still open around this one hold it; the rest are behind it.
+            var earlier = pairs.Take(i).ToLookup(p => p.EndSeconds >= pair.EndSeconds);
+            var from = Math.Max(
+                earlier[true].Select(p => p.StartSeconds).DefaultIfEmpty(0).Max(),
+                earlier[false].Select(p => p.EndSeconds).DefaultIfEmpty(0).Max());
+
+            // Named by the numbers either side, which is what the new pair
+            // will sit between. Listed even with no room, as "too short".
+            gaps.Add(new InsertGap(
+                i == 0 ? "before " + pair.Index
+                       : $"between {pairs[i - 1].Index} and {pair.Index}",
+                from, pair.StartSeconds, from + 1));
 
             gaps.Add(Inside(pair, pairs));
-
-            if (pair.EndSeconds > covered)
-            {
-                covered = pair.EndSeconds;
-                reaching = pair;
-            }
         }
 
         return gaps;
