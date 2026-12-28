@@ -126,7 +126,8 @@ A bookmark is a **timestamp pair**: the hotkey opens it, the hotkey closes it.
 - Closing a bookmark at or before its start is refused; the bookmark stays open.
 - **Undo last bookmark** removes the last single timestamp, not the pair.
 - **Enter time / range…** accepts `90`, `1:30`, `1:02:03`, `22s`, `5m`, `1h`,
-  `1m30s` and ranges like `1:00 - 2:30`.
+  `1m30s` and ranges like `1:00 - 2:30`. With one pair checked (or, with none
+  checked, highlighted), it shows that pair's times and changes them.
 - **Edit bookmarks** opens the CSV in a text editor; changes are picked up when
   the window regains focus.
 - **Scan for cuts…** scans for silence, black frames or scene changes

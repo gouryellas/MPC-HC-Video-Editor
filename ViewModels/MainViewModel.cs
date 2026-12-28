@@ -6958,6 +6958,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void EnterTimeManual()
     {
         CancelInsert();
+
+        // Exactly one pair chosen: its own times, to change by hand.
+        if (ModifierTargets() is [var pair])
+        {
+            EditPairTimes(pair);
+            return;
+        }
+
         // Seeded in the precise style rather than the reading shown elsewhere:
         // this value is about to be edited by hand, and "00:01:05" has a field
         // to put an hour in. "1:05" does not, and "37s" does not even look
@@ -7069,6 +7077,117 @@ public partial class MainViewModel : ObservableObject, IDisposable
             Session.NotifyDurationChanged();
             return;
         }
+    }
+
+    /// <summary>Enter time on one chosen pair: shows its times and changes them.</summary>
+    private void EditPairTimes(Bookmark pair)
+    {
+        var shownStart = Bookmark.FormatPrecise(pair.StartSeconds);
+        var shownEnd = Bookmark.FormatPrecise(pair.EndSeconds);
+        var value = $"{shownStart} - {shownEnd}";
+        string? refusal = null;
+
+        while (true)
+        {
+            var context = new TimeInput.Context(
+                Session.VideoDurationSeconds,
+                LatestMarkedTime() is var latest && latest > 0 ? latest : null,
+                Session.CurrentTimeSeconds);
+
+            var dlg = new EnterTimeDialog(value, refusal, context) { Owner = DialogOwner };
+            if (dlg.ShowDialog() != true || !Session.Bookmarks.Contains(pair)) return;
+
+            value = dlg.Value;
+            if (dlg.Parsed.End is not { } end)
+            {
+                refusal = "Enter a start and end time.";
+                continue;
+            }
+
+            // A time left as it was shown keeps its exact value, fraction and all.
+            var start = dlg.Parsed.Start;
+            if (Bookmark.FormatPrecise(start) == shownStart) start = pair.StartSeconds;
+            if (Bookmark.FormatPrecise(end) == shownEnd) end = pair.EndSeconds;
+
+            if (start == pair.StartSeconds && end == pair.EndSeconds) return;
+
+            if (end <= start)
+            {
+                refusal = $"The end time ({Bookmark.FormatTime(end)}) must be after the " +
+                          $"start time ({Bookmark.FormatTime(start)}).";
+                continue;
+            }
+
+            var duration = Session.VideoDurationSeconds;
+            if (duration > 0 && end != pair.EndSeconds && end > duration + 0.5)
+            {
+                refusal = $"{Bookmark.FormatTime(end)} is past the end of the video " +
+                          $"({Bookmark.FormatTime(duration)}).";
+                continue;
+            }
+
+            // Only new overlaps are refused: a file may already hold one.
+            var clash = Session.Bookmarks.FirstOrDefault(other =>
+            {
+                if (ReferenceEquals(other, pair)) return false;
+
+                var from = other.StartSeconds;
+                var to = other.IsValid ? other.EndSeconds : from;
+                return start < to && from < end
+                    && !(pair.StartSeconds < to && from < pair.EndSeconds);
+            });
+            if (clash is not null)
+            {
+                refusal = $"That range runs over bookmark {clash.Index} " +
+                          $"({clash.StartDisplay} – {clash.EndDisplay}). Bookmarks cannot overlap.";
+                continue;
+            }
+
+            ApplyPairTimes(pair, start, end);
+            return;
+        }
+    }
+
+    /// <summary>
+    /// Gives a pair new times, moving its row if it now belongs elsewhere.
+    /// One step to undo.
+    /// </summary>
+    private void ApplyPairTimes(Bookmark pair, double start, double end)
+    {
+        var before = CaptureBookmarks();
+
+        _suspendHistory = true;
+        try
+        {
+            // The far end first, so the pair is never briefly backwards.
+            if (start >= pair.EndSeconds) { pair.EndSeconds = end; pair.StartSeconds = start; }
+            else { pair.StartSeconds = start; pair.EndSeconds = end; }
+
+            var at = Session.Bookmarks.IndexOf(pair);
+            var outOfPlace =
+                (at > 0 && Session.Bookmarks[at - 1].StartSeconds > start) ||
+                (at < Session.Bookmarks.Count - 1 && Session.Bookmarks[at + 1].StartSeconds < start);
+
+            if (outOfPlace)
+            {
+                var to = Session.Bookmarks.Count(b => !ReferenceEquals(b, pair) && b.StartSeconds <= start);
+                Session.Bookmarks.Move(at, to);
+                Renumber();
+            }
+        }
+        finally
+        {
+            _suspendHistory = false;
+            _historyBaseline = CaptureBookmarks();
+            _lastRecordedAt = DateTime.MinValue;
+        }
+
+        _history.Push("the timing", before);
+        NotifyHistoryChanged();
+
+        SaveBookmarks();
+        Session.NotifyDurationChanged();
+        Done($"Changed bookmark {pair.Index} to {Bookmark.FormatTime(start)} → {Bookmark.FormatTime(end)}");
     }
 
     /// <summary>
