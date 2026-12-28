@@ -4472,7 +4472,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // is the state "Undo last bookmark" deletes the file from.
         SaveBookmarks();
 
-        Warn($"Bookmark {nextIndex} set at {Bookmark.FormatTime(timestamp)}  (press again to close)");
+        Log($"Bookmark {nextIndex} set at {Bookmark.FormatTime(timestamp)}  (press again to close)", StatusLevel.Blue);
         _toast.Show($"Bookmark {nextIndex} set",
                     $"{Bookmark.FormatTime(timestamp)} — press again to close",
                     force: NeedsHotkeyToast);
@@ -4539,7 +4539,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         incomplete.EndSeconds = closing;
         SaveBookmarks();
         Session.NotifyDurationChanged();
-        Done($"Bookmark {incomplete.Index} closed ({incomplete.DurationDisplay})");
+        Log($"Bookmark {incomplete.Index} closed ({incomplete.DurationDisplay})", StatusLevel.Blue);
         _toast.Show($"Bookmark {incomplete.Index} closed",
                     $"{incomplete.StartDisplay} → {incomplete.EndDisplay}  ({incomplete.DurationDisplay})",
                     "✅",
@@ -7010,7 +7010,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     }
 
                     open.EndSeconds = start;
-                    Done($"Closed bookmark {open.Index} ({open.DurationDisplay})");
+                    Log($"Closed bookmark {open.Index} ({open.DurationDisplay})", StatusLevel.Blue);
                 }
                 else
                 {

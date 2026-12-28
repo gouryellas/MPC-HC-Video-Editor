@@ -34,6 +34,7 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
         StatusLevel.Deleted => "del",
         StatusLevel.Alert => "!! ",
         StatusLevel.Pink => "** ",
+        StatusLevel.Blue => "## ",
         _ => "   "
     };
 

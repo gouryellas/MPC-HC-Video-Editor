@@ -45,5 +45,8 @@ public enum StatusLevel
     Alert,
 
     /// <summary>Pink in the console.</summary>
-    Pink
+    Pink,
+
+    /// <summary>Blue in the console.</summary>
+    Blue
 }
