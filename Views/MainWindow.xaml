@@ -1542,7 +1542,7 @@
                 <MenuItem Header="Insert bookmark" Command="{Binding InsertBookmarkCommand}">
                     <MenuItem.Icon>
                         <Image Style="{DynamicResource MenuIcon}"
-                               Source="pack://application:,,,/Assets/icons/icon-set_timestamp.png"/>
+                               Source="pack://application:,,,/Assets/icons/icon-insert_bookmark.png"/>
                     </MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Enter time / range…" Command="{Binding EnterTimeManualCommand}">

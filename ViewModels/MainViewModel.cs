@@ -803,7 +803,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         new() { Key = "strip-audio", Group = "Actions", Label = "🔊 Strip audio", Icon = "🔊", IconFile = "icon-strip_audio", Command = StripAudioCommand },
 
         // Everything else worth a button.
-        new() { Key = "insert-bookmark", Group = "Bookmarks", Label = "📍 Insert bookmark", Icon = "📍", IconFile = "icon-set_timestamp", Command = InsertBookmarkCommand },
+        new() { Key = "insert-bookmark", Group = "Bookmarks", Label = "📍 Insert bookmark", Icon = "📍", IconFile = "icon-insert_bookmark", Command = InsertBookmarkCommand },
         new() { Key = "open-file", Group = "File", Label = "📂 Open video", Icon = "📂", IconFile = "icon-folder-empty", Command = OpenFileCommand },
         new() { Key = "settings", Group = "File", Label = "⚙ Settings", Icon = "⚙", IconFile = "icon-settings", Command = OpenSettingsCommand },
         new() { Key = "undo-edit", Group = "Edit", Label = "↶ Undo", Icon = "↶", IconFile = "icon-undo", Command = UndoEditCommand },
