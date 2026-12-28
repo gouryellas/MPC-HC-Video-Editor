@@ -13,6 +13,8 @@ public class ConsoleRecolorTests
     [InlineData("Bookmark 3 set at 0:01:00  (press again to close)", StatusLevel.Normal, StatusLevel.Blue)]
     [InlineData("Closed bookmark 3 (0:05)", StatusLevel.Ok, StatusLevel.Blue)]
     [InlineData("Loaded: a.mp4  (2 bookmarks)", StatusLevel.Ok, StatusLevel.Normal)]
+    [InlineData("Concatenating segments\u2026", StatusLevel.Warning, StatusLevel.Normal)]
+    [InlineData("Checking the output\u2026", StatusLevel.Warning, StatusLevel.Normal)]
     [InlineData("Waveform loaded", StatusLevel.Pink, StatusLevel.Normal)]
     [InlineData("Loading thumbnails\u2026", StatusLevel.Title, StatusLevel.Normal)]
     [InlineData("Loading waveform\u2026", StatusLevel.Warning, StatusLevel.Normal)]

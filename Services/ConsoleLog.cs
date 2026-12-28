@@ -79,6 +79,8 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
                 if (Starts("Loading waveform")) Paint("Loading ".Length, "waveform".Length, Pink);
             }
             else if (Starts("Trimming")) Paint(0, "Trimming".Length, Yellow);
+            else if (Starts("Concatenating")) Paint(0, "Concatenating".Length, Yellow);
+            else if (Starts("Checking ")) Paint(0, "Checking".Length, Yellow);
             else if (Starts("Created "))
             {
                 Paint(0, "Created".Length, Green);
