@@ -2351,34 +2351,33 @@
                                                Visibility="{Binding DataContext.ConsoleLogTimes,
                                                             RelativeSource={RelativeSource AncestorType=ItemsControl},
                                                             Converter={StaticResource BoolToVis}}"/>
-                                    <TextBlock FontFamily="Consolas" FontSize="11"
+                                    <TextBlock helpers:ConsoleWords.Line="{Binding}" FontFamily="Consolas" FontSize="11"
                                                TextWrapping="Wrap">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Foreground" Value="{DynamicResource ConsoleLogText}"/>
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Level}" Value="Ok">
+                                                    <DataTrigger Binding="{Binding ShownLevel}" Value="Ok">
                                                         <Setter Property="Foreground" Value="{DynamicResource StatusOk}"/>
                                                     </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Level}" Value="Deleted">
+                                                    <DataTrigger Binding="{Binding ShownLevel}" Value="Deleted">
                                                         <Setter Property="Foreground" Value="{DynamicResource StatusError}"/>
                                                     </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Level}" Value="Alert">
+                                                    <DataTrigger Binding="{Binding ShownLevel}" Value="Alert">
                                                         <Setter Property="Foreground" Value="{DynamicResource StatusError}"/>
                                                     </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Level}" Value="Blue">
+                                                    <DataTrigger Binding="{Binding ShownLevel}" Value="Blue">
                                                         <Setter Property="Foreground" Value="{DynamicResource ConsoleBlue}"/>
                                                     </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Level}" Value="Failed">
+                                                    <DataTrigger Binding="{Binding ShownLevel}" Value="Failed">
                                                         <Setter Property="Foreground" Value="{DynamicResource ValueYellow}"/>
                                                     </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Level}" Value="Warning">
+                                                    <DataTrigger Binding="{Binding ShownLevel}" Value="Warning">
                                                         <Setter Property="Foreground" Value="{DynamicResource ValueYellow}"/>
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </TextBlock.Style>
-                                        <TextBlock.Inlines><Run Text="{Binding PinkPart, Mode=OneWay}" Foreground="{DynamicResource ConsolePink}"/><Run Text="{Binding GreenPart, Mode=OneWay}" Foreground="{DynamicResource StatusOk}"/><Run Text="{Binding YellowPart, Mode=OneWay}" Foreground="{DynamicResource ValueYellow}"/><Run Text="{Binding SecondPinkPart, Mode=OneWay}" Foreground="{DynamicResource ConsolePink}"/><Run Text="{Binding Rest, Mode=OneWay}"/></TextBlock.Inlines>
                                     </TextBlock>
                                 </StackPanel>
                             </DataTemplate>

@@ -24,4 +24,17 @@ public class ConsoleRecolorTests
     [InlineData("Merge failed — no space", StatusLevel.Failed, StatusLevel.Warning)]
     public void Saved_lines_take_todays_colour(string text, StatusLevel saved, StatusLevel shown) =>
         Assert.Equal(shown, ConsoleRecolor.LevelFor(text, saved));
+
+    [Fact]
+    public void Created_lines_colour_the_words_and_not_the_names()
+    {
+        var line = new ConsoleLine(default, StatusLevel.Ok,
+            "Created \"Created in the folder.mp4\" in the folder \"C:\\in the folder\" in 0:05");
+
+        Assert.Equal(new[] { "Created", "in the folder" },
+            line.Parts.Where(p => p.Brush is not null).Select(p => p.Text));
+        Assert.Equal(line.Text, string.Concat(line.Parts.Select(p => p.Text)));
+        Assert.Equal(" \"C:\\in the folder\" in 0:05", line.Parts[^1].Text);
+        Assert.Equal(StatusLevel.Normal, line.ShownLevel);
+    }
 }

@@ -38,31 +38,67 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
         _ => "   "
     };
 
-    // The few lines with words of their own colours: each is drawn as
-    // PinkPart, GreenPart, YellowPart, SecondPinkPart and Rest, in that
-    // order, and most of those are empty on any one line. Rest takes the line's colour.
+    private const string Pink = "ConsolePink", Green = "StatusOk", Yellow = "ValueYellow";
 
-    public string PinkPart => Text == WaveformLoaded ? "Waveform " : string.Empty;
+    private const string InTheFolder = "in the folder";
 
-    public string GreenPart => Text == WaveformLoaded ? "loaded"
-        : Text.StartsWith("Loaded:", StringComparison.Ordinal) ? "Loaded:"
-        : string.Empty;
+    /// <summary>
+    /// The line cut where its colour changes: each piece with the theme
+    /// resource it is painted, or null for the line's own colour.
+    /// </summary>
+    /// <remarks>
+    /// Words are found by where they stand, never by searching the whole
+    /// line, so a file or folder named "Created" or "in the folder" is left
+    /// alone.
+    /// </remarks>
+    public IReadOnlyList<(string Text, string? Brush)> Parts
+    {
+        get
+        {
+            var parts = new List<(string, string?)>();
+            var done = 0;
 
-    public string YellowPart => !Text.StartsWith("Loading ", StringComparison.Ordinal) ? string.Empty
-        : SecondPinkAt ? "Loading " : "Loading";
+            void Paint(int at, int length, string brush)
+            {
+                if (at > done) parts.Add((Text[done..at], null));
+                parts.Add((Text.Substring(at, length), brush));
+                done = at + length;
+            }
 
-    /// <summary>A pink word that comes after the yellow one.</summary>
-    public string SecondPinkPart => SecondPinkAt ? "waveform" : string.Empty;
+            bool Starts(string with) => Text.StartsWith(with, StringComparison.Ordinal);
 
-    private bool SecondPinkAt => Text.StartsWith("Loading waveform", StringComparison.Ordinal);
+            if (Text == "Waveform loaded")
+            {
+                Paint(0, "Waveform".Length, Pink);
+                Paint("Waveform ".Length, "loaded".Length, Green);
+            }
+            else if (Starts("Loaded:")) Paint(0, "Loaded:".Length, Green);
+            else if (Starts("Loading "))
+            {
+                Paint(0, "Loading".Length, Yellow);
+                if (Starts("Loading waveform")) Paint("Loading ".Length, "waveform".Length, Pink);
+            }
+            else if (Starts("Created "))
+            {
+                Paint(0, "Created".Length, Green);
 
-    public string Rest => Text[(PinkPart.Length + GreenPart.Length + YellowPart.Length
-                                + SecondPinkPart.Length)..];
+                // The last one, and only with its quote: a path cannot hold a
+                // quote, so nothing inside a name can look like this.
+                var folder = Text.LastIndexOf(InTheFolder + " \"", StringComparison.Ordinal);
+                if (folder >= done) Paint(folder, InTheFolder.Length, Green);
+            }
+
+            if (done < Text.Length) parts.Add((Text[done..], null));
+            return parts;
+        }
+    }
 
     /// <summary>Whether any word of the line has a colour of its own.</summary>
-    public bool HasColoredWords => Rest.Length < Text.Length;
+    public bool HasColoredWords => Parts.Any(p => p.Brush is not null);
 
-    private const string WaveformLoaded = "Waveform loaded";
+    /// <summary>The level the line as a whole is painted at.</summary>
+    /// <remarks>Plain around coloured words, whatever it was written as.</remarks>
+    public StatusLevel ShownLevel => HasColoredWords ? StatusLevel.Normal : Level;
 
     /// <summary>The whole line, for copying out.</summary>
     public override string ToString() => $"{When}  {Mark}  {Text}";
