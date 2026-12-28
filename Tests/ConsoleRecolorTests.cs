@@ -51,13 +51,21 @@ public class ConsoleRecolorTests
         Assert.Equal(StatusLevel.Normal, line.ShownLevel);
     }
 
+    [Theory]
+    [InlineData("0:13", "13s")]
+    [InlineData("2:05", "2m 5s")]
+    [InlineData("1:00:07", "1hr 7s")]
+    public void Old_times_read_as_durations(string old, string now) =>
+        Assert.Equal($"Created \"a\" in the folder \"b\" in {now}",
+            ConsoleRecolor.TextFor($"Created \"a\" in the folder \"b\" in {old}"));
+
     [Fact]
     public void Created_lines_colour_the_words_and_not_the_names()
     {
         var line = new ConsoleLine(default, StatusLevel.Ok,
             "Created \"Created in the folder.mp4\" in the folder \"C:\\in the folder\" in 0:05");
 
-        Assert.Equal(new[] { "Created", "in the folder" },
+        Assert.Equal(new[] { "Created", "in the folder", "in" },
             line.Parts.Where(p => p.Brush is not null).Select(p => p.Text));
         Assert.Equal(line.Text, string.Concat(line.Parts.Select(p => p.Text)));
         Assert.Equal(" \"C:\\in the folder\" in 0:05", line.Parts[^1].Text);

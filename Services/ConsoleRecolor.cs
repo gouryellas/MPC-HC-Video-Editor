@@ -47,6 +47,17 @@ public static class ConsoleRecolor
         @"|(colors saved|colors updated|bar reset|Console reset|Background reset)\.?$" +
         @"|(Toolbar|Seekbar) updated( and hidden)?$| tag\(s\) saved$");
 
+    /// <summary>The time a "Created" line used to end with, as m:ss.</summary>
+    private static readonly Regex OldTook =
+        Rule(@"(?<=^Created .*"" in )(?:(\d+):)?(\d{1,2}):(\d{2})$");
+
+    /// <summary>A saved line's words, with an old time in today's style.</summary>
+    public static string TextFor(string text) => OldTook.Replace(text, m =>
+        Models.Bookmark.FormatDuration(
+            (m.Groups[1].Success ? int.Parse(m.Groups[1].Value) * 3600 : 0)
+            + int.Parse(m.Groups[2].Value) * 60
+            + int.Parse(m.Groups[3].Value)));
+
     /// <summary>The level a saved line is shown at.</summary>
     public static StatusLevel LevelFor(string text, StatusLevel saved)
     {

@@ -209,7 +209,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     };
 
     private void LogCreated(string what, string folder) =>
-        Console.Add($"Created \"{what}\" in the folder \"{folder}\" in {Job.TookDisplay}",
+        Console.Add($"Created \"{what}\" in the folder \"{folder}\" in {Bookmark.FormatDuration(Job.Elapsed.TotalSeconds)}",
                     StatusLevel.Ok);
 
     /// <summary>Whether the console log is shown under the status bar.</summary>
@@ -7272,7 +7272,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             {
                 StatusOnly($"Created {written} clip(s) in {outDir}");
                 Console.Add($"Created {written} clip(s): {NameList(writtenNames)} " +
-                            $"in the folder \"{outDir}\" in {Job.TookDisplay}",
+                            $"in the folder \"{outDir}\" in {Bookmark.FormatDuration(Job.Elapsed.TotalSeconds)}",
                             StatusLevel.Ok);
             }
             if (_runCanceled) StatusText = "Split canceled.";

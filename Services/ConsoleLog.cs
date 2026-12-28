@@ -107,6 +107,11 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
                 // quote, so nothing inside a name can look like this.
                 var folder = Text.LastIndexOf(InTheFolder + " \"", StringComparison.Ordinal);
                 if (folder >= done) Paint(folder, InTheFolder.Length, Green);
+
+                // And the "in" before the time, which follows the folder's
+                // closing quote.
+                var took = Text.LastIndexOf("\" in ", StringComparison.Ordinal);
+                if (folder >= 0 && took >= done) Paint(took + 2, "in".Length, Green);
             }
 
             // The bookmark count, only where one is written: at the end of
@@ -317,7 +322,11 @@ public sealed class ConsoleLog
     public void Restore(IEnumerable<ConsoleLine> lines)
     {
         foreach (var line in lines)
-            Lines.Add(line with { Level = ConsoleRecolor.LevelFor(line.Text, line.Level) });
+            Lines.Add(line with
+            {
+                Text = ConsoleRecolor.TextFor(line.Text),
+                Level = ConsoleRecolor.LevelFor(line.Text, line.Level)
+            });
 
         Trim();
         Added?.Invoke();
