@@ -38,13 +38,26 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
         _ => "   "
     };
 
-    /// <summary>The opening word painted green on its own, or nothing.</summary>
-    public string Lead => Text.StartsWith(LoadedWord, StringComparison.Ordinal) ? LoadedWord : string.Empty;
+    // The few lines with words of their own colours: each is drawn as
+    // PinkPart, GreenPart, YellowPart and Rest, in that order, and most of
+    // those are empty on any one line. Rest takes the line's colour.
 
-    /// <summary>The words after <see cref="Lead"/>, in the line's colour.</summary>
-    public string Rest => Text[Lead.Length..];
+    public string PinkPart => Text == WaveformLoaded ? "Waveform " : string.Empty;
 
-    private const string LoadedWord = "Loaded:";
+    public string GreenPart => Text == WaveformLoaded ? "loaded"
+        : Text.StartsWith("Loaded:", StringComparison.Ordinal) ? "Loaded:"
+        : string.Empty;
+
+    /// <remarks>Not for the waveform, whose loading line is all yellow.</remarks>
+    public string YellowPart => Text.StartsWith("Loading ", StringComparison.Ordinal)
+        && !Text.StartsWith("Loading waveform", StringComparison.Ordinal) ? "Loading" : string.Empty;
+
+    public string Rest => Text[(PinkPart.Length + GreenPart.Length + YellowPart.Length)..];
+
+    /// <summary>Whether any word of the line has a colour of its own.</summary>
+    public bool HasColoredWords => Rest.Length < Text.Length;
+
+    private const string WaveformLoaded = "Waveform loaded";
 
     /// <summary>The whole line, for copying out.</summary>
     public override string ToString() => $"{When}  {Mark}  {Text}";

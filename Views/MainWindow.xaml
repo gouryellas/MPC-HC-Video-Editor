@@ -2366,9 +2366,6 @@
                                                     <DataTrigger Binding="{Binding Level}" Value="Alert">
                                                         <Setter Property="Foreground" Value="{DynamicResource StatusError}"/>
                                                     </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Level}" Value="Pink">
-                                                        <Setter Property="Foreground" Value="{DynamicResource ConsolePink}"/>
-                                                    </DataTrigger>
                                                     <DataTrigger Binding="{Binding Level}" Value="Blue">
                                                         <Setter Property="Foreground" Value="{DynamicResource ConsoleBlue}"/>
                                                     </DataTrigger>
@@ -2381,7 +2378,7 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </TextBlock.Style>
-                                        <TextBlock.Inlines><Run Text="{Binding Lead, Mode=OneWay}" Foreground="{DynamicResource StatusOk}"/><Run Text="{Binding Rest, Mode=OneWay}"/></TextBlock.Inlines>
+                                        <TextBlock.Inlines><Run Text="{Binding PinkPart, Mode=OneWay}" Foreground="{DynamicResource ConsolePink}"/><Run Text="{Binding GreenPart, Mode=OneWay}" Foreground="{DynamicResource StatusOk}"/><Run Text="{Binding YellowPart, Mode=OneWay}" Foreground="{DynamicResource ValueYellow}"/><Run Text="{Binding Rest, Mode=OneWay}"/></TextBlock.Inlines>
                                     </TextBlock>
                                 </StackPanel>
                             </DataTemplate>

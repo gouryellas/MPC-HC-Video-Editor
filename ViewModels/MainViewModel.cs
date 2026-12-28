@@ -3989,7 +3989,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             Waveform = image;
             _waveformSource = path;
-            Log("Waveform loaded", StatusLevel.Pink);
+            Log("Waveform loaded", StatusLevel.Normal);
         }
         catch (OperationCanceledException) { }
         catch
