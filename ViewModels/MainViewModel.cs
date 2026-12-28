@@ -11519,7 +11519,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // case, and a line reporting it is a line in the way.
         if (changed.Count == 0) return;
 
-        Console.Add($"Settings changed: {string.Join(", ", changed)}", StatusLevel.Ok);
+        Console.Add($"Settings changed: {string.Join(", ", changed)}", StatusLevel.Warning);
     }
 
     private void ShowSettings(bool keybindings)
