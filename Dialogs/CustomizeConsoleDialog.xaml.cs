@@ -21,6 +21,8 @@ public partial class CustomizeConsoleDialog : Window
     /// <summary>Whether its lines carry the time.</summary>
     public bool ConsoleLogTimes { get; private set; }
 
+    public bool ColorizeConsoleLog { get; private set; }
+
     /// <summary>How tall it is, in pixels.</summary>
     public double ConsoleLogHeight { get; private set; }
 
@@ -36,6 +38,7 @@ public partial class CustomizeConsoleDialog : Window
 
         ShowConsoleCheck.IsChecked = current.ShowConsoleLog;
         ConsoleTimesCheck.IsChecked = current.ConsoleLogTimes;
+        ColorizeCheck.IsChecked = current.ColorizeConsoleLog;
         PersistCheck.IsChecked = current.PersistConsoleLog;
         LinesBox.Text = current.ConsoleLogLines.ToString();
         HeightSlider.Value = current.ConsoleLogHeight;
@@ -44,7 +47,7 @@ public partial class CustomizeConsoleDialog : Window
         // a box that let somebody type the wrong thing first.
         LinesBox.PreviewTextInput += (_, e) => e.Handled = !e.Text.All(char.IsDigit);
 
-        foreach (var box in new[] { ShowConsoleCheck, ConsoleTimesCheck })
+        foreach (var box in new[] { ShowConsoleCheck, ConsoleTimesCheck, ColorizeCheck })
         {
             box.Checked += (_, _) => Push();
             box.Unchecked += (_, _) => Push();
@@ -60,15 +63,17 @@ public partial class CustomizeConsoleDialog : Window
     /// </remarks>
     private void Push() => Preview?.Invoke(ShowConsoleCheck.IsChecked == true,
                                            ConsoleTimesCheck.IsChecked == true,
+                                           ColorizeCheck.IsChecked == true,
                                            Math.Round(HeightSlider.Value));
 
     /// <summary>Set by the caller, to redraw the real log as this changes.</summary>
-    public Action<bool, bool, double>? Preview { get; init; }
+    public Action<bool, bool, bool, double>? Preview { get; init; }
 
     private void Ok_Click(object sender, RoutedEventArgs e)
     {
         ShowConsoleLog = ShowConsoleCheck.IsChecked == true;
         ConsoleLogTimes = ConsoleTimesCheck.IsChecked == true;
+        ColorizeConsoleLog = ColorizeCheck.IsChecked == true;
         ConsoleLogHeight = Math.Round(HeightSlider.Value);
         PersistConsoleLog = PersistCheck.IsChecked == true;
 

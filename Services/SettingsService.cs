@@ -546,6 +546,9 @@ public class AppSettings
     /// <summary>Whether each console line is stamped with the time.</summary>
     public bool ConsoleLogTimes { get; set; } = true;
 
+    /// <summary>Whether console lines are coloured. Off, all are plain.</summary>
+    public bool ColorizeConsoleLog { get; set; } = true;
+
     /// <summary>Whether the console comes back filled after a restart.</summary>
     /// <remarks>
     /// Off, the console starts empty each time the program opens. The log

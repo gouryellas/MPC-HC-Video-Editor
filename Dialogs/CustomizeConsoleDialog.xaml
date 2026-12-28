@@ -80,6 +80,11 @@
 
             <CheckBox x:Name="ConsoleTimesCheck" Content="Stamp each line with the date and time"/>
 
+            <CheckBox x:Name="ColorizeCheck" Content="Colorize console log lines"
+                      Margin="0,8,0,4"/>
+            <TextBlock Style="{StaticResource Hint}"
+                       Text="Off, every line is written in one color: white on a dark theme."/>
+
             <CheckBox x:Name="PersistCheck" Content="Keep the log between sessions"
                       Margin="0,8,0,4"/>
             <TextBlock Style="{StaticResource Hint}"

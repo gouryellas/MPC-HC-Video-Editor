@@ -434,6 +434,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var s = _settings.Current;
         var wasShown = s.ShowConsoleLog;
         var wasTimes = s.ConsoleLogTimes;
+        var wasColored = s.ColorizeConsoleLog;
         var wasHeight = s.ConsoleLogHeight;
         var wasKept = s.PersistConsoleLog;
         var wasLines = s.ConsoleLogLines;
@@ -441,14 +442,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var dlg = new CustomizeConsoleDialog(s)
         {
             Owner = DialogOwner,
-            Preview = (shown, times, height) =>
+            Preview = (shown, times, colored, height) =>
             {
                 s.ShowConsoleLog = shown;
                 s.ConsoleLogTimes = times;
+                s.ColorizeConsoleLog = colored;
                 s.ConsoleLogHeight = height;
 
                 OnPropertyChanged(nameof(ShowConsoleLog));
                 OnPropertyChanged(nameof(ConsoleLogTimes));
+                OnPropertyChanged(nameof(ColorizeConsoleLog));
                 OnPropertyChanged(nameof(ConsoleLogHeight));
                 OnPropertyChanged(nameof(ConsoleLogHeader));
             }
@@ -458,6 +461,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         s.ShowConsoleLog = kept ? dlg.ShowConsoleLog : wasShown;
         s.ConsoleLogTimes = kept ? dlg.ConsoleLogTimes : wasTimes;
+        s.ColorizeConsoleLog = kept ? dlg.ColorizeConsoleLog : wasColored;
         s.ConsoleLogHeight = kept ? dlg.ConsoleLogHeight : wasHeight;
         s.PersistConsoleLog = kept ? dlg.PersistConsoleLog : wasKept;
         s.ConsoleLogLines = kept ? dlg.ConsoleLogLines : wasLines;
@@ -470,6 +474,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         OnPropertyChanged(nameof(ShowConsoleLog));
         OnPropertyChanged(nameof(ConsoleLogTimes));
+        OnPropertyChanged(nameof(ColorizeConsoleLog));
         OnPropertyChanged(nameof(ConsoleLogHeight));
         OnPropertyChanged(nameof(ConsoleLogHeader));
     }
@@ -539,6 +544,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Whether console lines carry the time.</summary>
     public bool ConsoleLogTimes => _settings.Current.ConsoleLogTimes;
 
+    /// <summary>Whether console lines are coloured.</summary>
+    public bool ColorizeConsoleLog => _settings.Current.ColorizeConsoleLog;
+
     /// <summary>How tall the console log is.</summary>
     public double ConsoleLogHeight => _settings.Current.ConsoleLogHeight;
 
@@ -585,6 +593,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         var s = _settings.Current;
         s.ConsoleLogTimes = true;
+        s.ColorizeConsoleLog = true;
         s.ConsoleLogHeight = 160;
         s.ConsoleLogColor = SeekbarAppearance.FollowTheme;
         s.ConsoleLogTextColor = SeekbarAppearance.FollowTheme;
@@ -593,6 +602,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         ShowConsoleLog = false;
 
         OnPropertyChanged(nameof(ConsoleLogTimes));
+        OnPropertyChanged(nameof(ColorizeConsoleLog));
         OnPropertyChanged(nameof(ConsoleLogHeight));
         StatusbarAppearance.Apply(s, ThemeService.Current);
 
@@ -11594,6 +11604,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             ShowStatusbar = current.ShowStatusbar,
             ShowMenubar = current.ShowMenubar,
             ConsoleLogTimes = current.ConsoleLogTimes,
+            ColorizeConsoleLog = current.ColorizeConsoleLog,
             ShowStatusbarClock = current.ShowStatusbarClock,
             StatusbarFlash = current.StatusbarFlash,
             StatusbarHeight = current.StatusbarHeight,
@@ -11795,6 +11806,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             s.StatusbarFlash != extras.StatusbarFlash ||
             Math.Abs(s.StatusbarHeight - extras.StatusbarHeight) > 0.001 ||
             s.ConsoleLogTimes != extras.ConsoleLogTimes ||
+            s.ColorizeConsoleLog != extras.ColorizeConsoleLog ||
             Math.Abs(s.ConsoleLogHeight - extras.ConsoleLogHeight) > 0.001 ||
             s.StatusbarColor != extras.StatusbarColor ||
             s.StatusbarTextColor != extras.StatusbarTextColor ||
@@ -11807,6 +11819,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             s.StatusbarFlash = extras.StatusbarFlash;
             s.StatusbarHeight = extras.StatusbarHeight;
             s.ConsoleLogTimes = extras.ConsoleLogTimes;
+            s.ColorizeConsoleLog = extras.ColorizeConsoleLog;
             s.ConsoleLogHeight = extras.ConsoleLogHeight;
             s.StatusbarColor = extras.StatusbarColor;
             s.StatusbarTextColor = extras.StatusbarTextColor;
@@ -11814,6 +11827,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             s.ConsoleLogTextColor = extras.ConsoleLogTextColor;
 
             OnPropertyChanged(nameof(ConsoleLogTimes));
+            OnPropertyChanged(nameof(ColorizeConsoleLog));
             OnPropertyChanged(nameof(ConsoleLogHeight));
             OnPropertyChanged(nameof(ShowStatusbarClock));
             OnPropertyChanged(nameof(ClockShown));

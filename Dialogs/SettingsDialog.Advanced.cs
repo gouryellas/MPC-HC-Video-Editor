@@ -115,6 +115,9 @@ public sealed class AdvancedExtras
     /// <summary>Whether console lines carry the time.</summary>
     public bool ConsoleLogTimes { get; set; } = true;
 
+    /// <inheritdoc cref="AppSettings.ColorizeConsoleLog"/>
+    public bool ColorizeConsoleLog { get; set; } = true;
+
     /// <summary>Whether the console comes back filled after a restart.</summary>
     public bool PersistConsoleLog { get; set; }
 
@@ -460,6 +463,8 @@ public partial class SettingsDialog
                 Flag("ShowStatusbar", () => x.ShowStatusbar, v => x.ShowStatusbar = v),
                 Flag("ShowMenubar", () => x.ShowMenubar, v => x.ShowMenubar = v),
                 Flag("ConsoleLogTimes", () => x.ConsoleLogTimes, v => x.ConsoleLogTimes = v),
+                Flag("ColorizeConsoleLog", () => x.ColorizeConsoleLog,
+                     v => x.ColorizeConsoleLog = v),
                 Flag("PersistConsoleLog", () => x.PersistConsoleLog,
                      v => x.PersistConsoleLog = v),
                 Ranged("ConsoleLogLines", () => x.ConsoleLogLines,

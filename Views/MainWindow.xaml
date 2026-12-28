@@ -2358,6 +2358,8 @@
                                                             RelativeSource={RelativeSource AncestorType=ItemsControl},
                                                             Converter={StaticResource BoolToVis}}"/>
                                     <TextBlock helpers:ConsoleWords.Line="{Binding}" FontFamily="Consolas" FontSize="11"
+                                               helpers:ConsoleWords.Colorize="{Binding DataContext.ColorizeConsoleLog,
+                                                            RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                TextWrapping="Wrap">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
