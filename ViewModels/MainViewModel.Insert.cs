@@ -10,8 +10,8 @@ using MpcHcVideoEditor.Services;
 namespace MpcHcVideoEditor.ViewModels;
 
 /// <summary>
-/// Insert bookmark: pick the gap between two pairs, then mark the new pair in
-/// it with the usual hotkey while the player is held inside the gap.
+/// Insert bookmark: pick a gap between pairs, or the inside of one, then mark
+/// the new pair there with the usual hotkey while the player is held in it.
 /// </summary>
 /// <remarks>
 /// The half-made pair is kept here rather than in the list, so canceling has
@@ -102,7 +102,7 @@ public partial class MainViewModel
 
         _mpc.BringToFront();
         _snapHoldUntil = DateTime.UtcNow.AddSeconds(1);
-        if (!await _mpc.SeekToAsync(gap.From + 1))
+        if (!await _mpc.SeekToAsync(gap.Jump))
             Warn($"Seek failed — {_mpc.LastSeekFailureReason}");
 
         if (_gap != gap) return;
@@ -112,22 +112,77 @@ public partial class MainViewModel
         _insertTimer.Start();
     }
 
-    /// <summary>The gap before the first pair, then one between each two.</summary>
+    /// <summary>
+    /// Everywhere a pair can go, in time order: before the first, between each
+    /// two, and inside each one. A pair inside another is kept as its own
+    /// bookmark and the outer one is left whole.
+    /// </summary>
     private List<InsertGap> InsertGaps()
     {
         var pairs = Session.Bookmarks.Where(b => b.IsValid).OrderBy(b => b.StartSeconds).ToList();
         var gaps = new List<InsertGap>();
 
-        for (var i = 0; i < pairs.Count; i++)
+        // The furthest any earlier pair reaches, and which one that is.
+        double covered = 0;
+        Bookmark? reaching = null;
+
+        foreach (var pair in pairs)
         {
-            gaps.Add(new InsertGap(
-                i,
-                i == 0 ? "before 1" : $"between {i} and {i + 1}",
-                i == 0 ? 0 : pairs[i - 1].EndSeconds,
-                pairs[i].StartSeconds));
+            if (pair.StartSeconds >= covered)
+            {
+                gaps.Add(new InsertGap(
+                    reaching is null ? "before " + pair.Index
+                                     : $"between {reaching.Index} and {pair.Index}",
+                    covered, pair.StartSeconds, covered + 1));
+            }
+
+            gaps.Add(Inside(pair, pairs));
+
+            if (pair.EndSeconds > covered)
+            {
+                covered = pair.EndSeconds;
+                reaching = pair;
+            }
         }
 
         return gaps;
+    }
+
+    /// <summary>The inside of one pair, jumping to the first stretch of it still free.</summary>
+    private static InsertGap Inside(Bookmark outer, IReadOnlyList<Bookmark> pairs)
+    {
+        var held = pairs.Where(p => !ReferenceEquals(p, outer)
+                                    && p.StartSeconds >= outer.StartSeconds
+                                    && p.EndSeconds <= outer.EndSeconds);
+
+        var free = outer.StartSeconds;
+        foreach (var inner in held)
+        {
+            if (inner.StartSeconds - free >= 2) break;
+            free = Math.Max(free, inner.EndSeconds);
+        }
+
+        var jump = outer.EndSeconds - free >= 2 ? free + 1 : outer.EndSeconds;
+
+        return new InsertGap("inside " + outer.Index, outer.StartSeconds, outer.EndSeconds, jump);
+    }
+
+    /// <summary>
+    /// The pair already in the stretch that [start, end] would run into, if
+    /// any. One that holds the whole stretch is what is being inserted into.
+    /// </summary>
+    private Bookmark? InTheWay(InsertGap gap, double start, double end) =>
+        Session.Bookmarks.FirstOrDefault(b =>
+            b.IsValid
+            && !(b.StartSeconds <= gap.From && b.EndSeconds >= gap.To)
+            && (start == end ? start >= b.StartSeconds && start < b.EndSeconds
+                             : start < b.EndSeconds && b.StartSeconds < end));
+
+    /// <summary>The list position of a pair starting at <paramref name="start"/>.</summary>
+    private int InsertPosition(double start)
+    {
+        var later = Session.Bookmarks.ToList().FindIndex(b => b.StartSeconds > start);
+        return later < 0 ? Session.Bookmarks.Count : later;
     }
 
     private static Window? InsertDialogOwner() =>
@@ -205,11 +260,9 @@ public partial class MainViewModel
         if (duration > 0 || current > 0) Session.CurrentTimeSeconds = current;
         var time = Session.CurrentTimeSeconds <= 0 ? 1 : Session.CurrentTimeSeconds;
 
-        var number = gap.Position + 1;
-
         if (time < gap.From - 0.5 || time > gap.To + 0.5)
         {
-            var why = $"{Bookmark.FormatTime(time)} is outside the gap {gap.Where}";
+            var why = $"{Bookmark.FormatTime(time)} is not {gap.Where}";
             Warn($"Not added — {why}.");
             ShowRefusal("Bookmark not added", why + ".");
             return;
@@ -226,14 +279,24 @@ public partial class MainViewModel
                 return;
             }
 
+            if (InTheWay(gap, time, time) is { } held)
+            {
+                Warn($"Not added — {Bookmark.FormatTime(time)} is inside bookmark {held.Index}.");
+                ShowRefusal("Bookmark not added", $"That is inside bookmark {held.Index}.");
+                return;
+            }
+
             _insertStart = time;
+            var next = InsertPosition(time) + 1;
             InsertBanner = $"Inserting {gap.Where} — start {Bookmark.FormatTime(time)}";
-            Log($"Bookmark {number} set at {Bookmark.FormatTime(time)}  (press again to close)", StatusLevel.Blue);
-            _toast.Show($"Bookmark {number} set",
+            Log($"Bookmark {next} set at {Bookmark.FormatTime(time)}  (press again to close)", StatusLevel.Blue);
+            _toast.Show($"Bookmark {next} set",
                         $"{Bookmark.FormatTime(time)} — press again to close",
                         force: NeedsHotkeyToast);
             return;
         }
+
+        var number = InsertPosition(start) + 1;
 
         if (time <= start)
         {
@@ -243,11 +306,19 @@ public partial class MainViewModel
             return;
         }
 
+        if (InTheWay(gap, start, time) is { } clash)
+        {
+            Warn($"Closing at {Bookmark.FormatTime(time)} would run over bookmark {clash.Index} — " +
+                 $"bookmark {number} is still open");
+            ShowRefusal($"Would overlap bookmark {clash.Index}", $"Close it before {clash.StartDisplay}");
+            return;
+        }
+
         // Ended before the list is touched: a change to it cancels an insert.
         EndInsert();
 
         var bookmark = new Bookmark { Index = number, StartSeconds = start, EndSeconds = time };
-        Session.Bookmarks.Insert(Math.Min(gap.Position, Session.Bookmarks.Count), bookmark);
+        Session.Bookmarks.Insert(number - 1, bookmark);
         Renumber();
         _inserted = bookmark;
         SaveBookmarks();

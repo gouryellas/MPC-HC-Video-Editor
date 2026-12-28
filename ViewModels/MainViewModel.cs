@@ -13938,6 +13938,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var otherStart = other.StartSeconds;
             var otherEnd = other.IsValid ? other.EndSeconds : other.StartSeconds;
 
+            // An open pair inserted inside another may close within it.
+            if (ignore is not null && otherStart <= start && end <= otherEnd) continue;
+
             if (start < otherEnd && otherStart < end) return other;
         }
 
@@ -14074,30 +14077,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var duration = Session.VideoDurationSeconds;
         var cap = duration > 0 ? duration - NudgeGapSeconds : double.PositiveInfinity;
 
-        var ordered = Session.Bookmarks.OrderBy(x => x.StartSeconds).ToList();
-        var index = ordered.IndexOf(b);
-
-        double floor, ceiling;
-
-        if (movingStart)
-        {
-            var previous = index > 0 ? ordered[index - 1] : null;
-
-            // The cut before's own end, reachable exactly — or its start when it
-            // is still open, which is the whole of the instant it occupies.
-            floor = previous is null
-                ? 0
-                : previous.IsValid ? previous.EndSeconds : previous.StartSeconds;
-
-            ceiling = b.IsValid ? Math.Min(cap, b.EndSeconds - NudgeGapSeconds) : cap;
-        }
-        else
-        {
-            var next = index >= 0 && index < ordered.Count - 1 ? ordered[index + 1] : null;
-
-            floor = b.StartSeconds + NudgeGapSeconds;
-            ceiling = next is null ? cap : Math.Min(cap, next.StartSeconds);
-        }
+        var (floor, ceiling) = Room(b, movingStart, NudgeGapSeconds, cap);
 
         // Ceiling(floor) and Floor(ceiling): rounding each bound inwards to a
         // whole second keeps both of them somewhere a timestamp is allowed to be.
@@ -14137,25 +14117,49 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var duration = Session.VideoDurationSeconds;
         var cap = duration > 0 ? duration - gap : double.PositiveInfinity;
 
-        var ordered = Session.Bookmarks.OrderBy(x => x.StartSeconds).ToList();
-        var index = ordered.IndexOf(b);
+        return Room(b, movingStart, gap, cap);
+    }
 
-        if (movingStart)
+    /// <summary>
+    /// The room one end of a cut has: it may touch a neighbour, must stay
+    /// inside a cut that holds it, and must keep holding any cut inside it.
+    /// </summary>
+    private (double Floor, double Ceiling) Room(Bookmark b, bool movingStart, double gap, double cap)
+    {
+        var start = b.StartSeconds;
+        var end = b.IsValid ? b.EndSeconds : start;
+
+        var floor = movingStart ? 0 : start + gap;
+        var ceiling = movingStart && b.IsValid ? Math.Min(cap, end - gap) : cap;
+
+        foreach (var other in Session.Bookmarks)
         {
-            var previous = index > 0 ? ordered[index - 1] : null;
-            var floor = previous is null
-                ? 0
-                : previous.IsValid ? previous.EndSeconds : previous.StartSeconds;
-            var ceiling = b.IsValid ? Math.Min(cap, b.EndSeconds - gap) : cap;
-            return (floor, ceiling);
+            if (ReferenceEquals(other, b)) continue;
+
+            var from = other.StartSeconds;
+            var to = other.IsValid ? other.EndSeconds : from;
+
+            if (to <= start)
+            {
+                if (movingStart) floor = Math.Max(floor, to);
+            }
+            else if (from >= end)
+            {
+                if (!movingStart) ceiling = Math.Min(ceiling, from);
+            }
+            else if (from <= start && to >= end)
+            {
+                if (movingStart) floor = Math.Max(floor, from);
+                else ceiling = Math.Min(ceiling, to);
+            }
+            else if (from >= start && to <= end)
+            {
+                if (movingStart) ceiling = Math.Min(ceiling, from);
+                else floor = Math.Max(floor, to);
+            }
         }
-        else
-        {
-            var next = index >= 0 && index < ordered.Count - 1 ? ordered[index + 1] : null;
-            var floor = b.StartSeconds + gap;
-            var ceiling = next is null ? cap : Math.Min(cap, next.StartSeconds);
-            return (floor, ceiling);
-        }
+
+        return (floor, ceiling);
     }
 
     /// <summary>

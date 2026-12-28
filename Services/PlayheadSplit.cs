@@ -102,8 +102,9 @@ public static class PlayheadSplit
 
         var regions = MapTimeline(cuts, duration);
 
-        // Inside a region: divide it.
-        foreach (var region in regions)
+        // Inside a region: divide it. Cuts can sit inside one another, and the
+        // shortest one under the playhead is the one meant.
+        foreach (var region in regions.OrderBy(r => r.End - r.Start))
         {
             if (playhead <= region.Start || playhead >= region.End) continue;
 
