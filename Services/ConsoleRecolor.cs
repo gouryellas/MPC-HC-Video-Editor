@@ -51,7 +51,7 @@ public static class ConsoleRecolor
     public static StatusLevel LevelFor(string text, StatusLevel saved)
     {
         // White apart from single words: see ConsoleLine.PinkPart and after.
-        if (new ConsoleLine(default, saved, text).HasColoredWords) return StatusLevel.Normal;
+        if (new ConsoleLine(default, saved, text).PlainAroundWords) return StatusLevel.Normal;
 
         if (Blue.IsMatch(text)) return StatusLevel.Blue;
         if (Yellow.IsMatch(text)) return StatusLevel.Warning;

@@ -38,7 +38,8 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
         _ => "   "
     };
 
-    private const string Pink = "ConsolePink", Green = "StatusOk", Yellow = "ValueYellow";
+    private const string Pink = "ConsolePink", Green = "StatusOk", Yellow = "ValueYellow",
+                         Blue = "ConsoleBlue";
 
     private const string InTheFolder = "in the folder";
 
@@ -91,17 +92,27 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
                 if (folder >= done) Paint(folder, InTheFolder.Length, Green);
             }
 
+            // The bookmark count, only where one is written: at the end of
+            // these two lines. A name that reads the same is further in.
+            if ((Starts("Loaded: ") || Starts("Paired ")) && BookmarkCount.Match(Text) is { Success: true } count
+                && count.Index >= done)
+                Paint(count.Index, count.Length, Blue);
+
             if (done < Text.Length) parts.Add((Text[done..], null));
             return parts;
         }
     }
 
-    /// <summary>Whether any word of the line has a colour of its own.</summary>
-    public bool HasColoredWords => Parts.Any(p => p.Brush is not null);
+    private static readonly System.Text.RegularExpressions.Regex BookmarkCount =
+        new(@"\(\d+ bookmarks?(\(s\))?\)$");
+
+    /// <summary>Whether coloured words make the rest of the line plain.</summary>
+    /// <remarks>Not for a bookmark count, which leaves the line as it was.</remarks>
+    public bool PlainAroundWords => Parts.Any(p => p.Brush is not null && p.Brush != Blue);
 
     /// <summary>The level the line as a whole is painted at.</summary>
     /// <remarks>Plain around coloured words, whatever it was written as.</remarks>
-    public StatusLevel ShownLevel => HasColoredWords ? StatusLevel.Normal : Level;
+    public StatusLevel ShownLevel => PlainAroundWords ? StatusLevel.Normal : Level;
 
     /// <summary>The whole line, for copying out.</summary>
     public override string ToString() => $"{When}  {Mark}  {Text}";

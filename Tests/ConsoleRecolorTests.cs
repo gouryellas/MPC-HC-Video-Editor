@@ -28,6 +28,18 @@ public class ConsoleRecolorTests
         Assert.Equal(shown, ConsoleRecolor.LevelFor(text, saved));
 
     [Fact]
+    public void Bookmark_counts_are_blue_and_names_are_not()
+    {
+        var loaded = new ConsoleLine(default, StatusLevel.Ok, "Loaded: a (9 bookmarks).mp4  (1 bookmark)");
+        var paired = new ConsoleLine(default, StatusLevel.Ok, "Paired \"a\" with \"b\" (2 bookmark(s))");
+
+        Assert.Equal("(1 bookmark)", loaded.Parts[^1].Text);
+        Assert.Equal(2, loaded.Parts.Count(p => p.Brush is not null));
+        Assert.Equal("(2 bookmark(s))", paired.Parts[^1].Text);
+        Assert.Equal(StatusLevel.Ok, paired.ShownLevel);
+    }
+
+    [Fact]
     public void Created_lines_colour_the_words_and_not_the_names()
     {
         var line = new ConsoleLine(default, StatusLevel.Ok,
