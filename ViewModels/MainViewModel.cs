@@ -4316,7 +4316,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // Never report "<none>" as loaded — that placeholder belongs only to
         // the right panel's CURRENT VIDEO line.
         if (Session.HasVideo)
-            Done($"Loaded: {Session.VideoFileName}  ({Session.Bookmarks.Count} {Bookmarks(Session.Bookmarks.Count)})");
+            StatusText = $"Loaded: {Session.VideoFileName}  ({Session.Bookmarks.Count} {Bookmarks(Session.Bookmarks.Count)})";
         else
             Alert("No video loaded");
     }

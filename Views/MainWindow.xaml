@@ -2351,7 +2351,7 @@
                                                Visibility="{Binding DataContext.ConsoleLogTimes,
                                                             RelativeSource={RelativeSource AncestorType=ItemsControl},
                                                             Converter={StaticResource BoolToVis}}"/>
-                                    <TextBlock Text="{Binding Text}" FontFamily="Consolas" FontSize="11"
+                                    <TextBlock FontFamily="Consolas" FontSize="11"
                                                TextWrapping="Wrap">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
@@ -2381,6 +2381,7 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </TextBlock.Style>
+                                        <TextBlock.Inlines><Run Text="{Binding Lead, Mode=OneWay}" Foreground="{DynamicResource StatusOk}"/><Run Text="{Binding Rest, Mode=OneWay}"/></TextBlock.Inlines>
                                     </TextBlock>
                                 </StackPanel>
                             </DataTemplate>

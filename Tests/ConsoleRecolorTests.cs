@@ -12,6 +12,7 @@ public class ConsoleRecolorTests
     [InlineData("Closed", StatusLevel.Ok, StatusLevel.Alert)]
     [InlineData("Bookmark 3 set at 0:01:00  (press again to close)", StatusLevel.Normal, StatusLevel.Blue)]
     [InlineData("Closed bookmark 3 (0:05)", StatusLevel.Ok, StatusLevel.Blue)]
+    [InlineData("Loaded: a.mp4  (2 bookmarks)", StatusLevel.Ok, StatusLevel.Normal)]
     [InlineData("Waveform loaded", StatusLevel.Ok, StatusLevel.Pink)]
     [InlineData("Trimming segment 1/1", StatusLevel.Working, StatusLevel.Warning)]
     [InlineData("Deleted duplicate  C:\\a.mp4", StatusLevel.Ok, StatusLevel.Deleted)]

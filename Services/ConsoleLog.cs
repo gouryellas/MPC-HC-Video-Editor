@@ -38,6 +38,14 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
         _ => "   "
     };
 
+    /// <summary>The opening word painted green on its own, or nothing.</summary>
+    public string Lead => Text.StartsWith(LoadedWord, StringComparison.Ordinal) ? LoadedWord : string.Empty;
+
+    /// <summary>The words after <see cref="Lead"/>, in the line's colour.</summary>
+    public string Rest => Text[Lead.Length..];
+
+    private const string LoadedWord = "Loaded:";
+
     /// <summary>The whole line, for copying out.</summary>
     public override string ToString() => $"{When}  {Mark}  {Text}";
 }

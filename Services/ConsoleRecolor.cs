@@ -50,6 +50,9 @@ public static class ConsoleRecolor
     /// <summary>The level a saved line is shown at.</summary>
     public static StatusLevel LevelFor(string text, StatusLevel saved)
     {
+        // White, with only its first word green: see ConsoleLine.Lead.
+        if (text.StartsWith("Loaded:", StringComparison.Ordinal)) return StatusLevel.Normal;
+
         if (Blue.IsMatch(text)) return StatusLevel.Blue;
         if (text == "Waveform loaded") return StatusLevel.Pink;
         if (Yellow.IsMatch(text)) return StatusLevel.Warning;
