@@ -25,6 +25,7 @@ public partial class MainViewModel
     public IReadOnlyDictionary<string, ICommand> ActionCommands => new Dictionary<string, ICommand>
     {
         // While watching.
+        ["InsertBookmark"]      = InsertBookmarkCommand,
         ["QuickSaveLast"]       = QuickSaveLastBookmarkCommand,
         ["UndoLastBookmark"]    = UndoLastBookmarkCommand,
         ["SplitAtPlayhead"]     = SplitAtPlayheadCommand,
@@ -231,7 +232,9 @@ public partial class MainViewModel
     [RelayCommand]
     private async Task QuickSaveLastBookmark()
     {
-        var last = Session.Bookmarks.LastOrDefault(b => b.IsValid);
+        var last = _inserted is { IsValid: true } && Session.Bookmarks.Contains(_inserted)
+            ? _inserted
+            : Session.Bookmarks.LastOrDefault(b => b.IsValid);
         if (last is null)
         {
             _toast.Show("Nothing to save", "No finished bookmark yet", "⚠", force: true);

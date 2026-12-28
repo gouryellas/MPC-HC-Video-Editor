@@ -803,6 +803,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         new() { Key = "strip-audio", Group = "Actions", Label = "🔊 Strip audio", Icon = "🔊", IconFile = "icon-strip_audio", Command = StripAudioCommand },
 
         // Everything else worth a button.
+        new() { Key = "insert-bookmark", Group = "Bookmarks", Label = "📍 Insert bookmark", Icon = "📍", IconFile = "icon-set_timestamp", Command = InsertBookmarkCommand },
         new() { Key = "open-file", Group = "File", Label = "📂 Open video", Icon = "📂", IconFile = "icon-folder-empty", Command = OpenFileCommand },
         new() { Key = "settings", Group = "File", Label = "⚙ Settings", Icon = "⚙", IconFile = "icon-settings", Command = OpenSettingsCommand },
         new() { Key = "undo-edit", Group = "Edit", Label = "↶ Undo", Icon = "↶", IconFile = "icon-undo", Command = UndoEditCommand },
@@ -2996,6 +2997,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             foreach (Bookmark b in e.NewItems)
                 b.PropertyChanged += Bookmark_PropertyChanged;
 
+        if (e.Action != NotifyCollectionChangedAction.Remove) _inserted = null;
+
         // Reset() (i.e. Clear()) reports no OldItems, so a stale subscription
         // could survive. Re-subscribing is idempotent enough here because the
         // cleared instances are dropped entirely.
@@ -3187,6 +3190,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(ShowSelectAllHeader));
 
         SetTimestampCommand.NotifyCanExecuteChanged();
+        InsertBookmarkCommand.NotifyCanExecuteChanged();
         UndoLastBookmarkCommand.NotifyCanExecuteChanged();
         EditBookmarksCommand.NotifyCanExecuteChanged();
         DeleteBookmarksCommand.NotifyCanExecuteChanged();
@@ -4375,6 +4379,39 @@ public partial class MainViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
+    /// The pair last placed by <see cref="InsertBookmark"/>. It sits in the
+    /// middle of the list, so "the last bookmark" is this one and not the
+    /// bottom row. Forgotten as soon as anything else is added.
+    /// </summary>
+    private Bookmark? _inserted;
+
+    /// <summary>
+    /// Opens a pair in a gap between existing ones, moving the later ones down
+    /// a number. With a pair already open this closes it, as Set bookmark does.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanSetTimestamp))]
+    private void InsertBookmark()
+    {
+        if (IsBusy)
+        {
+            Warn("Another operation is running — wait for it to finish.");
+            return;
+        }
+        if (!_mpc.IsRunning)
+        {
+            Warn("Open a video in MPC-HC first.");
+            return;
+        }
+
+        var open = OpenBookmark;
+
+        if (open == null)
+            BeginNewBookmark(insert: true);
+        else
+            FinalizeBookmark(open);
+    }
+
+    /// <summary>
     /// Whether a hotkey confirmation has nowhere to appear except a toast, and
     /// so has to be shown even with toasts turned off.
     /// </summary>
@@ -4430,7 +4467,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// Called by <see cref="SetTimestamp"/> when no incomplete bookmark
     /// is awaiting its closing timestamp.
     /// </summary>
-    private void BeginNewBookmark()
+    private void BeginNewBookmark(bool insert = false)
     {
         var (current, duration) = _mpc.GetPlaybackPosition();
 
@@ -4450,21 +4487,45 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // that cannot be closed where it stands is not a start, and leaving it
         // in the list as an incomplete row makes the user delete something they
         // never asked for.
-        if (WhyCannotOpenAt(timestamp) is { } refusal)
+        // Inserting is the one way to go back, so it only has to stay out of
+        // the pairs already there.
+        var refusal = insert
+            ? CutContaining(timestamp) is { } inside
+                ? $"{Bookmark.FormatTime(timestamp)} is inside cut {inside.Index} " +
+                  $"({inside.StartDisplay} – {inside.EndDisplay})"
+                : null
+            : WhyCannotOpenAt(timestamp);
+
+        if (refusal != null)
         {
-            Warn($"Not added — {refusal}. Marks go forwards.");
+            var why = insert ? refusal + "." : refusal + ". Marks go forwards.";
+            Warn($"Not added — {why}");
 
             // Says the time it refused and the time it wanted, because this is
             // read over a video and "invalid" would send the user to the main
             // window to work out which.
-            ShowRefusal("Bookmark not added", refusal + ". Marks go forwards.");
+            ShowRefusal("Bookmark not added", why);
             return;
         }
 
+        // Where it goes in time order; the end of the list unless inserting.
+        var position = Session.Bookmarks.Count;
+        if (insert)
+        {
+            var later = Session.Bookmarks.ToList().FindIndex(b => b.StartSeconds > timestamp);
+            if (later >= 0) position = later;
+        }
+
         // No end time is what makes it open — there is no separate flag to set.
-        var nextIndex = Session.Bookmarks.Count + 1;
+        var nextIndex = position + 1;
         var bookmark = new Bookmark { Index = nextIndex, StartSeconds = timestamp, EndSeconds = 0 };
-        Session.Bookmarks.Add(bookmark);
+        Session.Bookmarks.Insert(position, bookmark);
+
+        if (insert)
+        {
+            Renumber();
+            _inserted = bookmark;
+        }
 
         // Persist immediately rather than waiting for the closing timestamp.
         // This is what creates the CSV on the very first press, so the opening
@@ -4839,7 +4900,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var last = Session.Bookmarks[^1];
+        // The open pair, or an inserted one, is the last marked even though it
+        // may not be the bottom row.
+        var last = OpenBookmark
+                   ?? (_inserted != null && Session.Bookmarks.Contains(_inserted)
+                       ? _inserted
+                       : Session.Bookmarks[^1]);
 
         // Completed pair: take back the closing timestamp and leave it open,
         // exactly as it was before the last press.
@@ -4868,7 +4934,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // Lone opening timestamp: drop the entry.
         var removedStart = last.StartDisplay;
         var removedIndex = last.Index;
-        Session.Bookmarks.RemoveAt(Session.Bookmarks.Count - 1);
+        Session.Bookmarks.Remove(last);
 
         // Nothing left to store, so the file goes with it rather than
         // lingering empty and still counting as "loaded".

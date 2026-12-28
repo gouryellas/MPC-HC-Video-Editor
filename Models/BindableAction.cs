@@ -39,6 +39,7 @@ public static class BindableActions
     {
         // ---- The ones whose point is not having to leave the player. Grouped
         // ---- together because they are the likeliest to be made global.
+        new("InsertBookmark",     "Insert a bookmark",            "While watching"),
         new("QuickSaveLast",      "Quick save the last bookmark", "While watching"),
         new("UndoLastBookmark",   "Undo the last bookmark",       "While watching"),
         new("SplitAtPlayhead",    "Split at the playhead",        "While watching"),
