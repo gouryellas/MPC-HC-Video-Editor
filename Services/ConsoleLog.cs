@@ -80,6 +80,18 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
                 Paint(0, "Loading".Length, Yellow);
                 if (Starts("Loading waveform")) Paint("Loading ".Length, "waveform".Length, Pink);
             }
+            else if (Starts("Trimming segment"))
+            {
+                Paint(0, "Trimming segment".Length, Yellow);
+
+                // Placed by what follows the quoted name, so the same words
+                // inside a name are never picked up.
+                if (TrimmedSegment.Match(Text) is { Success: true } trim)
+                {
+                    Paint(trim.Groups[1].Index, trim.Groups[1].Length, Yellow);
+                    Paint(trim.Groups[2].Index, trim.Groups[2].Length, Yellow);
+                }
+            }
             else if (Starts("Trimming")) Paint(0, "Trimming".Length, Yellow);
             else if (Starts("Concatenating")) Paint(0, "Concatenating".Length, Yellow);
             else if (Starts("Checking ")) Paint(0, "Checking".Length, Yellow);
@@ -148,6 +160,9 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
 
         return result;
     }
+
+    private static readonly System.Text.RegularExpressions.Regex TrimmedSegment =
+        new(@"^Trimming segment \d+/\d+:  ""[^""]*"" (from) [^""]* (at) [^""]*$");
 
     private static readonly System.Text.RegularExpressions.Regex BookmarkSet =
         new(@"^(Bookmark \d+) (set) at (?:.*\(press again to (close)\)$)?");

@@ -51,8 +51,12 @@ public static class ConsoleRecolor
     private static readonly Regex OldTook =
         Rule(@"(?<=^Created .*"" in )(?:(\d+):)?(\d{1,2}):(\d{2})$");
 
-    /// <summary>A saved line's words, with an old time in today's style.</summary>
-    public static string TextFor(string text) => OldTook.Replace(text, m =>
+    /// <summary>The "@" a trimming line used to carry before its length.</summary>
+    private static readonly Regex OldTrimAt =
+        Rule(@"(?<=^Trimming segment \d+/\d+:  ""[^""]*"" from [^""]* )@(?= [^""]*$)");
+
+    /// <summary>A saved line's words as they are written today.</summary>
+    public static string TextFor(string text) => OldTook.Replace(OldTrimAt.Replace(text, "at"), m =>
         Models.Bookmark.FormatDuration(
             (m.Groups[1].Success ? int.Parse(m.Groups[1].Value) * 3600 : 0)
             + int.Parse(m.Groups[2].Value) * 60

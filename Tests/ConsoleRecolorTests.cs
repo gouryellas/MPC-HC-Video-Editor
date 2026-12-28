@@ -60,6 +60,18 @@ public class ConsoleRecolorTests
             ConsoleRecolor.TextFor($"Created \"a\" in the folder \"b\" in {old}"));
 
     [Fact]
+    public void Trimming_segments_say_at_and_colour_only_their_own_words()
+    {
+        var text = ConsoleRecolor.TextFor(
+            "Trimming segment 1/1:  \"from @ at.mp4\" from 0:01 - 0:05 @ 4s");
+        var line = new ConsoleLine(default, StatusLevel.Working, text);
+
+        Assert.Equal("Trimming segment 1/1:  \"from @ at.mp4\" from 0:01 - 0:05 at 4s", text);
+        Assert.Equal(new[] { "Trimming segment", "from", "at" },
+            line.Parts.Where(p => p.Brush == "ValueYellow").Select(p => p.Text));
+    }
+
+    [Fact]
     public void Created_lines_colour_the_words_and_not_the_names()
     {
         var line = new ConsoleLine(default, StatusLevel.Ok,
