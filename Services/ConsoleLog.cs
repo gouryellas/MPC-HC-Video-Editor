@@ -88,6 +88,17 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
                 Paint(set.Groups[2].Index, set.Groups[2].Length, Yellow);
                 if (set.Groups[3].Success) Paint(set.Groups[3].Index, set.Groups[3].Length, Red);
             }
+            else if (BookmarkClosed.Match(Text) is { Success: true } closed)
+            {
+                Paint(0, closed.Groups[1].Length, Blue);
+                Paint(closed.Groups[2].Index, closed.Groups[2].Length, Red);
+            }
+            // The same event as a drag on the timeline words it.
+            else if (ClosedBookmark.Match(Text) is { Success: true } dragged)
+            {
+                Paint(0, dragged.Groups[1].Length, Red);
+                Paint(dragged.Groups[2].Index, dragged.Groups[2].Length, Blue);
+            }
             else if (Starts("Created "))
             {
                 Paint(0, "Created".Length, Green);
@@ -111,6 +122,12 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
 
     private static readonly System.Text.RegularExpressions.Regex BookmarkSet =
         new(@"^(Bookmark \d+) (set) at (?:.*\(press again to (close)\)$)?");
+
+    private static readonly System.Text.RegularExpressions.Regex BookmarkClosed =
+        new(@"^(Bookmark \d+) (closed) \(");
+
+    private static readonly System.Text.RegularExpressions.Regex ClosedBookmark =
+        new(@"^(Closed) (bookmark \d+) \(");
 
     private static readonly System.Text.RegularExpressions.Regex BookmarkCount =
         new(@"\(\d+ bookmarks?(\(s\))?\)$");
