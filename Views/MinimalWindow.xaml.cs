@@ -483,7 +483,8 @@ public partial class MinimalWindow : Window
     /// <summary>Whether a screen point lands on the lock.</summary>
     /// <summary>Whether a screen point lands on either of the card's buttons.</summary>
     private bool OverButtons(IntPtr lParam) =>
-        Over(LockButton, lParam) || Over(UndoButton, lParam) || Over(RestoreButton, lParam);
+        Over(LockButton, lParam) || Over(UndoButton, lParam) || Over(RestoreButton, lParam)
+        || Over(CancelInsertButton, lParam);
 
     /// <summary>Whether a screen point lands on any of the card's buttons.</summary>
     /// <remarks>

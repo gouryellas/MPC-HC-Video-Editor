@@ -285,7 +285,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(ClockShown));
+    partial void OnIsBusyChanged(bool value)
+    {
+        if (value) CancelInsert();
+        OnPropertyChanged(nameof(ClockShown));
+    }
 
     /// <summary>Where it was last dropped, or null for never.</summary>
     public double? OverlayLeft => _settings.Current.OverlayLeft;
@@ -2998,6 +3002,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 b.PropertyChanged += Bookmark_PropertyChanged;
 
         if (e.Action != NotifyCollectionChangedAction.Remove) _inserted = null;
+        CancelInsert();
 
         // Reset() (i.e. Clear()) reports no OldItems, so a stale subscription
         // could survive. Re-subscribing is idempotent enough here because the
@@ -3097,6 +3102,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // to be redrawn from the new one.
         if (e.PropertyName is nameof(EditSession.VideoPath))
         {
+            CancelInsert();
             _thumbnails.Clear();
             RefreshClipPreview();
 
@@ -4368,45 +4374,18 @@ public partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        if (IsInserting)
+        {
+            MarkInsert();
+            return;
+        }
+
         // Read once: the list must not be consulted again between deciding and
         // acting, or the two could disagree.
         var open = OpenBookmark;
 
         if (open == null)
             BeginNewBookmark();
-        else
-            FinalizeBookmark(open);
-    }
-
-    /// <summary>
-    /// The pair last placed by <see cref="InsertBookmark"/>. It sits in the
-    /// middle of the list, so "the last bookmark" is this one and not the
-    /// bottom row. Forgotten as soon as anything else is added.
-    /// </summary>
-    private Bookmark? _inserted;
-
-    /// <summary>
-    /// Opens a pair in a gap between existing ones, moving the later ones down
-    /// a number. With a pair already open this closes it, as Set bookmark does.
-    /// </summary>
-    [RelayCommand(CanExecute = nameof(CanSetTimestamp))]
-    private void InsertBookmark()
-    {
-        if (IsBusy)
-        {
-            Warn("Another operation is running — wait for it to finish.");
-            return;
-        }
-        if (!_mpc.IsRunning)
-        {
-            Warn("Open a video in MPC-HC first.");
-            return;
-        }
-
-        var open = OpenBookmark;
-
-        if (open == null)
-            BeginNewBookmark(insert: true);
         else
             FinalizeBookmark(open);
     }
@@ -4467,7 +4446,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// Called by <see cref="SetTimestamp"/> when no incomplete bookmark
     /// is awaiting its closing timestamp.
     /// </summary>
-    private void BeginNewBookmark(bool insert = false)
+    private void BeginNewBookmark()
     {
         var (current, duration) = _mpc.GetPlaybackPosition();
 
@@ -4487,45 +4466,21 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // that cannot be closed where it stands is not a start, and leaving it
         // in the list as an incomplete row makes the user delete something they
         // never asked for.
-        // Inserting is the one way to go back, so it only has to stay out of
-        // the pairs already there.
-        var refusal = insert
-            ? CutContaining(timestamp) is { } inside
-                ? $"{Bookmark.FormatTime(timestamp)} is inside cut {inside.Index} " +
-                  $"({inside.StartDisplay} – {inside.EndDisplay})"
-                : null
-            : WhyCannotOpenAt(timestamp);
-
-        if (refusal != null)
+        if (WhyCannotOpenAt(timestamp) is { } refusal)
         {
-            var why = insert ? refusal + "." : refusal + ". Marks go forwards.";
-            Warn($"Not added — {why}");
+            Warn($"Not added — {refusal}. Marks go forwards.");
 
             // Says the time it refused and the time it wanted, because this is
             // read over a video and "invalid" would send the user to the main
             // window to work out which.
-            ShowRefusal("Bookmark not added", why);
+            ShowRefusal("Bookmark not added", refusal + ". Marks go forwards.");
             return;
         }
 
-        // Where it goes in time order; the end of the list unless inserting.
-        var position = Session.Bookmarks.Count;
-        if (insert)
-        {
-            var later = Session.Bookmarks.ToList().FindIndex(b => b.StartSeconds > timestamp);
-            if (later >= 0) position = later;
-        }
-
         // No end time is what makes it open — there is no separate flag to set.
-        var nextIndex = position + 1;
+        var nextIndex = Session.Bookmarks.Count + 1;
         var bookmark = new Bookmark { Index = nextIndex, StartSeconds = timestamp, EndSeconds = 0 };
-        Session.Bookmarks.Insert(position, bookmark);
-
-        if (insert)
-        {
-            Renumber();
-            _inserted = bookmark;
-        }
+        Session.Bookmarks.Add(bookmark);
 
         // Persist immediately rather than waiting for the closing timestamp.
         // This is what creates the CSV on the very first press, so the opening
@@ -5223,6 +5178,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// so the user can tell which mode is running.</param>
     private async Task PlayCutsAsync(List<Bookmark> cuts, string label)
     {
+        CancelInsert();
         if (IsBusy)
         {
             Warn("Another operation is running — wait for it to finish.");
@@ -5478,6 +5434,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanEditBookmarks))]
     private void EditBookmarks()
     {
+        CancelInsert();
         var csv = Session.CsvPath;
         if (string.IsNullOrEmpty(csv) || !File.Exists(csv))
         {
@@ -6990,6 +6947,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanEnterTimeManual))]
     private void EnterTimeManual()
     {
+        CancelInsert();
         // Seeded in the precise style rather than the reading shown elsewhere:
         // this value is about to be edited by hand, and "00:01:05" has a field
         // to put an hour in. "1:05" does not, and "37s" does not even look
@@ -7408,6 +7366,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </returns>
     private async Task<string?> QuickSaveClipAsync(Bookmark? bookmark)
     {
+        CancelInsert();
         if (bookmark == null)
         {
             Warn("No bookmark to save.");
@@ -10847,6 +10806,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SaveBookmarks()
     {
+        CancelInsert();
         if (string.IsNullOrEmpty(Session.CsvPath)) return;
 
         // Never bring an empty CSV into existence. ResetEverything saves on the
@@ -12857,6 +12817,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private void RecordChange(string description)
     {
+        CancelInsert();
         if (_suspendHistory) return;
 
         var now = DateTime.UtcNow;

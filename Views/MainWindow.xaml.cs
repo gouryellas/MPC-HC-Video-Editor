@@ -689,6 +689,12 @@ public partial class MainWindow : Window
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         if (IsBareAlt(e)) { e.Handled = true; return; }
+        if (e.Key == Key.Escape && _vm?.IsInserting == true)
+        {
+            _vm.CancelInsert();
+            e.Handled = true;
+            return;
+        }
         base.OnPreviewKeyDown(e);
     }
 

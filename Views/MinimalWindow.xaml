@@ -103,6 +103,16 @@
                            VerticalAlignment="Center" Margin="0,0,78,0"/>
             </DockPanel>
 
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8"
+                       Visibility="{Binding IsInserting, Converter={StaticResource MinimalBoolToVis}}">
+                <Button x:Name="CancelInsertButton" DockPanel.Dock="Right" Focusable="False"
+                        Content="Cancel" Padding="8,2" Margin="8,0,0,0" Cursor="Hand"
+                        VerticalAlignment="Top"
+                        Command="{Binding CancelInsertCommand}"/>
+                <TextBlock Text="{Binding InsertBanner}" TextWrapping="Wrap" FontSize="12"
+                           VerticalAlignment="Center" Foreground="{DynamicResource StatusWarn}"/>
+            </DockPanel>
+
             <!-- Docked to the bottom before the list is added, so the hint and
                  its rule keep their place and the list takes what is left. -->
             <!-- Names whichever way out applies to how the player is presented

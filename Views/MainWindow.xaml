@@ -2536,6 +2536,19 @@
              reports anyway. One line about what is happening is enough,
              and the console keeps the history. -->
 
+        <!-- Shown while Insert bookmark is waiting for its two presses. -->
+        <Border DockPanel.Dock="Top" Margin="10,10,10,0" Padding="10,6" CornerRadius="6"
+                Background="{DynamicResource PanelBackground}"
+                BorderBrush="{DynamicResource Accent}" BorderThickness="1"
+                Visibility="{Binding IsInserting, Converter={StaticResource BoolToVis}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Cancel" Padding="12,3"
+                        Command="{Binding CancelInsertCommand}"/>
+                <TextBlock Text="{Binding InsertBanner}" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextPrimary}"/>
+            </DockPanel>
+        </Border>
+
         <!-- Main -->
         <Grid Margin="10">
             <Grid.RowDefinitions>
