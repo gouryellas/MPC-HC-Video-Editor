@@ -53,6 +53,9 @@ public class FFmpegProgressEventArgs : EventArgs
 
 public class FFmpegService
 {
+    /// <summary>The progress message while a written file is checked.</summary>
+    public const string CheckingOutput = "Checking the output…";
+
     private readonly string _ffmpegPath;
     private readonly string _ffprobePath;
 
@@ -1389,7 +1392,7 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
 
             progress?.Report(new FFmpegProgressEventArgs
             {
-                Message = "Checking the output…",
+                Message = CheckingOutput,
                 Current = 100,
                 Total = 100
             });

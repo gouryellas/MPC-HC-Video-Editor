@@ -2363,6 +2363,9 @@
                                                     <DataTrigger Binding="{Binding Level}" Value="Deleted">
                                                         <Setter Property="Foreground" Value="{DynamicResource StatusError}"/>
                                                     </DataTrigger>
+                                                    <DataTrigger Binding="{Binding Level}" Value="Alert">
+                                                        <Setter Property="Foreground" Value="{DynamicResource StatusError}"/>
+                                                    </DataTrigger>
                                                     <DataTrigger Binding="{Binding Level}" Value="Failed">
                                                         <Setter Property="Foreground" Value="{DynamicResource ValueYellow}"/>
                                                     </DataTrigger>

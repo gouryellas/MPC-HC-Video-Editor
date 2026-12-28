@@ -134,7 +134,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // Plain unless the call site says how it went, with one of the
         // three below. Not the strip's flash level: that lasts a few
         // seconds and would colour whatever happened to be said next.
-        Console.Add(value);
+        // The exceptions are the joining of files and the check on the
+        // result, which arrive as ffmpeg's progress rather than from call
+        // sites of their own.
+        var yellow = value.StartsWith(FFmpegService.CheckingOutput, StringComparison.Ordinal)
+                  || value.StartsWith("Concatenating", StringComparison.Ordinal);
+
+        Console.Add(value, yellow
+            ? StatusLevel.Warning
+            : StatusLevel.Normal);
     }
 
     /// <summary>Says something finished or was saved: green in the log.</summary>
@@ -142,6 +150,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>Says something was deleted or removed: red in the log.</summary>
     private void Gone(string text) => Log(text, StatusLevel.Deleted);
+
+    /// <summary>For the few lines wanted in red that deleted nothing.</summary>
+    private void Alert(string text) => Log(text, StatusLevel.Alert);
 
     /// <summary>Says something needs attention: yellow in the log.</summary>
     private void Warn(string text) => Log(text, StatusLevel.Warning);
@@ -4031,7 +4042,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // clears the picture, so there is nothing to wait for.
         _ = RefreshWaveformAsync(string.Empty);
 
-        StatusText = "No video loaded";
+        Alert("No video loaded");
     }
 
     /// <summary>Whether the player was running on the previous tick.</summary>
@@ -4302,9 +4313,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         // Never report "<none>" as loaded — that placeholder belongs only to
         // the right panel's CURRENT VIDEO line.
-        Done(Session.HasVideo
-            ? $"Loaded: {Session.VideoFileName}  ({Session.Bookmarks.Count} {Bookmarks(Session.Bookmarks.Count)})"
-            : "No video loaded");
+        if (Session.HasVideo)
+            Done($"Loaded: {Session.VideoFileName}  ({Session.Bookmarks.Count} {Bookmarks(Session.Bookmarks.Count)})");
+        else
+            Alert("No video loaded");
     }
 
     /// <summary>
@@ -9182,7 +9194,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanAddCurrentToPlaylist))]
     private void AddCurrentToPlaylist()
     {
-        if (!Session.HasVideo) { Notify("No video loaded."); return; }
+        if (!Session.HasVideo) { Alert("No video loaded."); return; }
 
         if (ResolvePlaylistTarget() is not { } target) return;
 
@@ -10457,8 +10469,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         if (!Session.HasVideo)
         {
-            Notify("No video loaded.", "Add to playlist",
-                MessageBoxButton.OK, MessageBoxImage.Information);
+            Alert("No video loaded.");
             return;
         }
         if (!File.Exists(plsPath))
@@ -12267,7 +12278,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         }
         if (string.IsNullOrEmpty(Session.VideoPath))
         {
-            Warn("No video loaded.");
+            Alert("No video loaded.");
             return;
         }
 

@@ -39,5 +39,8 @@ public enum StatusLevel
     Warning,
 
     /// <summary>Something was deleted or removed. Red in the console.</summary>
-    Deleted
+    Deleted,
+
+    /// <summary>Red in the console, for a line that is not a deletion.</summary>
+    Alert
 }
