@@ -75,7 +75,7 @@ public partial class MainViewModel
             return;
         }
 
-        var gaps = InsertGaps();
+        var gaps = InsertGaps.For(Session.Bookmarks);
         if (!gaps.Any(g => g.Fits))
         {
             var why = gaps.Count == 0 ? "there are no bookmarks to insert between"
@@ -111,69 +111,6 @@ public partial class MainViewModel
             (_, _) => HoldInGap(), Application.Current.Dispatcher);
         _insertTimer.Start();
     }
-
-    /// <summary>
-    /// Everywhere a pair can go, in time order: before the first, between each
-    /// two, and inside each one. A pair inside another is kept as its own
-    /// bookmark and the outer one is left whole.
-    /// </summary>
-    private List<InsertGap> InsertGaps()
-    {
-        var pairs = Session.Bookmarks.Where(b => b.IsValid).OrderBy(b => b.StartSeconds).ToList();
-        var gaps = new List<InsertGap>();
-
-        for (var i = 0; i < pairs.Count; i++)
-        {
-            var pair = pairs[i];
-
-            // Pairs still open around this one hold it; the rest are behind it.
-            var earlier = pairs.Take(i).ToLookup(p => p.EndSeconds >= pair.EndSeconds);
-            var from = Math.Max(
-                earlier[true].Select(p => p.StartSeconds).DefaultIfEmpty(0).Max(),
-                earlier[false].Select(p => p.EndSeconds).DefaultIfEmpty(0).Max());
-
-            // Named by the numbers either side, which is what the new pair
-            // will sit between. Listed even with no room, as "too short".
-            gaps.Add(new InsertGap(
-                i == 0 ? "before " + pair.Index
-                       : $"between {pairs[i - 1].Index} and {pair.Index}",
-                from, pair.StartSeconds, from + 1));
-
-            gaps.Add(Inside(pair, pairs));
-        }
-
-        return gaps;
-    }
-
-    /// <summary>The inside of one pair, jumping to the first stretch of it still free.</summary>
-    private static InsertGap Inside(Bookmark outer, IReadOnlyList<Bookmark> pairs)
-    {
-        var held = pairs.Where(p => !ReferenceEquals(p, outer)
-                                    && p.StartSeconds >= outer.StartSeconds
-                                    && p.EndSeconds <= outer.EndSeconds);
-
-        var free = outer.StartSeconds;
-        foreach (var inner in held)
-        {
-            if (inner.StartSeconds - free >= 2) break;
-            free = Math.Max(free, inner.EndSeconds);
-        }
-
-        var jump = outer.EndSeconds - free >= 2 ? free + 1 : outer.EndSeconds;
-
-        return new InsertGap("inside " + outer.Index, outer.StartSeconds, outer.EndSeconds, jump);
-    }
-
-    /// <summary>
-    /// The pair already in the stretch that [start, end] would run into, if
-    /// any. One that holds the whole stretch is what is being inserted into.
-    /// </summary>
-    private Bookmark? InTheWay(InsertGap gap, double start, double end) =>
-        Session.Bookmarks.FirstOrDefault(b =>
-            b.IsValid
-            && !(b.StartSeconds <= gap.From && b.EndSeconds >= gap.To)
-            && (start == end ? start >= b.StartSeconds && start < b.EndSeconds
-                             : start < b.EndSeconds && b.StartSeconds < end));
 
     /// <summary>The list position of a pair starting at <paramref name="start"/>.</summary>
     private int InsertPosition(double start)
@@ -276,7 +213,7 @@ public partial class MainViewModel
                 return;
             }
 
-            if (InTheWay(gap, time, time) is { } held)
+            if (InsertGaps.InTheWay(Session.Bookmarks, gap, time, time) is { } held)
             {
                 Warn($"Not added — {Bookmark.FormatTime(time)} is inside bookmark {held.Index}.");
                 ShowRefusal("Bookmark not added", $"That is inside bookmark {held.Index}.");
@@ -303,7 +240,7 @@ public partial class MainViewModel
             return;
         }
 
-        if (InTheWay(gap, start, time) is { } clash)
+        if (InsertGaps.InTheWay(Session.Bookmarks, gap, start, time) is { } clash)
         {
             Warn($"Closing at {Bookmark.FormatTime(time)} would run over bookmark {clash.Index} — " +
                  $"bookmark {number} is still open");

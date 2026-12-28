@@ -13938,8 +13938,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var otherStart = other.StartSeconds;
             var otherEnd = other.IsValid ? other.EndSeconds : other.StartSeconds;
 
-            // An open pair inserted inside another may close within it.
-            if (ignore is not null && otherStart <= start && end <= otherEnd) continue;
+            // An open pair inserted inside another is not running over it.
+            if (ignore is not null && otherStart <= start && start < otherEnd) continue;
 
             if (start < otherEnd && otherStart < end) return other;
         }
