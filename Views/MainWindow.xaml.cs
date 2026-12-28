@@ -824,7 +824,7 @@ public partial class MainWindow : Window
         // The other end of the line the view model writes on startup. A log
         // kept between sessions otherwise runs one into the next with
         // nothing saying where the program was closed.
-        Services.ConsoleLog.Line("Closed", Models.StatusLevel.Ok);
+        Services.ConsoleLog.Line("Closed", Models.StatusLevel.Alert);
 
         base.OnClosing(e);
     }

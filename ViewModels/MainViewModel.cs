@@ -134,11 +134,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // Plain unless the call site says how it went, with one of the
         // three below. Not the strip's flash level: that lasts a few
         // seconds and would colour whatever happened to be said next.
-        // The exceptions are the joining of files and the check on the
-        // result, which arrive as ffmpeg's progress rather than from call
+        // The exceptions are trimming, the joining of files and the check on
+        // the result, which arrive as ffmpeg's progress rather than from call
         // sites of their own.
         var yellow = value.StartsWith(FFmpegService.CheckingOutput, StringComparison.Ordinal)
-                  || value.StartsWith("Concatenating", StringComparison.Ordinal);
+                  || value.StartsWith("Concatenating", StringComparison.Ordinal)
+                  || value.StartsWith("Trimming", StringComparison.Ordinal);
 
         Console.Add(value, yellow
             ? StatusLevel.Warning
@@ -2624,7 +2625,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // the setting it worried about is read inside the handler anyway, so
         // nothing needed re-pushing.
         // The line that opens each operation in the log.
-        Job.Started += action => Console.Add(action, StatusLevel.Title);
+        Job.Started += action => Console.Add(action,
+            action.StartsWith("Trimming", StringComparison.Ordinal) ? StatusLevel.Warning : StatusLevel.Title);
 
         Job.Finished += PlayCompletionSound;
 
