@@ -16,7 +16,7 @@ public class ConsoleRecolorTests
     [InlineData("Waveform loaded", StatusLevel.Pink, StatusLevel.Normal)]
     [InlineData("Loading thumbnails\u2026", StatusLevel.Title, StatusLevel.Normal)]
     [InlineData("Loading waveform\u2026", StatusLevel.Warning, StatusLevel.Normal)]
-    [InlineData("Trimming segment 1/1", StatusLevel.Working, StatusLevel.Warning)]
+    [InlineData("Trimming segment 1/1", StatusLevel.Working, StatusLevel.Normal)]
     [InlineData("Deleted duplicate  C:\\a.mp4", StatusLevel.Ok, StatusLevel.Deleted)]
     [InlineData("Could not launch MPC-HC.", StatusLevel.Normal, StatusLevel.Warning)]
     [InlineData("Converted 3 image(s) to PNG", StatusLevel.Normal, StatusLevel.Ok)]
