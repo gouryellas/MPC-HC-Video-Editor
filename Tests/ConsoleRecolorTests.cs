@@ -35,7 +35,7 @@ public class ConsoleRecolorTests
         var paired = new ConsoleLine(default, StatusLevel.Ok, "Paired \"a\" with \"b\" (2 bookmark(s))");
 
         Assert.Equal("(1 bookmark)", loaded.Parts[^1].Text);
-        Assert.Equal(2, loaded.Parts.Count(p => p.Brush is not null));
+        Assert.Equal(2, loaded.Parts.Count(p => p.Brush is not null && p.Brush != "ConsoleLogText"));
         Assert.Equal("(2 bookmark(s))", paired.Parts[^1].Text);
         Assert.Equal(StatusLevel.Ok, paired.ShownLevel);
     }
@@ -47,7 +47,7 @@ public class ConsoleRecolorTests
             "Bookmark 12 set at 0:01:00  (press again to close)");
 
         Assert.Equal(new[] { "Bookmark 12", "set", "close" },
-            line.Parts.Where(p => p.Brush is not null).Select(p => p.Text));
+            line.Parts.Where(p => p.Brush is not null && p.Brush != "ConsoleLogText").Select(p => p.Text));
         Assert.Equal(StatusLevel.Normal, line.ShownLevel);
     }
 
@@ -66,9 +66,25 @@ public class ConsoleRecolorTests
             "Created \"Created in the folder.mp4\" in the folder \"C:\\in the folder\" in 0:05");
 
         Assert.Equal(new[] { "Created", "in the folder", "in" },
-            line.Parts.Where(p => p.Brush is not null).Select(p => p.Text));
+            line.Parts.Where(p => p.Brush is not null && p.Brush != "ConsoleLogText").Select(p => p.Text));
         Assert.Equal(line.Text, string.Concat(line.Parts.Select(p => p.Text)));
-        Assert.Equal(" \"C:\\in the folder\" in 0:05", line.Parts[^1].Text);
+        Assert.Equal(" 0:05", line.Parts[^1].Text);
         Assert.Equal(StatusLevel.Normal, line.ShownLevel);
+    }
+
+    [Theory]
+    [InlineData("Moved (2) file(s), \"a.mp4\" and \"b.mp4\" to the recycling bin from \"C:\\v\"", "\"a.mp4\"|\"b.mp4\"|\"C:\\v\"")]
+    [InlineData("Deleted duplicate  C:\\v\\a b.mp4", "C:\\v\\a b.mp4")]
+    [InlineData("Added a.mp4 → list.pls", "a.mp4|list.pls")]
+    [InlineData("Opened a - b.mp4", "a - b.mp4")]
+    [InlineData("Compressing a.mp4…", "a.mp4")]
+    [InlineData("Deleted bookmark 3", "")]
+    public void Names_are_white(string text, string names)
+    {
+        var line = new ConsoleLine(default, StatusLevel.Deleted, text);
+
+        Assert.Equal(names,
+            string.Join("|", line.Parts.Where(p => p.Brush == "ConsoleLogText").Select(p => p.Text)));
+        Assert.Equal(text, string.Concat(line.Parts.Select(p => p.Text)));
     }
 }

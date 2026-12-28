@@ -39,7 +39,8 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
     };
 
     private const string Pink = "ConsolePink", Green = "StatusOk", Yellow = "ValueYellow",
-                         Blue = "ConsoleBlue", Red = "StatusError";
+                         Blue = "ConsoleBlue", Red = "StatusError",
+                         Name = "ConsoleLogText";
 
     private const string InTheFolder = "in the folder";
 
@@ -121,8 +122,31 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
                 Paint(count.Index, count.Length, Blue);
 
             if (done < Text.Length) parts.Add((Text[done..], null));
-            return parts;
+            return WhitenNames(parts);
         }
+    }
+
+    /// <summary>Cuts the pieces again around names, which are white.</summary>
+    private List<(string, string?)> WhitenNames(List<(string Text, string? Brush)> parts)
+    {
+        var name = ConsoleNames.In(Text);
+        var result = new List<(string, string?)>();
+        var at = 0;
+
+        foreach (var (text, brush) in parts)
+        {
+            var start = 0;
+            for (var i = 1; i <= text.Length; i++)
+            {
+                if (i < text.Length && name[at + i] == name[at + start]) continue;
+                result.Add((text[start..i], name[at + start] ? Name : brush));
+                start = i;
+            }
+
+            at += text.Length;
+        }
+
+        return result;
     }
 
     private static readonly System.Text.RegularExpressions.Regex BookmarkSet =
@@ -139,7 +163,7 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
 
     /// <summary>Whether coloured words make the rest of the line plain.</summary>
     /// <remarks>Not for a bookmark count, which leaves the line as it was.</remarks>
-    public bool PlainAroundWords => Parts.Any(p => p.Brush is not null && p.Brush != Blue);
+    public bool PlainAroundWords => Parts.Any(p => p.Brush is not null && p.Brush != Blue && p.Brush != Name);
 
     /// <summary>The level the line as a whole is painted at.</summary>
     /// <remarks>Plain around coloured words, whatever it was written as.</remarks>
