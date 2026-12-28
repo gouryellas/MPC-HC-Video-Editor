@@ -34,12 +34,12 @@ public static class ConsoleRecolor
         @"Open a video|MPC-HC (is not|could not)|Another operation|Playlist file not found|" +
         @"(Dropped )?[Ff]ile not found|File is gone|That |Those |Finished with |Tick |Invalid |Unknown |" +
         @"Overlay was off|Quick save folder unavailable|Closing at|Playback stopped — left|" +
-        @"Seek failed|Name cannot|Chapter lists need|Undid the bookmark but|Deleted the bookmarks but|" +
+        @"Seek failed|Insert bookmark canceled|Name cannot|Chapter lists need|Undid the bookmark but|Deleted the bookmarks but|" +
         @"Thumbnails loaded, except|None of |The (waveform|frame) could not)" +
-        @"| failed($| —|:)|could not (be|delete)|is not connected|are on a drive| is empty — nothing");
+        @"| failed($| —|:)|could not (be|delete)|is not connected|are on a drive| is empty — nothing|cancell?ed(\.$|$| —)");
 
     private static readonly Regex Completion = Rule(
-        @"^(Created |Converted |Resized |Rotated |Sorted |Organized |Merged |Split (into|at) |Wrote |" +
+        @"^(Changed |Created |Converted |Resized |Rotated |Sorted |Organized |Merged |Split (into|at) |Wrote |" +
         @"Cropped to .* wrote |Exported |Imported |Saved |Renamed |Paired |Loaded|Thumbnails loaded$|" +
         @"Added |Reloaded |Relocated |Found |Finished playing|Compressed |Watermarked |Stripped |" +
         @"Audio (removal|extraction) finished|Read \d|Opened (\d|bookmark)|Tag (added|renamed)|" +
@@ -51,9 +51,9 @@ public static class ConsoleRecolor
     private static readonly Regex OldTook =
         Rule(@"(?<=^Created .*"" in )(?:(\d+):)?(\d{1,2}):(\d{2})$");
 
-    /// <summary>The "@" a trimming line used to carry before its length.</summary>
+    /// <summary>The "@" a segment or file line used to carry before its length.</summary>
     private static readonly Regex OldTrimAt =
-        Rule(@"(?<=^Trimming segment \d+/\d+:  ""[^""]*"" from [^""]* )@(?= [^""]*$)");
+        Rule(@"(?<=^\w+ (?:segment|file) \d+/\d+:  ""[^""]*""[^""]* )@(?= [^""]*$)");
 
     /// <summary>A saved line's words as they are written today.</summary>
     public static string TextFor(string text) => OldTook.Replace(OldTrimAt.Replace(text, "at"), m =>
@@ -62,12 +62,12 @@ public static class ConsoleRecolor
             + int.Parse(m.Groups[2].Value) * 60
             + int.Parse(m.Groups[3].Value)));
 
+    /// <summary>Whether the words report an error or a warning.</summary>
+    public static bool IsProblem(string text) => Problem.IsMatch(text);
+
     /// <summary>The level a saved line is shown at.</summary>
     public static StatusLevel LevelFor(string text, StatusLevel saved)
     {
-        // White apart from single words: see ConsoleLine.PinkPart and after.
-        if (new ConsoleLine(default, saved, text).PlainAroundWords) return StatusLevel.Normal;
-
         if (Blue.IsMatch(text)) return StatusLevel.Blue;
         if (Yellow.IsMatch(text)) return StatusLevel.Warning;
         if (Red.IsMatch(text)) return StatusLevel.Alert;

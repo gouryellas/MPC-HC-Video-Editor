@@ -38,151 +38,15 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
         _ => "   "
     };
 
-    private const string Pink = "ConsolePink", Green = "StatusOk", Yellow = "ValueYellow",
-                         Blue = "ConsoleBlue", Red = "StatusError",
-                         Name = "ConsoleLogText";
-
-    private const string InTheFolder = "in the folder";
-
     /// <summary>
     /// The line cut where its colour changes: each piece with the theme
     /// resource it is painted, or null for the line's own colour.
     /// </summary>
-    /// <remarks>
-    /// Words are found by where they stand, never by searching the whole
-    /// line, so a file or folder named "Created" or "in the folder" is left
-    /// alone.
-    /// </remarks>
-    public IReadOnlyList<(string Text, string? Brush)> Parts
-    {
-        get
-        {
-            var parts = new List<(string, string?)>();
-            var done = 0;
-
-            void Paint(int at, int length, string brush)
-            {
-                if (at > done) parts.Add((Text[done..at], null));
-                parts.Add((Text.Substring(at, length), brush));
-                done = at + length;
-            }
-
-            bool Starts(string with) => Text.StartsWith(with, StringComparison.Ordinal);
-
-            if (Text == "Waveform loaded")
-            {
-                Paint(0, "Waveform".Length, Pink);
-                Paint("Waveform ".Length, "loaded".Length, Green);
-            }
-            else if (Starts("Loaded:")) Paint(0, "Loaded:".Length, Green);
-            else if (Starts("Loading "))
-            {
-                Paint(0, "Loading".Length, Yellow);
-                if (Starts("Loading waveform")) Paint("Loading ".Length, "waveform".Length, Pink);
-            }
-            else if (Starts("Trimming segment"))
-            {
-                Paint(0, "Trimming segment".Length, Yellow);
-
-                // Placed by what follows the quoted name, so the same words
-                // inside a name are never picked up.
-                if (TrimmedSegment.Match(Text) is { Success: true } trim)
-                {
-                    Paint(trim.Groups[1].Index, trim.Groups[1].Length, Yellow);
-                    Paint(trim.Groups[2].Index, trim.Groups[2].Length, Yellow);
-                }
-            }
-            else if (Starts("Trimming")) Paint(0, "Trimming".Length, Yellow);
-            else if (Starts("Concatenating")) Paint(0, "Concatenating".Length, Yellow);
-            else if (Starts("Checking ")) Paint(0, "Checking".Length, Yellow);
-            else if (BookmarkSet.Match(Text) is { Success: true } set)
-            {
-                Paint(0, set.Groups[1].Length, Blue);
-                Paint(set.Groups[2].Index, set.Groups[2].Length, Yellow);
-                if (set.Groups[3].Success) Paint(set.Groups[3].Index, set.Groups[3].Length, Red);
-            }
-            else if (BookmarkClosed.Match(Text) is { Success: true } closed)
-            {
-                Paint(0, closed.Groups[1].Length, Blue);
-                Paint(closed.Groups[2].Index, closed.Groups[2].Length, Red);
-            }
-            // The same event as a drag on the timeline words it.
-            else if (ClosedBookmark.Match(Text) is { Success: true } dragged)
-            {
-                Paint(0, dragged.Groups[1].Length, Red);
-                Paint(dragged.Groups[2].Index, dragged.Groups[2].Length, Blue);
-            }
-            else if (Starts("Created "))
-            {
-                Paint(0, "Created".Length, Green);
-
-                // The last one, and only with its quote: a path cannot hold a
-                // quote, so nothing inside a name can look like this.
-                var folder = Text.LastIndexOf(InTheFolder + " \"", StringComparison.Ordinal);
-                if (folder >= done) Paint(folder, InTheFolder.Length, Green);
-
-                // And the "in" before the time, which follows the folder's
-                // closing quote.
-                var took = Text.LastIndexOf("\" in ", StringComparison.Ordinal);
-                if (folder >= 0 && took >= done) Paint(took + 2, "in".Length, Green);
-            }
-
-            // The bookmark count, only where one is written: at the end of
-            // these two lines. A name that reads the same is further in.
-            if ((Starts("Loaded: ") || Starts("Paired ")) && BookmarkCount.Match(Text) is { Success: true } count
-                && count.Index >= done)
-                Paint(count.Index, count.Length, Blue);
-
-            if (done < Text.Length) parts.Add((Text[done..], null));
-            return WhitenNames(parts);
-        }
-    }
-
-    /// <summary>Cuts the pieces again around names, which are white.</summary>
-    private List<(string, string?)> WhitenNames(List<(string Text, string? Brush)> parts)
-    {
-        var name = ConsoleNames.In(Text);
-        var result = new List<(string, string?)>();
-        var at = 0;
-
-        foreach (var (text, brush) in parts)
-        {
-            var start = 0;
-            for (var i = 1; i <= text.Length; i++)
-            {
-                if (i < text.Length && name[at + i] == name[at + start]) continue;
-                result.Add((text[start..i], name[at + start] ? Name : brush));
-                start = i;
-            }
-
-            at += text.Length;
-        }
-
-        return result;
-    }
-
-    private static readonly System.Text.RegularExpressions.Regex TrimmedSegment =
-        new(@"^Trimming segment \d+/\d+:  ""[^""]*"" (from) [^""]* (at) [^""]*$");
-
-    private static readonly System.Text.RegularExpressions.Regex BookmarkSet =
-        new(@"^(Bookmark \d+) (set) at (?:.*\(press again to (close)\)$)?");
-
-    private static readonly System.Text.RegularExpressions.Regex BookmarkClosed =
-        new(@"^(Bookmark \d+) (closed) \(");
-
-    private static readonly System.Text.RegularExpressions.Regex ClosedBookmark =
-        new(@"^(Closed) (bookmark \d+) \(");
-
-    private static readonly System.Text.RegularExpressions.Regex BookmarkCount =
-        new(@"\(\d+ bookmarks?(\(s\))?\)$");
-
-    /// <summary>Whether coloured words make the rest of the line plain.</summary>
-    /// <remarks>Not for a bookmark count, which leaves the line as it was.</remarks>
-    public bool PlainAroundWords => Parts.Any(p => p.Brush is not null && p.Brush != Blue && p.Brush != Name);
+    public IReadOnlyList<(string Text, string? Brush)> Parts => ConsoleColors.Parts(Text, Level);
 
     /// <summary>The level the line as a whole is painted at.</summary>
     /// <remarks>Plain around coloured words, whatever it was written as.</remarks>
-    public StatusLevel ShownLevel => PlainAroundWords ? StatusLevel.Normal : Level;
+    public StatusLevel ShownLevel => ConsoleColors.LineLevel(Text, Level);
 
     /// <summary>The whole line, for copying out.</summary>
     public override string ToString() => $"{When}  {Mark}  {Text}";

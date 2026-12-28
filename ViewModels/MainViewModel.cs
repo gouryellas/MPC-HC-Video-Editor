@@ -7401,7 +7401,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 i++; ProgressPercent = (double)i / toSplit.Count * 100;
                 MarkStep(b);
                 StatusText = $"Splitting segment {i}/{toSplit.Count}:  \"{sourceName}\" " +
-                             $"from {b.StartDisplay} - {b.EndDisplay} @ {b.EffectiveDurationDisplay}";
+                             $"from {b.StartDisplay} - {b.EndDisplay} at {b.EffectiveDurationDisplay}";
                 _batchRemaining = toSplit.Count - i + 1;
                 // i - 1, matching the percentage on the next line: i has
                 // already been bumped for the cut about to run, and the counter

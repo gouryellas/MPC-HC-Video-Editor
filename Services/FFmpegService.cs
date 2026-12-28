@@ -1270,7 +1270,7 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
                     // nothing once anything else has scrolled past it.
                     Message = $"{verb} segment {i + 1}/{total}",
                     Detail = $"\"{sourceName}\" from {b.StartDisplay} - {b.EndDisplay} " +
-                             $"{(verb == "Trimming" ? "at" : "@")} {b.EffectiveDurationDisplay}",
+                             $"at {b.EffectiveDurationDisplay}",
                     Current = (int)(i / (double)total * segmentShare),
                     Total = 100,
                     ItemIndex = i
@@ -2267,7 +2267,7 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
                 progress?.Report(new FFmpegProgressEventArgs
                 {
                     Message = $"Merging file {i + 1}/{files.Count}",
-                    Detail = $"\"{Path.GetFileName(files[i])}\" @ " +
+                    Detail = $"\"{Path.GetFileName(files[i])}\" at " +
                              Models.Bookmark.FormatDuration(await GetDurationAsync(files[i])),
                     Current = i,
                     Total = files.Count + 1,

@@ -216,6 +216,9 @@ public sealed record ThemePalette(
     /// <summary>The console's blue. <c>LinkBlue</c> is not blue in every theme.</summary>
     public string ConsoleBlue => IsLight ? "#1F5FB0" : "#6CA8F0";
 
+    /// <summary>The console's orange, redder than its warning yellow.</summary>
+    public string ConsoleOrange => IsLight ? "#B4530A" : "#FF9138";
+
     /// <summary>Text written straight onto <see cref="Accent"/>.</summary>
     /// <remarks>
     /// Not <see cref="OnAccent"/>, which is near-white in every theme because

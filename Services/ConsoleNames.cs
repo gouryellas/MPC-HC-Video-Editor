@@ -50,6 +50,7 @@ public static class ConsoleNames
         @"^Quick save set to (?<n>.+)$",
         @"^(?:Converting|Compressing|Watermarking|Cleaning) (?!file |image |\d)(?<n>.*?)…$",
         @"^Extracting: (?<n>.+)$",
+        @"^(?:Naming tag|Tag added|Tag renamed to|Removed tag|Tag on|Tag off): (?<n>.+)$",
         @"removed from History: (?<n>.+)$",
         @"^(?<n>.+?): (?=every entry|none of the|nothing confirmed|\d+ (?:entry|entries) are)",
         @"^(?<n>.+?) is (?:empty — nothing|not connected)",
