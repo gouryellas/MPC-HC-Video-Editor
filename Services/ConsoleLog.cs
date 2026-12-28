@@ -214,7 +214,8 @@ public sealed class ConsoleLog
     /// </remarks>
     public void Restore(IEnumerable<ConsoleLine> lines)
     {
-        foreach (var line in lines) Lines.Add(line);
+        foreach (var line in lines)
+            Lines.Add(line with { Level = ConsoleRecolor.LevelFor(line.Text, line.Level) });
 
         Trim();
         Added?.Invoke();

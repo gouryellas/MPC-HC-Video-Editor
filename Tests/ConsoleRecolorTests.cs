@@ -1,0 +1,24 @@
+using MpcHcVideoEditor.Models;
+using MpcHcVideoEditor.Services;
+using Xunit;
+
+namespace MpcHcVideoEditor.Tests;
+
+public class ConsoleRecolorTests
+{
+    [Theory]
+    [InlineData("Settings changed: theme", StatusLevel.Ok, StatusLevel.Warning)]
+    [InlineData("No video loaded", StatusLevel.Ok, StatusLevel.Alert)]
+    [InlineData("Closed", StatusLevel.Ok, StatusLevel.Alert)]
+    [InlineData("Bookmark 3 set at 0:01:00  (press again to close)", StatusLevel.Normal, StatusLevel.Blue)]
+    [InlineData("Closed bookmark 3 (0:05)", StatusLevel.Ok, StatusLevel.Blue)]
+    [InlineData("Waveform loaded", StatusLevel.Ok, StatusLevel.Pink)]
+    [InlineData("Trimming segment 1/1", StatusLevel.Working, StatusLevel.Warning)]
+    [InlineData("Deleted duplicate  C:\\a.mp4", StatusLevel.Ok, StatusLevel.Deleted)]
+    [InlineData("Could not launch MPC-HC.", StatusLevel.Normal, StatusLevel.Warning)]
+    [InlineData("Converted 3 image(s) to PNG", StatusLevel.Normal, StatusLevel.Ok)]
+    [InlineData("Seeked to 1:04", StatusLevel.Normal, StatusLevel.Normal)]
+    [InlineData("Merge failed — no space", StatusLevel.Failed, StatusLevel.Warning)]
+    public void Saved_lines_take_todays_colour(string text, StatusLevel saved, StatusLevel shown) =>
+        Assert.Equal(shown, ConsoleRecolor.LevelFor(text, saved));
+}
