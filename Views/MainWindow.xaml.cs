@@ -1175,17 +1175,21 @@ public partial class MainWindow : Window
                        _vm.BackgroundImageBlur, _vm.BackgroundImageTint);
         ApplyBookmarkTextColor(_vm.BookmarkTextColor);
 
-        // The log is read from the bottom: a line arriving off-screen is a
-        // line nobody sees. Only when the view is already at the end, so
-        // scrolling back through a run is not yanked forward by the next
-        // thing that happens.
-        _vm.Console.Added += () => Dispatcher.BeginInvoke(() =>
+        // The console always shows its newest line: as one is added, once
+        // for the lines restored before this was listening, and after
+        // anything that redraws or resizes it. Scrolling only, so keyboard
+        // focus stays where it was.
+        _vm.Console.Added += ScrollConsoleToEnd;
+        _vm.PropertyChanged += (_, e) =>
         {
-            if (ConsoleScroll is null) return;
-
-            if (ConsoleScroll.VerticalOffset >= ConsoleScroll.ScrollableHeight - 4)
-                ConsoleScroll.ScrollToEnd();
-        });
+            if (e.PropertyName == nameof(MainViewModel.ColorizeConsoleLog)) ScrollConsoleToEnd();
+        };
+        ConsoleScroll.ScrollChanged += (_, e) =>
+        {
+            // A change of size, not a scroll somebody made by hand.
+            if (e.ExtentHeightChange != 0 || e.ViewportHeightChange != 0) ConsoleScroll.ScrollToEnd();
+        };
+        ScrollConsoleToEnd();
 
         _vm.MinimalViewRequested += SetMinimalView;
         _vm.KeybindingsChanged += ApplyKeybindings;
@@ -3131,6 +3135,14 @@ public partial class MainWindow : Window
 
     /// <summary>How far the pointer has travelled since the drag began.</summary>
     private double _consoleTravelled;
+
+    /// <summary>Puts the newest console line in view.</summary>
+    /// <remarks>
+    /// Posted behind layout, so the line just added has its height.
+    /// </remarks>
+    private void ScrollConsoleToEnd() => Dispatcher.BeginInvoke(
+        System.Windows.Threading.DispatcherPriority.Background,
+        () => ConsoleScroll?.ScrollToEnd());
 
     private void ConsoleGrip_DragStarted(object sender, DragStartedEventArgs e)
     {
