@@ -3960,7 +3960,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // audio at the same time roughly doubled how long they took.
             await _thumbnails.WaitUntilIdleAsync(token);
 
-            Warn("Loading waveform\u2026");
+            StatusText = "Loading waveform\u2026";
 
             var png = await _ffmpeg.RenderWaveformAsync(
                 path, SeekbarAppearance.ResolveWaveformColor(_settings.Current), ct: token);

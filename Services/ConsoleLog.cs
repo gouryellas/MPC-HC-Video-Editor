@@ -39,8 +39,8 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
     };
 
     // The few lines with words of their own colours: each is drawn as
-    // PinkPart, GreenPart, YellowPart and Rest, in that order, and most of
-    // those are empty on any one line. Rest takes the line's colour.
+    // PinkPart, GreenPart, YellowPart, SecondPinkPart and Rest, in that
+    // order, and most of those are empty on any one line. Rest takes the line's colour.
 
     public string PinkPart => Text == WaveformLoaded ? "Waveform " : string.Empty;
 
@@ -48,11 +48,16 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
         : Text.StartsWith("Loaded:", StringComparison.Ordinal) ? "Loaded:"
         : string.Empty;
 
-    /// <remarks>Not for the waveform, whose loading line is all yellow.</remarks>
-    public string YellowPart => Text.StartsWith("Loading ", StringComparison.Ordinal)
-        && !Text.StartsWith("Loading waveform", StringComparison.Ordinal) ? "Loading" : string.Empty;
+    public string YellowPart => !Text.StartsWith("Loading ", StringComparison.Ordinal) ? string.Empty
+        : SecondPinkAt ? "Loading " : "Loading";
 
-    public string Rest => Text[(PinkPart.Length + GreenPart.Length + YellowPart.Length)..];
+    /// <summary>A pink word that comes after the yellow one.</summary>
+    public string SecondPinkPart => SecondPinkAt ? "waveform" : string.Empty;
+
+    private bool SecondPinkAt => Text.StartsWith("Loading waveform", StringComparison.Ordinal);
+
+    public string Rest => Text[(PinkPart.Length + GreenPart.Length + YellowPart.Length
+                                + SecondPinkPart.Length)..];
 
     /// <summary>Whether any word of the line has a colour of its own.</summary>
     public bool HasColoredWords => Rest.Length < Text.Length;
