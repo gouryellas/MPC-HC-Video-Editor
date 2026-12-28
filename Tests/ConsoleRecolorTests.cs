@@ -10,7 +10,7 @@ public class ConsoleRecolorTests
     [InlineData("Settings changed: theme", StatusLevel.Ok, StatusLevel.Warning)]
     [InlineData("No video loaded", StatusLevel.Ok, StatusLevel.Alert)]
     [InlineData("Closed", StatusLevel.Ok, StatusLevel.Alert)]
-    [InlineData("Bookmark 3 set at 0:01:00  (press again to close)", StatusLevel.Normal, StatusLevel.Blue)]
+    [InlineData("Bookmark 3 set at 0:01:00  (press again to close)", StatusLevel.Blue, StatusLevel.Normal)]
     [InlineData("Closed bookmark 3 (0:05)", StatusLevel.Ok, StatusLevel.Blue)]
     [InlineData("Loaded: a.mp4  (2 bookmarks)", StatusLevel.Ok, StatusLevel.Normal)]
     [InlineData("Concatenating segments\u2026", StatusLevel.Warning, StatusLevel.Normal)]
@@ -37,6 +37,17 @@ public class ConsoleRecolorTests
         Assert.Equal(2, loaded.Parts.Count(p => p.Brush is not null));
         Assert.Equal("(2 bookmark(s))", paired.Parts[^1].Text);
         Assert.Equal(StatusLevel.Ok, paired.ShownLevel);
+    }
+
+    [Fact]
+    public void Bookmark_set_lines_colour_three_parts()
+    {
+        var line = new ConsoleLine(default, StatusLevel.Blue,
+            "Bookmark 12 set at 0:01:00  (press again to close)");
+
+        Assert.Equal(new[] { "Bookmark 12", "set", "close" },
+            line.Parts.Where(p => p.Brush is not null).Select(p => p.Text));
+        Assert.Equal(StatusLevel.Normal, line.ShownLevel);
     }
 
     [Fact]

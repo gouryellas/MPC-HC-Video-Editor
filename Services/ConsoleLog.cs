@@ -39,7 +39,7 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
     };
 
     private const string Pink = "ConsolePink", Green = "StatusOk", Yellow = "ValueYellow",
-                         Blue = "ConsoleBlue";
+                         Blue = "ConsoleBlue", Red = "StatusError";
 
     private const string InTheFolder = "in the folder";
 
@@ -82,6 +82,12 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
             else if (Starts("Trimming")) Paint(0, "Trimming".Length, Yellow);
             else if (Starts("Concatenating")) Paint(0, "Concatenating".Length, Yellow);
             else if (Starts("Checking ")) Paint(0, "Checking".Length, Yellow);
+            else if (BookmarkSet.Match(Text) is { Success: true } set)
+            {
+                Paint(0, set.Groups[1].Length, Blue);
+                Paint(set.Groups[2].Index, set.Groups[2].Length, Yellow);
+                if (set.Groups[3].Success) Paint(set.Groups[3].Index, set.Groups[3].Length, Red);
+            }
             else if (Starts("Created "))
             {
                 Paint(0, "Created".Length, Green);
@@ -102,6 +108,9 @@ public sealed record ConsoleLine(DateTime At, StatusLevel Level, string Text)
             return parts;
         }
     }
+
+    private static readonly System.Text.RegularExpressions.Regex BookmarkSet =
+        new(@"^(Bookmark \d+) (set) at (?:.*\(press again to (close)\)$)?");
 
     private static readonly System.Text.RegularExpressions.Regex BookmarkCount =
         new(@"\(\d+ bookmarks?(\(s\))?\)$");
