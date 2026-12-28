@@ -77,6 +77,16 @@ public class InsertGapsTests
     }
 
     [Fact]
+    public void Only_pairs_the_new_one_starts_inside_are_cut_short()
+    {
+        var pairs = Pairs((1, 100), (150, 200));
+
+        Assert.Equal(new[] { pairs[0] }, InsertGaps.Covering(pairs, 40));
+        Assert.Empty(InsertGaps.Covering(pairs, 100));
+        Assert.Empty(InsertGaps.Covering(pairs, 120));
+    }
+
+    [Fact]
     public void A_pair_already_inside_is_in_the_way()
     {
         var pairs = Nested();

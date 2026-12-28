@@ -12,6 +12,7 @@ namespace MpcHcVideoEditor.ViewModels;
 /// <summary>
 /// Insert bookmark: pick a gap between pairs, or the inside of one, then mark
 /// the new pair there with the usual hotkey while the player is held in it.
+/// A pair the new one starts inside ends where the new one begins.
 /// </summary>
 /// <remarks>
 /// The half-made pair is kept here rather than in the list, so canceling has
@@ -220,6 +221,14 @@ public partial class MainViewModel
                 return;
             }
 
+            // A pair the new one lands in will end here, so it needs a second.
+            if (InsertGaps.Covering(Session.Bookmarks, time).FirstOrDefault(b => time < b.StartSeconds + 1) is { } tight)
+            {
+                Warn($"Not added — too close to the start of bookmark {tight.Index}.");
+                ShowRefusal("Bookmark not added", "Start later.");
+                return;
+            }
+
             _insertStart = time;
             var next = InsertPosition(time) + 1;
             InsertBanner = $"Inserting {gap.Where} — start {Bookmark.FormatTime(time)}";
@@ -250,6 +259,14 @@ public partial class MainViewModel
 
         // Ended before the list is touched: a change to it cancels an insert.
         EndInsert();
+
+        // A pair inserted into ends where the new one starts. Both changes
+        // are one step to undo.
+        foreach (var outer in InsertGaps.Covering(Session.Bookmarks, start))
+        {
+            outer.EndSeconds = start;
+            Log($"Bookmark {outer.Index} now ends at {Bookmark.FormatTime(start)}", StatusLevel.Blue);
+        }
 
         var bookmark = new Bookmark { Index = number, StartSeconds = start, EndSeconds = time };
         Session.Bookmarks.Insert(number - 1, bookmark);

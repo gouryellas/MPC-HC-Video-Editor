@@ -54,6 +54,13 @@ public static class InsertGaps
             && (start == end ? start >= b.StartSeconds && start < b.EndSeconds
                              : start < b.EndSeconds && b.StartSeconds < end));
 
+    /// <summary>
+    /// The pairs a new one starting at <paramref name="start"/> lands inside.
+    /// Each of them is to end there instead.
+    /// </summary>
+    public static List<Bookmark> Covering(IEnumerable<Bookmark> bookmarks, double start) =>
+        bookmarks.Where(b => b.IsValid && b.StartSeconds <= start && start < b.EndSeconds).ToList();
+
     private static InsertGap Row(string where, double from, double to) => new(where, from, to, from + 1);
 
     /// <summary>The inside of one pair, jumping to the first stretch of it still free.</summary>

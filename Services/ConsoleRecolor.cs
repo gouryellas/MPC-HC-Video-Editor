@@ -17,7 +17,7 @@ public static class ConsoleRecolor
     private static Regex Rule(string pattern) => new(pattern, RegexOptions.Compiled);
 
     private static readonly Regex Blue =
-        Rule(@"^(Bookmark \d+ (set at|closed)\b|Closed bookmark \d)");
+        Rule(@"^(Bookmark \d+ (set at|closed|now ends)\b|Closed bookmark \d)");
 
     private static readonly Regex Yellow =
         Rule(@"^(Settings changed|Checking the output|Concatenating|Trimming|Loading waveform)");
