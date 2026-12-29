@@ -127,7 +127,7 @@
                        FontStyle="Italic" FontSize="12"
                        Visibility="{Binding HasNoBookmarks, Converter={StaticResource MinimalBoolToVis}}"/>
 
-            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <ItemsControl ItemsSource="{Binding Session.Bookmarks}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>

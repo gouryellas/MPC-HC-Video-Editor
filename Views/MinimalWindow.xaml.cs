@@ -1,5 +1,6 @@
 ﻿using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -18,8 +19,8 @@ namespace MpcHcVideoEditor.Views;
 /// what the "Press X" hint at the bottom of the card can therefore be trusted
 /// to mean.
 ///
-/// The card is click-through but for its timestamps and the buttons in its
-/// header, so the corner it sits in still works as if it were not there. See
+/// The card is click-through but for its timestamps, its scrollbar and the
+/// buttons in its header, so the corner it sits in still works as if it were not there. See
 /// the hit test. It never takes focus either way.
 /// </summary>
 public partial class MinimalWindow : Window
@@ -85,6 +86,8 @@ public partial class MinimalWindow : Window
 
         _topmostTimer.Tick += (_, _) => AssertTopmost();
         _autoLock.Tick += (_, _) => Latch(true);
+        _scrollDrag.Tick += ScrollDrag_Tick;
+        PreviewMouseLeftButtonDown += ScrollBlock_Press;
         IsVisibleChanged += (_, _) =>
         {
             if (IsVisible) { AssertTopmost(); _topmostTimer.Start(); }
@@ -180,8 +183,8 @@ public partial class MinimalWindow : Window
     /// </summary>
     /// <remarks>
     /// Unlocked it takes every click, which is what dragging needs.
-    /// Locked it goes back to being click-through but for the timestamps
-    /// and the lock itself — see the hit test below, because carving holes
+    /// Locked it goes back to being click-through but for the timestamps,
+    /// the scrollbar and the buttons — see the hit test below, because carving holes
     /// in a window is not something a window style can express.
     /// </remarks>
     public void SetLocked(bool locked, double? left, double? top)
@@ -388,8 +391,8 @@ public partial class MinimalWindow : Window
     /// Answers the mouse per point rather than per window.
     /// </summary>
     /// <remarks>
-    /// The card is click-through, always, with two holes in it: the
-    /// timestamps, which seek the player, and the lock. Everything else
+    /// The card is click-through, always, with holes in it: the timestamps,
+    /// which seek the player, the list's scrollbar and the buttons. Everything else
     /// goes to the video underneath, so the corner of the screen the card
     /// sits in still pauses and still seeks as if it were not there.
     ///
@@ -444,7 +447,7 @@ public partial class MinimalWindow : Window
             return new IntPtr(OverButtons(lParam) ? HtClient : HtCaption);
         }
 
-        if (OverButtons(lParam) || OverTimestamp(lParam))
+        if (OverButtons(lParam) || OverControl(lParam))
         {
             handled = true;
             return new IntPtr(HtClient);
@@ -467,6 +470,79 @@ public partial class MinimalWindow : Window
             if (at is FrameworkElement { Tag: double }) return true;
 
         return false;
+    }
+
+    /// <summary>Whether this element is part of a scrollbar.</summary>
+    private static bool Scrolls(DependencyObject? from)
+    {
+        for (var at = from; at is not null; at = VisualTreeHelper.GetParent(at))
+            if (at is ScrollBar) return true;
+
+        return false;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out NativePoint point);
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int key);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint { public int X, Y; }
+
+    /// <summary>Follows the pointer while the scroll block is held.</summary>
+    private readonly DispatcherTimer _scrollDrag = new(DispatcherPriority.Input)
+    {
+        Interval = TimeSpan.FromMilliseconds(15)
+    };
+
+    private Track? _dragTrack;
+    private double _dragFromY;
+    private double _dragFromOffset;
+
+    /// <summary>
+    /// Drags the list by its scroll block without capturing the mouse.
+    /// </summary>
+    /// <remarks>
+    /// The block's own drag needs capture, which a window that never
+    /// activates cannot count on (see the note on dragging the card above).
+    /// So the press is taken here, and the pointer and button are read
+    /// directly until the button comes up.
+    /// </remarks>
+    private void ScrollBlock_Press(object sender, MouseButtonEventArgs e)
+    {
+        var at = e.OriginalSource as DependencyObject;
+        while (at is not null and not Thumb) at = VisualTreeHelper.GetParent(at);
+
+        if (at is not Thumb thumb || VisualTreeHelper.GetParent(thumb) is not Track track)
+            return;
+
+        if (!GetCursorPos(out var cursor)) return;
+
+        _dragTrack = track;
+        _dragFromY = PointFromScreen(new Point(cursor.X, cursor.Y)).Y;
+        _dragFromOffset = ListScroll.VerticalOffset;
+        _scrollDrag.Start();
+        e.Handled = true;
+    }
+
+    private void ScrollDrag_Tick(object? sender, EventArgs e)
+    {
+        // The physical button, so a left-handed mouse is the other one.
+        var button = SystemParameters.SwapButtons ? 0x02 : 0x01;
+
+        if (_dragTrack is null || (GetAsyncKeyState(button) & 0x8000) == 0
+            || !IsVisible || !GetCursorPos(out var cursor))
+        {
+            _scrollDrag.Stop();
+            _dragTrack = null;
+            return;
+        }
+
+        var moved = PointFromScreen(new Point(cursor.X, cursor.Y)).Y - _dragFromY;
+
+        ListScroll.ScrollToVerticalOffset(
+            _dragFromOffset + _dragTrack.ValueFromDistance(0, moved));
     }
 
     /// <summary>The screen point packed into lParam.</summary>
@@ -516,20 +592,21 @@ public partial class MinimalWindow : Window
         }
     }
 
-    /// <summary>Whether a screen point lands on a timestamp.</summary>
+    /// <summary>Whether a screen point lands on a timestamp or the scrollbar.</summary>
     /// <remarks>
     /// Asked of the visual tree rather than of a list kept alongside it:
     /// the rows come and go with the bookmarks, and a list would be a
     /// second thing to keep in step with them.
     /// </remarks>
-    private bool OverTimestamp(IntPtr lParam)
+    private bool OverControl(IntPtr lParam)
     {
         try
         {
             var at = PointFromScreen(ScreenPoint(lParam));
             var hit = VisualTreeHelper.HitTest(this, at);
 
-            return hit is not null && Seekable(hit.VisualHit);
+            return hit is not null
+                && (Seekable(hit.VisualHit) || Scrolls(hit.VisualHit));
         }
         catch (InvalidOperationException)
         {
