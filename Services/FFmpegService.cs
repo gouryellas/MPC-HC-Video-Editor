@@ -1243,7 +1243,7 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
     /// that fails or is canceled leaves whatever was already under that name
     /// as it was.
     /// </summary>
-    private async Task WriteViaPartialAsync(string outputPath, IEnumerable<string> inputs,
+    internal async Task WriteViaPartialAsync(string outputPath, IEnumerable<string> inputs,
                                             Func<string, Task> write)
     {
         var target = Path.GetFullPath(outputPath);

@@ -827,12 +827,26 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (_vm is not null && !_vm.ConfirmCloseWithQueue(CloseForExit))
+        {
+            e.Cancel = true;
+            _exitConfirmed = false;
+            return;
+        }
+
         // The other end of the line the view model writes on startup. A log
         // kept between sessions otherwise runs one into the next with
         // nothing saying where the program was closed.
         Services.ConsoleLog.Line("Closed", Models.StatusLevel.Alert);
 
         base.OnClosing(e);
+    }
+
+    /// <summary>Closes for good, also from the notification area.</summary>
+    private void CloseForExit()
+    {
+        _exitConfirmed = true;
+        Close();
     }
 
     private bool _explainedTrayOnce;

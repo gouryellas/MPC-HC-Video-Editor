@@ -12,6 +12,7 @@ publish/
 # User-specific and runtime files
 settings.json
 stalls.log
+queue.json
 *.user
 *.suo
 

@@ -7766,6 +7766,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ConvertImages(string? formatKey)
     {
+        if (BlockedByQueue()) return;
+
         // A key that was supplied and is not one of ours is a slip in the
         // markup, not something to ask the user about.
         if (!string.IsNullOrWhiteSpace(formatKey)
@@ -7990,6 +7992,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ResizeImages()
     {
+        if (BlockedByQueue()) return;
+
         // Images first, size and destination second: the picture is the part
         // of this decision the user already has in mind, so it should not
         // wait behind a question that only matters once some are chosen.
@@ -8122,6 +8126,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task RotateImages()
     {
+        if (BlockedByQueue()) return;
+
         var ofd = new OpenFileDialog
         {
             Filter = $"Image Files|{ImageFilePattern()}|All Files|*.*",
@@ -8244,6 +8250,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task OrganizeFiles()
     {
+        if (BlockedByQueue()) return;
+
         var startIn = !string.IsNullOrWhiteSpace(_lastOrganizeFolder)
             ? _lastOrganizeFolder
             : ResolveSaveToDirectory();
@@ -8311,6 +8319,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task SortImages()
     {
+        if (BlockedByQueue()) return;
+
         var startIn = !string.IsNullOrWhiteSpace(_lastSortFolder)
             ? _lastSortFolder
             : ResolveSaveToDirectory();
@@ -9361,6 +9371,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task StripMetadataAsync()
     {
+        if (BlockedByQueue()) return;
+
         var images = string.Join(";", MetadataStripper.ImageExtensions.Select(e => "*" + e));
         var ofd = new OpenFileDialog
         {
@@ -10262,6 +10274,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanExportChapters))]
     private async Task ExportChapters()
     {
+        if (BlockedByQueue()) return;
+
         // The one operation a processing order does not touch. A chapter marks
         // a position in the video being written, so chapter two cannot begin
         // before chapter one — a file saying otherwise would be malformed
@@ -12680,6 +12694,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void FindDuplicates()
     {
+        if (BlockedByQueue()) return;
+
         var start = Session.HasVideo && !string.IsNullOrEmpty(Session.VideoPath)
             ? Path.GetDirectoryName(Session.VideoPath)
             : ResolveSaveToDirectory();
@@ -12699,6 +12715,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void BulkRename()
     {
+        if (BlockedByQueue()) return;
+
         var start = Session.HasVideo && !string.IsNullOrEmpty(Session.VideoPath)
             ? Path.GetDirectoryName(Session.VideoPath)
             : ResolveSaveToDirectory();
@@ -13879,6 +13897,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task SaveThumbnails()
     {
+        if (BlockedByQueue()) return;
+
         var video = Session.VideoPath;
         var loaded = !string.IsNullOrWhiteSpace(video) && File.Exists(video);
 
@@ -14678,6 +14698,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         // Before the hooks: killing ffmpeg is the one step with a visible
         // consequence if it is skipped.
+        Try(() => _queue.Close(keep: true));
         Try(() => _ffmpeg.KillAll());
 
         Try(() => _hotkeys.Dispose());
