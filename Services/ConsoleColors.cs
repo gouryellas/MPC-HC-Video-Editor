@@ -13,6 +13,7 @@ namespace MpcHcVideoEditor.Services;
 /// <item>"Bookmark 3" and bookmark counts blue; "set" yellow; "closed" and
 /// "close" red.</item>
 /// <item>"Waveform" pink, "tag" orange, "Seeked" purple.</item>
+/// <item>"Audio may drift out of sync" red.</item>
 /// <item>Errors and warnings: the whole line yellow. Deletions, "Closed" and
 /// "No video loaded": the whole line red.</item>
 /// <item>File names, folders, times and numbers: white.</item>
@@ -33,7 +34,7 @@ public static class ConsoleColors
         @"^(?:Loading|Trimming|Concatenating|Checking|Merging|Splitting|Converting|Resizing|Rotating|" +
         @"Compressing|Watermarking|Cleaning|Extracting|Organizing|Sorting|Reading|Searching|Saving|" +
         @"Exporting|Encoding|Scanning|Writing|Playing|Finding|Starting|Fetching|Renaming|Pairing|" +
-        @"Deleting|Stripping|Adding|Removing|Building|Cropping|Processing|Pass(?= \d)|" +
+        @"Deleting|Stripping|Adding|Removing|Building|Cropping|Processing|Keeping|Pass(?= \d)|" +
         @"Quick save(?! (?:folder|set|failed)))(?![\w-])(?: (?:segment|file|image)(?= \d))?");
 
     private static readonly Regex Finished = Rule(
@@ -62,6 +63,8 @@ public static class ConsoleColors
     private static readonly Regex Tag = Rule(@"\b[Tt]ag(?:s|ged|\(s\))?(?![\w(])");
 
     private static readonly Regex Seeked = Rule(@"^Seeked\b");
+
+    private static readonly Regex Drift = Rule(@"\b[Aa]udio may drift out of sync\b");
 
     /// <summary>The level the line as a whole is painted at.</summary>
     public static StatusLevel LineLevel(string text, StatusLevel saved) => Paint(text, saved).Level;
@@ -140,6 +143,7 @@ public static class ConsoleColors
         Each(BookmarkNumber, Blue);
         Each(Waveform, Pink);
         Each(Tag, Orange);
+        Each(Drift, Red);
 
         var name = ConsoleNames.In(text);
         for (var i = 0; i < text.Length; i++)

@@ -21,7 +21,7 @@ public static class ConsoleNames
         @"(?<n>""[^""\r\n]*"")",
         @"(?<n>[A-Za-z]:\\[^""\r\n]*?)(?=$| — |"")",
         // "name.ext: what went wrong", one to a line in an error.
-        @"(?:^| — |\n)(?<n>[^\r\n—]+?\.(?:" + Ext + @"))(?=: )",
+        @"(?:^| — |\n)(?!\w+ segment \d+/\d+ as )(?<n>[^\r\n—]+?\.(?:" + Ext + @"))(?=: )",
 
         @"^Loaded: (?<n>.*?)(?=  \(\d+ bookmarks?\)$|$)",
         @"^Loaded \d+ bookmark\(s\) from (?<n>.+)$",
@@ -50,6 +50,18 @@ public static class ConsoleNames
         @"^Quick save set to (?<n>.+)$",
         @"^(?:Converting|Compressing|Watermarking|Cleaning) (?!file |image |\d)(?<n>.*?)…$",
         @"^Extracting: (?<n>.+)$",
+        // What an operation reads, on its opening line.
+        @"^(?:Merging|Trimming cut|Merging cuts|Splitting clips|Quick save|Converting video|Stripping audio|" +
+        @"Removing silences|Adding watermark|Stripping metadata|Writing chapters|Cropping video|" +
+        @"Exporting (?:GIF|WebP)|Building thumbnail sheets|Saving thumbnails|Organizing files|" +
+        @"Sorting \d+ scene\(s\)|Compressing to [\d.,]+ MB|Converting images to [^:""]+?|" +
+        @"Resizing images to \d+ × \d+|Rotating images (?:left|right|upside down)) from (?<n>.+)$",
+        // And what each step writes.
+        @"^(?:Trimming|Merging|Keeping|Splitting|Exporting) segment \d+/\d+ as (?<n>.+?)(?=:  |$)",
+        @"^(?:(?:Converting|Resizing|Rotating|Compressing|Watermarking|Cleaning|Extracting|Stripping) " +
+        @"(?:image|file)|Merging file) [\d,]+/[\d,]+:  ""[^""]*""(?: at [^""]*?)? as (?<n>.+)$",
+        @"^(?:Concatenating (?:segments|files)|Encoding to \w+|Writing chapters|Cropping video|Saving clip \d+) as (?<n>.+)$",
+        @"^Saving (?:sheets|thumbnails) as (?<n>.+?) onwards$",
         @"^(?:Naming tag|Tag added|Tag renamed to|Removed tag|Tag on|Tag off): (?<n>.+)$",
         @"removed from History: (?<n>.+)$",
         @"^(?<n>.+?): (?=every entry|none of the|nothing confirmed|\d+ (?:entry|entries) are)",

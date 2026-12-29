@@ -1,4 +1,4 @@
-using MpcHcVideoEditor.Models;
+﻿using MpcHcVideoEditor.Models;
 using MpcHcVideoEditor.Services;
 using Xunit;
 
@@ -33,6 +33,9 @@ public class ConsoleRecolorTests
     [InlineData("Converting images to PNG", "Converting|to")]
     [InlineData("Quick save", "Quick save")]
     [InlineData("Checking the output\u2026", "Checking")]
+    [InlineData("Merging cuts from in.mp4", "Merging|from")]
+    [InlineData("Splitting segment 1/1 as at[cs1].mp4:  from 0:01 - 0:05 at 4s", "Splitting segment|as|from|at")]
+    [InlineData("Keeping segment 1/2 as a.mp4:  from 0:01 - 0:05 at 4s", "Keeping segment|as|from|at")]
     public void Work_under_way_is_yellow(string text, string words) =>
         Assert.Equal(words, Painted(text, "ValueYellow"));
 
@@ -70,6 +73,11 @@ public class ConsoleRecolorTests
         Assert.Equal("", Painted("Opened tag.mp4", "ConsoleOrange"));
     }
 
+    [Fact]
+    public void Audio_drift_phrase_is_red() =>
+        Assert.Equal("Audio may drift out of sync",
+            Painted("Audio may drift out of sync \u2014 Audio runs 40ms longer than the video", "StatusError", StatusLevel.Warning));
+
     [Theory]
     [InlineData("0:13", "13s")]
     [InlineData("2:05", "2m 5s")]
@@ -91,6 +99,14 @@ public class ConsoleRecolorTests
     [InlineData("Opened a - b.mp4", "a - b.mp4")]
     [InlineData("Compressing a to b.mp4…", "a to b.mp4")]
     [InlineData("Deleted bookmark 3", "")]
+    [InlineData("Merging cuts from my clip.mp4", "my clip.mp4")]
+    [InlineData("Merging from a.mp4 and b.mp4", "a.mp4 and b.mp4")]
+    [InlineData("Converting images to PNG from 12 files", "12 files")]
+    [InlineData("Trimming segment 1/1 as a b[cs1].mp4:  from 0:01 - 0:05 at 4s", "a b[cs1].mp4")]
+    [InlineData("Merging file 1/2:  \"a.mp4\" at 4s as out b.mp4", "\"a.mp4\"|out b.mp4")]
+    [InlineData("Converting file 1/1:  \"a.mov\" as a b.mp4", "\"a.mov\"|a b.mp4")]
+    [InlineData("Concatenating segments as a b.mp4", "a b.mp4")]
+    [InlineData("Saving clip 2 as a b.mp4", "a b.mp4")]
     public void Names_are_white(string text, string names)
     {
         Assert.Equal(names, Painted(text, "ConsoleLogText", StatusLevel.Deleted));

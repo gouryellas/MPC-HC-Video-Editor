@@ -208,6 +208,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _ => string.Join(", ", names.Take(names.Count - 1)) + $", and {names[^1]}"
     };
 
+    /// <summary>What an operation reads, for its opening line: named if few, counted if not.</summary>
+    private static string SourceList(IReadOnlyList<string> paths) => paths.Count <= 3
+        ? NameList(paths.Select(p => Path.GetFileName(p)).ToList())
+        : $"{paths.Count} files";
+
     private void LogCreated(string what, string folder) =>
         Console.Add($"Created \"{what}\" in the folder \"{folder}\" in {Bookmark.FormatDuration(Job.Elapsed.TotalSeconds)}",
                     StatusLevel.Ok);
@@ -6379,7 +6384,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     /// <summary>A progress report as the status bar and the log want it.</summary>
     private static string Said(FFmpegProgressEventArgs p) =>
-        string.IsNullOrEmpty(p.Detail) ? p.Message : $"{p.Message}:  {p.Detail}";
+        string.IsNullOrEmpty(p.Detail) ? p.Message
+        : p.Detail.StartsWith("as ", StringComparison.Ordinal) ? $"{p.Message} {p.Detail}"
+        : $"{p.Message}:  {p.Detail}";
 
     /// <summary>What a drop turned out to be.</summary>
     internal enum DropKind
@@ -6790,7 +6797,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var outName = Path.GetFileName(outPath);
 
         IsBusy = true; ProgressPercent = 0; StatusOnly("Merging…");
-        Job.Begin("Merging files", fileCount);
+        Job.Begin("Merging files", fileCount, logLine: $"Merging from {SourceList(chosen)}");
         Job.SetFile(0, Path.GetFileName(chosen[0]));
 
         // After Job.Begin, so the handler watching IsRunning cannot see the
@@ -7251,7 +7258,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         string? jobSummary = null;
 
         IsBusy = true; ProgressPercent = 0; StatusOnly(trimming ? "Trimming…" : "Merging…");
-        Job.Begin(trimming ? "Trimming cut" : "Merging cuts");
+        Job.Begin(trimming ? "Trimming cut" : "Merging cuts",
+                  logLine: $"{(trimming ? "Trimming cut" : "Merging cuts")} from {Path.GetFileName(source)}");
         Job.SetFile(1, Path.GetFileName(outPath));
         try
         {
@@ -7386,22 +7394,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // Linear naming: clip 1 = <name>[done].mp4, clip 2 = <name>[done2].mp4, etc.
             // Collisions are put to the user rather than silently skipped past,
             // so a second split into the same folder is a deliberate choice.
-            Job.Begin("Splitting clips", toSplit.Count);
+            Job.Begin("Splitting clips", toSplit.Count, logLine: $"Splitting clips from {Session.VideoFileName}");
             BeginNameBatch(toSplit.Count);
             StatusText = "Splitting…";
-            var sourceName = Path.GetFileName(Session.VideoPath);
             int i = 0;
             foreach (var b in toSplit)
             {
-                // Written the way a merge writes its segments, because it is
-                // the same work: which cut of how many, out of what, over what
-                // range, how long. The times alone — "Splitting 3:39 → 4:10"
-                // — say nothing about where in the run they fall, and the log
-                // keeps every one of these lines.
                 i++; ProgressPercent = (double)i / toSplit.Count * 100;
                 MarkStep(b);
-                StatusText = $"Splitting segment {i}/{toSplit.Count}:  \"{sourceName}\" " +
-                             $"from {b.StartDisplay} - {b.EndDisplay} at {b.EffectiveDurationDisplay}";
                 _batchRemaining = toSplit.Count - i + 1;
                 // i - 1, matching the percentage on the next line: i has
                 // already been bumped for the cut about to run, and the counter
@@ -7413,6 +7413,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     BuildSplitPath(outDir, Session.VideoFileName, i, format.Extension, b));
                 if (_runCanceled) break;
                 if (outPath == null) continue;   // canceled this clip
+
+                // Written the way a merge writes its segments, because it is
+                // the same work: which cut of how many, into what, over what
+                // range, how long. Said once the name is settled, so it is the
+                // name that lands on disk.
+                StatusText = $"Splitting segment {i}/{toSplit.Count} as {Path.GetFileName(outPath)}:  " +
+                             $"from {b.StartDisplay} - {b.EndDisplay} at {b.EffectiveDurationDisplay}";
 
                 await _ffmpeg.MergeBookmarksAsync(Session.VideoPath, outPath, new[] { b }, null, default, format);
                 written++;
@@ -7567,12 +7574,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // nailed at 50 — so the one-click save was the only thing in the
             // program that started, said nothing more, and finished without
             // the bar, the clock, the chime or any sign it had worked.
-            Job.Begin("Quick save", 1);
+            Job.Begin("Quick save", 1, logLine: $"Quick save from {Session.VideoFileName}");
             Job.SetFile(0, Path.GetFileName(outPath));
             Job.Report("Cutting " + bookmark.StartDisplay + " → " + bookmark.EndDisplay, 0);
 
             MarkStep(bookmark);
-            StatusText = $"Saving clip {bookmark.Index} → {Path.GetFileName(outPath)}";
+            StatusText = $"Saving clip {bookmark.Index} as {Path.GetFileName(outPath)}";
 
             // Real progress from ffmpeg rather than a figure chosen to look
             // like something was happening.
@@ -7697,7 +7704,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // decided in advance.
         var written = new List<string>();
 
-        Job.Begin($"Converting images to {format.Display}", ofd.FileNames.Length);
+        Job.Begin($"Converting images to {format.Display}", ofd.FileNames.Length, logLine: $"Converting images to {format.Display} from {SourceList(ofd.FileNames)}");
         BeginNameBatch(ofd.FileNames.Length);
 
         foreach (var file in ofd.FileNames)
@@ -7708,16 +7715,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // shows the two joined as "Converting images to PNG · Writing".
             Job.Report("Writing", (double)done / ofd.FileNames.Length * 100);
 
-            // Which image of how many, and which one — the same shape every
-            // batch operation uses on the bar and in the log.
-            StatusText = ofd.FileNames.Length > 1
-                ? $"Converting image {done + 1:N0}/{ofd.FileNames.Length:N0}:  \"{Path.GetFileName(file)}\""
-                : $"Converting…";
-
             var outPath = await ResolveOutputPathAsync(
                 GetSuffixedOutputPath(file, format.Extension, _lastImageFolder));
             if (_runCanceled) break;
             if (outPath == null) { done++; continue; }
+
+            // Which image of how many, which one, and what it becomes — the
+            // same shape every batch operation uses on the bar and in the log.
+            StatusText = $"Converting image {done + 1:N0}/{ofd.FileNames.Length:N0}:  " +
+                         $"\"{Path.GetFileName(file)}\" as {Path.GetFileName(outPath)}";
 
             try
             {
@@ -7917,7 +7923,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // Files that could be read but not written back in their own format.
         var reformatted = 0;
 
-        Job.Begin($"Resizing images to {size}", ofd.FileNames.Length);
+        Job.Begin($"Resizing images to {size}", ofd.FileNames.Length, logLine: $"Resizing images to {size} from {SourceList(ofd.FileNames)}");
         BeginNameBatch(ofd.FileNames.Length);
 
         foreach (var file in ofd.FileNames)
@@ -7925,11 +7931,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _batchRemaining = ofd.FileNames.Length - done;
             Job.SetFile(done, Path.GetFileName(file));
             Job.Report("Writing", (double)done / ofd.FileNames.Length * 100);
-            // Stage and count, as the conversion above says it.
-            StatusText = ofd.FileNames.Length > 1
-                ? $"Resizing image {done + 1:N0}/{ofd.FileNames.Length:N0}:  \"{Path.GetFileName(file)}\""
-                : $"Resizing…";
-
             var format = ImageConversionService.FormatForFile(file);
             if (!string.Equals(format.Extension, Path.GetExtension(file), StringComparison.OrdinalIgnoreCase))
                 reformatted++;
@@ -8051,7 +8052,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // Files that could be read but not written back in their own format.
         var reformatted = 0;
 
-        Job.Begin($"Rotating images {turn}", ofd.FileNames.Length);
+        Job.Begin($"Rotating images {turn}", ofd.FileNames.Length, logLine: $"Rotating images {turn} from {SourceList(ofd.FileNames)}");
         BeginNameBatch(ofd.FileNames.Length);
 
         foreach (var file in ofd.FileNames)
@@ -8059,10 +8060,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
             _batchRemaining = ofd.FileNames.Length - done;
             Job.SetFile(done, Path.GetFileName(file));
             Job.Report("Writing", (double)done / ofd.FileNames.Length * 100);
-            StatusText = ofd.FileNames.Length > 1
-                ? $"Rotating image {done + 1:N0}/{ofd.FileNames.Length:N0}:  \"{Path.GetFileName(file)}\""
-                : $"Rotating…";
-
             var format = ImageConversionService.FormatForFile(file);
             if (!string.Equals(format.Extension, Path.GetExtension(file), StringComparison.OrdinalIgnoreCase))
                 reformatted++;
@@ -8142,7 +8139,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _lastOrganizeFolder = plan.Folder;
 
         IsBusy = true; ProgressPercent = 0;
-        Job.Begin("Organizing files", plan.Moves.Count);
+        Job.Begin("Organizing files", plan.Moves.Count, logLine: $"Organizing files from {plan.Folder}");
 
         var progress = new Progress<(int Done, string Name)>(p =>
         {
@@ -8213,7 +8210,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var total = plan.Scenes.Where(s => s.IsChecked).Sum(s => s.Photos.Count);
 
         IsBusy = true; ProgressPercent = 0;
-        Job.Begin($"Sorting {scenes} scene(s)", total);
+        Job.Begin($"Sorting {scenes} scene(s)", total, logLine: $"Sorting {scenes} scene(s) from {plan.Folder}");
 
         var progress = new Progress<(int Done, string Name)>(p =>
         {
@@ -8602,7 +8599,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var convertedSources = new List<string>();
 
         IsBusy = true; int done = 0; var errors = new List<string>();
-        Job.Begin("Converting video", ofd.FileNames.Length);
+        Job.Begin("Converting video", ofd.FileNames.Length, logLine: $"Converting video from {SourceList(ofd.FileNames)}");
         BeginNameBatch(ofd.FileNames.Length);
         foreach (var file in ofd.FileNames)
         {
@@ -8617,9 +8614,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (_runCanceled) break;
             if (outPath == null) { done++; continue; }
 
-            StatusText = ofd.FileNames.Length > 1
-                ? $"Converting file {done + 1}/{ofd.FileNames.Length}:  \"{Path.GetFileName(file)}\" to {label}"
-                : $"Converting {Path.GetFileName(file)}…";
+            StatusText = $"Converting file {done + 1}/{ofd.FileNames.Length}:  " +
+                         $"\"{Path.GetFileName(file)}\" as {Path.GetFileName(outPath)}";
             ProgressPercent = (double)done / ofd.FileNames.Length * 100;
 
             // Scale this file's own progress into its slice of the batch, so
@@ -8731,15 +8727,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // and reporting it as a failure would be calling the user an error.
         var anyFailed = false;
         var stripped = new List<string>();
-        Job.Begin("Stripping audio", ofd.FileNames.Length);
+        Job.Begin("Stripping audio", ofd.FileNames.Length, logLine: $"Stripping audio from {SourceList(ofd.FileNames)}");
         BeginNameBatch(ofd.FileNames.Length);
 
         foreach (var file in ofd.FileNames)
         {
             _batchRemaining = ofd.FileNames.Length - done;
-            StatusText = ofd.FileNames.Length > 1
-                ? $"Extracting file {done + 1}/{ofd.FileNames.Length}:  \"{Path.GetFileName(file)}\""
-                : $"Extracting: {Path.GetFileName(file)}";
             ProgressPercent = (double)step / totalSteps * 100;
             Job.SetFile(done, Path.GetFileName(file));
 
@@ -8788,6 +8781,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 // The action already says "audio"; joined it reads
                 // "Stripping audio · Extracting to MP3".
                 Job.Report(label, (double)step / totalSteps * 100);
+                StatusText = $"{(silentCopy ? "Stripping" : "Extracting")} file {done + 1}/{ofd.FileNames.Length}:  " +
+                             $"\"{Path.GetFileName(file)}\" as {Path.GetFileName(outPath)}";
 
                 var slice = 100.0 / totalSteps;
                 var basePct = step * slice;
@@ -8928,7 +8923,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         string? summary = null;
 
         IsBusy = true; ProgressPercent = 0; StatusOnly("Finding silences…");
-        Job.Begin("Removing silences");
+        Job.Begin("Removing silences", logLine: $"Removing silences from {Path.GetFileName(source)}");
         Job.SetFile(0, Path.GetFileName(source));
 
         try
@@ -9069,7 +9064,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         int done = 0;
 
         IsBusy = true;
-        Job.Begin($"Compressing to {label}", files.Length);
+        Job.Begin($"Compressing to {label}", files.Length, logLine: $"Compressing to {label} from {SourceList(files)}");
         BeginNameBatch(files.Length);
 
         foreach (var file in files)
@@ -9089,9 +9084,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (_runCanceled) break;
             if (outPath == null) { done++; continue; }
 
-            StatusText = files.Length > 1
-                ? $"Compressing file {done + 1}/{files.Length}:  \"{Path.GetFileName(file)}\""
-                : $"Compressing {Path.GetFileName(file)}…";
+            StatusText = $"Compressing file {done + 1}/{files.Length}:  " +
+                         $"\"{Path.GetFileName(file)}\" as {Path.GetFileName(outPath)}";
 
             var slice = 100.0 / files.Length;
             var basePct = done * slice;
@@ -9170,7 +9164,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         int done = 0;
 
         IsBusy = true;
-        Job.Begin("Adding watermark", files.Length);
+        Job.Begin("Adding watermark", files.Length, logLine: $"Adding watermark from {SourceList(files)}");
         BeginNameBatch(files.Length);
 
         foreach (var file in files)
@@ -9183,9 +9177,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (_runCanceled) break;
             if (outPath == null) { done++; continue; }
 
-            StatusText = files.Length > 1
-                ? $"Watermarking file {done + 1}/{files.Length}:  \"{Path.GetFileName(file)}\""
-                : $"Watermarking {Path.GetFileName(file)}…";
+            StatusText = $"Watermarking file {done + 1}/{files.Length}:  " +
+                         $"\"{Path.GetFileName(file)}\" as {Path.GetFileName(outPath)}";
 
             var slice = 100.0 / files.Length;
             var basePct = done * slice;
@@ -9256,7 +9249,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         int done = 0;
 
         IsBusy = true;
-        Job.Begin("Stripping metadata", files.Length);
+        Job.Begin("Stripping metadata", files.Length, logLine: $"Stripping metadata from {SourceList(files)}");
         BeginNameBatch(files.Length);
 
         foreach (var file in files)
@@ -9265,10 +9258,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
             Job.SetFile(done, Path.GetFileName(file));
             Job.Report("Copying without metadata", (double)done / files.Length * 100);
             ProgressPercent = (double)done / files.Length * 100;
-            StatusText = files.Length > 1
-                ? $"Cleaning file {done + 1}/{files.Length}:  \"{Path.GetFileName(file)}\""
-                : $"Cleaning {Path.GetFileName(file)}…";
-
             var extension = Path.GetExtension(file);
             var candidate = GetSuffixedOutputPath(file, extension, ResolveSaveToDirectory());
 
@@ -9280,6 +9269,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             var outPath = await ResolveOutputPathAsync(candidate);
             if (_runCanceled) break;
             if (outPath == null) { done++; continue; }
+
+            StatusText = $"Cleaning file {done + 1}/{files.Length}:  " +
+                         $"\"{Path.GetFileName(file)}\" as {Path.GetFileName(outPath)}";
 
             try
             {
@@ -10167,8 +10159,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (sfd.ShowDialog() != true) return;
 
         IsBusy = true;
-        Job.Begin("Writing chapters");
+        Job.Begin("Writing chapters", logLine: $"Writing chapters from {Session.VideoFileName}");
         Job.SetFile(1, Path.GetFileName(sfd.FileName));
+        StatusText = $"Writing chapters as {Path.GetFileName(sfd.FileName)}";
         var succeeded = false;
         try
         {
@@ -13532,8 +13525,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (outPath == null) return;
 
         IsBusy = true; ProgressPercent = 0;
-        Job.Begin("Cropping video", 1);
+        Job.Begin("Cropping video", 1, logLine: $"Cropping video from {Path.GetFileName(video)}");
         Job.SetFile(0, Path.GetFileName(video));
+        StatusText = $"Cropping video as {Path.GetFileName(outPath)}";
 
         var written = false;
 
@@ -13645,7 +13639,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var label = choice.Webp ? "WebP" : "GIF";
 
         IsBusy = true; ProgressPercent = 0;
-        Job.Begin($"Exporting {label}", cuts.Count);
+        Job.Begin($"Exporting {label}", cuts.Count, logLine: $"Exporting {label} from {Session.VideoFileName}");
         BeginNameBatch(cuts.Count);
 
         try
@@ -13655,15 +13649,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
             {
                 i++;
                 _batchRemaining = cuts.Count - i + 1;
-                StatusText = cuts.Count > 1
-                    ? $"Exporting segment {i}/{cuts.Count}:  from {b.StartDisplay} - {b.EndDisplay} as {label}"
-                    : $"Exporting {b.StartDisplay} → {b.EndDisplay} as {label}";
                 Job.SetFile(i - 1, Path.GetFileName(Session.VideoPath));
 
                 var outPath = await ResolveOutputPathAsync(
                     BuildSplitPath(outDir, Session.VideoFileName, i, choice.Extension, b));
                 if (_runCanceled) break;
                 if (outPath == null) continue;
+
+                StatusText = $"Exporting segment {i}/{cuts.Count} as {Path.GetFileName(outPath)}:  " +
+                             $"from {b.StartDisplay} - {b.EndDisplay}";
 
                 var slice = 100.0 / cuts.Count;
                 var basePct = (i - 1) * slice;
@@ -13829,8 +13823,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // so in words instead. A run writing a picture per interval has real
         // progress and keeps the bar.
         Job.Begin(tiling ? "Building thumbnail sheets" : "Saving thumbnails", 1,
-                  showsProgress: !tiling);
+                  showsProgress: !tiling,
+                  logLine: $"{(tiling ? "Building thumbnail sheets" : "Saving thumbnails")} from {Path.GetFileName(video)}");
         Job.SetFile(0, Path.GetFileName(video));
+        // ffmpeg numbers them from 001.
+        StatusText = $"Saving {(tiling ? "sheets" : "thumbnails")} as {stem}001.png onwards";
 
         if (tiling) Job.Report("This will take a moment. Please wait.", 0);
 

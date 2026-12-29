@@ -158,7 +158,7 @@ public partial class JobProgress : ObservableObject
     /// False for work with no honest percentage; see
     /// <see cref="ShowsProgress"/>.
     /// </param>
-    public void Begin(string action, int fileCount = 1, bool showsProgress = true)
+    public void Begin(string action, int fileCount = 1, bool showsProgress = true, string? logLine = null)
     {
         _generation++;
         _completing = false;
@@ -182,7 +182,8 @@ public partial class JobProgress : ObservableObject
         _tick.Start();
         IsRunning = true;
 
-        Started?.Invoke(action);
+        // The log can say more than the panel, which names the file already.
+        Started?.Invoke(logLine ?? action);
     }
 
     /// <summary>Raised as a job begins, with its name.</summary>

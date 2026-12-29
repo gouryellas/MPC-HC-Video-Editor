@@ -1236,8 +1236,9 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
             var segmentFiles = new List<string>();
             var total = bookmarks.Count;
 
-            // Read once: every segment comes from the same file.
-            var sourceName = Path.GetFileName(inputVideo);
+            // The segments are temporary files, so each step names the file
+            // they are all going into.
+            var outputName = Path.GetFileName(outputPath);
 
             // How much of the bar the cutting gets, leaving the rest for the
             // join. The split is not even, because the two steps are not: a
@@ -1269,7 +1270,7 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
                     // log keeps every line, and "2/5" on its own says
                     // nothing once anything else has scrolled past it.
                     Message = $"{verb} segment {i + 1}/{total}",
-                    Detail = $"\"{sourceName}\" from {b.StartDisplay} - {b.EndDisplay} " +
+                    Detail = $"as {outputName}:  from {b.StartDisplay} - {b.EndDisplay} " +
                              $"at {b.EffectiveDurationDisplay}",
                     Current = (int)(i / (double)total * segmentShare),
                     Total = 100,
@@ -1308,12 +1309,13 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
                 segmentFiles.Select(f => $"file '{f.Replace("'", "'\\''")}'"), ct);
 
             var joining = format.CanCopyH264
-                ? "Concatenating segments…"
-                : $"Encoding to {format.Key.ToUpperInvariant()}…";
+                ? "Concatenating segments"
+                : $"Encoding to {format.Key.ToUpperInvariant()}";
 
             progress?.Report(new FFmpegProgressEventArgs
             {
                 Message = joining,
+                Detail = $"as {outputName}",
                 Current = (int)segmentShare,
                 Total = 100
             });
@@ -1383,6 +1385,7 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
                     // says nothing here: the segments are already cut and this
                     // is the step that joins them.
                     Message = joining,
+                    Detail = $"as {outputName}",
                     Current = (int)(segmentShare + withinJoin * (100 - segmentShare)),
                     Total = 100
                 });
@@ -2268,7 +2271,8 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
                 {
                     Message = $"Merging file {i + 1}/{files.Count}",
                     Detail = $"\"{Path.GetFileName(files[i])}\" at " +
-                             Models.Bookmark.FormatDuration(await GetDurationAsync(files[i])),
+                             Models.Bookmark.FormatDuration(await GetDurationAsync(files[i])) +
+                             $" as {Path.GetFileName(outputPath)}",
                     Current = i,
                     Total = files.Count + 1,
                     File = Path.GetFileName(files[i])
@@ -2293,7 +2297,8 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
 
             progress?.Report(new FFmpegProgressEventArgs
             {
-                Message = "Concatenating files…",
+                Message = "Concatenating files",
+                Detail = $"as {Path.GetFileName(outputPath)}",
                 Current = files.Count,
                 Total = files.Count + 1,
                 File = Path.GetFileName(outputPath)
