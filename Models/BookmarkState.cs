@@ -33,13 +33,14 @@ public sealed record BookmarkState(
     double CropX = 0,
     double CropY = 0,
     double CropWidth = 1,
-    double CropHeight = 1)
+    double CropHeight = 1,
+    bool IsHighlighted = false)
 {
     public static BookmarkState From(Bookmark b) => new(
         b.StartSeconds, b.EndSeconds, b.IsSelected, b.IsFlipped,
         b.Speed, b.Rotation, b.IsMuted, b.Label,
         b.FadeInSeconds, b.FadeOutSeconds,
-        b.CropX, b.CropY, b.CropWidth, b.CropHeight);
+        b.CropX, b.CropY, b.CropWidth, b.CropHeight, b.IsHighlighted);
 
     public Bookmark ToBookmark(int index)
     {
@@ -54,7 +55,8 @@ public sealed record BookmarkState(
             IsMuted = IsMuted,
             Label = Label,
             FadeInSeconds = FadeInSeconds,
-            FadeOutSeconds = FadeOutSeconds
+            FadeOutSeconds = FadeOutSeconds,
+            IsHighlighted = IsHighlighted
         };
 
         // One call rather than four assignments: the rectangle's parts clamp

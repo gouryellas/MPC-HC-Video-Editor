@@ -50,6 +50,7 @@ public class Bookmark : INotifyPropertyChanged
     private bool _isSelected;
     private bool _quickSaved;
     private bool _isCurrentStep;
+    private bool _isHighlighted;
     private bool _isFlipped;
     private double _speed = 1.0;
     private Rotation _rotation;
@@ -133,6 +134,7 @@ public class Bookmark : INotifyPropertyChanged
         // checked, where before the check had to be found and restored.
         OnPropertyChanged(nameof(IsIncomplete));
         OnPropertyChanged(nameof(IsValid));
+        OnPropertyChanged(nameof(ShowsHighlight));
         OnPropertyChanged(nameof(DisplayText));
     }
 
@@ -216,6 +218,25 @@ public class Bookmark : INotifyPropertyChanged
             OnPropertyChanged();
         }
     }
+
+    /// <summary>
+    /// Whether the user picked this pair out with the overlay's bullseye.
+    /// A yellow box in every view; it changes nothing about the output.
+    /// </summary>
+    public bool IsHighlighted
+    {
+        get => _isHighlighted;
+        set
+        {
+            if (_isHighlighted == value) return;
+            _isHighlighted = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ShowsHighlight));
+        }
+    }
+
+    /// <summary>Highlighted and still a pair: an open bookmark has no box.</summary>
+    public bool ShowsHighlight => IsHighlighted && IsValid;
 
     public bool IsFlipped
     {

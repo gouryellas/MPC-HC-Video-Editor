@@ -100,7 +100,7 @@
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                 <TextBlock Text="{Binding Session.VideoFileName}" Foreground="{DynamicResource AccentBright}"
                            FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                           VerticalAlignment="Center" Margin="0,0,78,0"/>
+                           VerticalAlignment="Center" Margin="0,0,130,0"/>
             </DockPanel>
 
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8"
@@ -144,7 +144,23 @@
                                  sizes it to the number and follows it with a
                                  space rather than padding "[1]" out to the width
                                  of "[10]". -->
-                            <StackPanel Orientation="Horizontal" Margin="0,4">
+                            <!-- The yellow box of a highlighted pair. Always
+                                 there and transparent otherwise, so no row
+                                 moves when it arrives. The fill is what lets
+                                 the gaps between the words be clicked. -->
+                            <Border Margin="0,2" BorderThickness="2" CornerRadius="3" Padding="3,0"
+                                    Background="Transparent" MouseLeftButtonUp="Row_Click">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="BorderBrush" Value="Transparent"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ShowsHighlight}" Value="True">
+                                                <Setter Property="BorderBrush" Value="#FFD800"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                            <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{Binding Index, StringFormat=[{0}]}" Foreground="{DynamicResource LinkBlue}"
                                            FontWeight="Bold" VerticalAlignment="Center"/>
                                 <TextBlock Style="{StaticResource RowGap}"/>
@@ -186,6 +202,7 @@
                                 <TextBlock Text="{Binding Prefix}" Foreground="{DynamicResource StatusWarn}"
                                            FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
                             </StackPanel>
+                            </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -278,6 +295,70 @@
                           Stroke="#E04B4B" StrokeThickness="1.7"
                           StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                     <Path Data="M5.3,11.2 L3.3,8 L7.3,8 Z" Fill="#E04B4B"/>
+                </Canvas>
+            </Button>
+
+            <Button x:Name="ClearHighlightsButton" Focusable="False"
+                    Command="{Binding ClearHighlightsCommand}"
+                    Visibility="{Binding HasHighlights, Converter={StaticResource MinimalBoolToVis}}"
+                    Cursor="Hand" HorizontalAlignment="Right" VerticalAlignment="Top"
+                    Margin="0,0,104,0"
+                    ToolTip="Clear highlights">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Hit" Background="Transparent" Padding="4,3" CornerRadius="3">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hit" Property="Background"
+                                        Value="{DynamicResource ControlHover}"/>
+                            </Trigger>
+                            <!-- Lit while the mode it turns on is on. -->
+                            <Trigger Property="Tag" Value="on">
+                                <Setter TargetName="Hit" Property="Background" Value="#66FFD800"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+                <Canvas Width="17" Height="16" Margin="0,1,0,0">
+                    <!-- The yellow box, struck out. -->
+                    <Rectangle Canvas.Left="2" Canvas.Top="3" Width="13" Height="10"
+                               RadiusX="1.5" RadiusY="1.5" StrokeThickness="1.5" Stroke="#FFD800"/>
+                    <Path Data="M3,14.5 L14,1.5" Stroke="#E04B4B" StrokeThickness="1.8"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                </Canvas>
+            </Button>
+
+            <Button x:Name="HighlightButton" Focusable="False"
+                    Click="Highlight_Click"
+                    Cursor="Hand" HorizontalAlignment="Right" VerticalAlignment="Top"
+                    Margin="0,0,78,0"
+                    ToolTip="Highlight pairs">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Hit" Background="Transparent" Padding="4,3" CornerRadius="3">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hit" Property="Background"
+                                        Value="{DynamicResource ControlHover}"/>
+                            </Trigger>
+                            <!-- Lit while the mode it turns on is on. -->
+                            <Trigger Property="Tag" Value="on">
+                                <Setter TargetName="Hit" Property="Background" Value="#66FFD800"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+                <Canvas Width="17" Height="16" Margin="0,1,0,0">
+                    <Ellipse Canvas.Left="1.5" Canvas.Top="1" Width="14" Height="14"
+                             Stroke="{DynamicResource AccentBright}" StrokeThickness="1.3"/>
+                    <Ellipse Canvas.Left="5" Canvas.Top="4.5" Width="7" Height="7"
+                             Stroke="{DynamicResource AccentBright}" StrokeThickness="1.3"/>
+                    <Ellipse Canvas.Left="7.2" Canvas.Top="6.7" Width="2.6" Height="2.6"
+                             Fill="{DynamicResource AccentBright}"/>
                 </Canvas>
             </Button>
 

@@ -93,6 +93,8 @@ public partial class MinimalWindow : Window
             if (IsVisible) { AssertTopmost(); _topmostTimer.Start(); }
             else _topmostTimer.Stop();
 
+            if (!IsVisible) SetHighlighting(false);
+
             HookWheel(IsVisible);
         };
 
@@ -325,6 +327,7 @@ public partial class MinimalWindow : Window
     private void Latch(bool locked)
     {
         _locked = locked;
+        if (!locked) SetHighlighting(false);
         ShowLock();
         ApplyExtendedStyle();
         Countdown();
@@ -449,7 +452,9 @@ public partial class MinimalWindow : Window
             return new IntPtr(OverButtons(lParam) ? HtClient : HtCaption);
         }
 
-        if (OverButtons(lParam) || OverControl(lParam))
+        // Highlighting, the whole card takes the mouse: for its rows, and for
+        // the bullseye to show.
+        if (OverButtons(lParam) || (_highlighting ? OverCard(lParam) : OverControl(lParam)))
         {
             handled = true;
             return new IntPtr(HtClient);
@@ -593,7 +598,9 @@ public partial class MinimalWindow : Window
     private IntPtr WheelHook(int code, IntPtr wParam, IntPtr lParam)
     {
         // Every mouse move on the machine comes through here, so anything
-        // that is not the wheel leaves at once.
+        // that is not wanted leaves at once.
+        if (code >= 0 && TakeRightClick((int)wParam)) return 1;
+
         if (code >= 0 && (int)wParam == WmMouseWheel && ScrollByWheel(lParam))
             return 1;
 
@@ -637,7 +644,8 @@ public partial class MinimalWindow : Window
     /// <summary>Whether a screen point lands on either of the card's buttons.</summary>
     private bool OverButtons(IntPtr lParam) =>
         Over(LockButton, lParam) || Over(UndoButton, lParam) || Over(RestoreButton, lParam)
-        || Over(CancelInsertButton, lParam);
+        || Over(CancelInsertButton, lParam) || Over(HighlightButton, lParam)
+        || Over(ClearHighlightsButton, lParam);
 
     /// <summary>Whether a screen point lands on any of the card's buttons.</summary>
     /// <remarks>
@@ -733,6 +741,9 @@ public partial class MinimalWindow : Window
     /// </remarks>
     private void Timestamp_Click(object sender, MouseButtonEventArgs e)
     {
+        // Highlighting, a click on a time is a click on its row.
+        if (_highlighting) return;
+
         if (sender is FrameworkElement { Tag: double seconds }
             && DataContext is MainViewModel vm)
         {

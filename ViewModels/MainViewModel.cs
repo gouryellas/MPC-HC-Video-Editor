@@ -1542,6 +1542,31 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>Drives the minimal overlay's "(no bookmarks yet)" line.</summary>
     public bool HasNoBookmarks => Session.Bookmarks.Count == 0;
 
+    /// <summary>Whether any pair is highlighted: the Clear buttons show on this.</summary>
+    public bool HasHighlights => Session.Bookmarks.Any(b => b.ShowsHighlight);
+
+    /// <summary>Puts the yellow box on a pair, or takes it off.</summary>
+    public void ToggleHighlight(Bookmark bookmark)
+    {
+        if (!bookmark.IsValid || !Session.Bookmarks.Contains(bookmark)) return;
+
+        bookmark.IsHighlighted = !bookmark.IsHighlighted;
+        SaveBookmarks();
+
+        if (bookmark.IsHighlighted) Done($"Bookmark {bookmark.Index} highlighted");
+        else Gone($"Removed the highlight from bookmark {bookmark.Index}");
+    }
+
+    [RelayCommand]
+    private void ClearHighlights()
+    {
+        if (!HasHighlights) return;
+
+        foreach (var b in Session.Bookmarks) b.IsHighlighted = false;
+        SaveBookmarks();
+        Gone("Highlights cleared");
+    }
+
     /// <summary>
     /// The line at the foot of the overlay saying how to get the full window
     /// back.
@@ -12864,6 +12889,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 ? "the cuts were replaced"
                 : "the cuts changed");
 
+        OnPropertyChanged(nameof(HasHighlights));
+
         RecordChange(e.Action switch
         {
             NotifyCollectionChangedAction.Add => "add",
@@ -12891,8 +12918,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 if (!_suspendHistory) _historyBaseline = CaptureBookmarks();
                 return;
 
+            case nameof(Bookmark.IsHighlighted):
+                OnPropertyChanged(nameof(HasHighlights));
+                RecordChange("the highlight");
+                return;
+
             case nameof(Bookmark.StartSeconds):
             case nameof(Bookmark.EndSeconds):
+                OnPropertyChanged(nameof(HasHighlights));
                 RecordChange("the timing");
                 return;
 

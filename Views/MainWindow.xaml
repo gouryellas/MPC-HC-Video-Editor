@@ -655,12 +655,14 @@
              ends up using, and would stop matching the moment either changed.
              Written as &#32; because a space is the one attribute value that
              cannot be read back from the file with any confidence. -->
-        <!-- The yellow the step marker is drawn in, taken from the icon
-             itself: #FFD800 is 615 of its 870 opaque pixels, the rest being
-             its black outline. A theme key would have been a guess at a
-             match, and the whole point of the colour here is that the frame
-             and the arrow are recognisably the same mark. -->
-        <SolidColorBrush x:Key="StepTracker" Color="#FFD800"/>
+        <!-- The orange the step marker is drawn in, the same as the arrow
+             icon's, so that the frame and the arrow are recognisably the
+             same mark. -->
+        <SolidColorBrush x:Key="StepTracker" Color="#FF8C00"/>
+
+        <!-- The box round a highlighted pair. Inset, so the step marker's
+             square stays visible round the outside of it. -->
+        <SolidColorBrush x:Key="HighlightMark" Color="#FFD800"/>
 
         <Style x:Key="RowGap" TargetType="TextBlock">
             <Setter Property="Text" Value="&#32;"/>
@@ -746,6 +748,20 @@
             <Setter Property="Visibility" Value="Collapsed"/>
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsCurrentStep}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="HighlightOutline" TargetType="Border">
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="{StaticResource HighlightMark}"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Margin" Value="2"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShowsHighlight}" Value="True">
                     <Setter Property="Visibility" Value="Visible"/>
                 </DataTrigger>
             </Style.Triggers>
@@ -3437,6 +3453,7 @@
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource StepOutline}"/>
+                                <Border Style="{StaticResource HighlightOutline}"/>
                             </Grid>
                         </DataTemplate>
 
@@ -3527,6 +3544,7 @@
                                                           Content="{Binding}"
                                                           ContentTemplate="{StaticResource NudgeTimesCompact}"/>
                                     </Border>
+                                    <Border Style="{StaticResource HighlightOutline}"/>
                                 </Grid>
                             </Border>
                         </DataTemplate>
@@ -3635,6 +3653,7 @@
                                     </Grid>
                                 </Border>
                                 <Border Style="{StaticResource StepOutline}"/>
+                                <Border Style="{StaticResource HighlightOutline}"/>
                             </Grid>
                         </DataTemplate>
 
@@ -3736,6 +3755,7 @@
                                     </StackPanel>
                                 </Border>
                                 <Border Style="{StaticResource StepOutline}"/>
+                                <Border Style="{StaticResource HighlightOutline}"/>
                             </Grid>
                         </DataTemplate>
 
@@ -4252,6 +4272,13 @@
                                 </StackPanel>
                             </Grid>
     
+                            <!-- There only while a pair is highlighted. -->
+                            <Button DockPanel.Dock="Top" Content="Clear highlights"
+                                    Style="{StaticResource DarkButton}"
+                                    HorizontalAlignment="Right" Margin="4,0,4,6" Padding="8,2"
+                                    Command="{Binding ClearHighlightsCommand}"
+                                    Visibility="{Binding HasHighlights, Converter={StaticResource BoolToVis}}"/>
+
                             <!-- The processing order, when there is one.
                                  Present only while it is set, because its absence
                                  is the ordinary state and a row saying "no order"
@@ -4380,6 +4407,7 @@
     
                                 <ListView.ItemTemplate>
                                     <DataTemplate>
+                                        <Grid>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="28"/>
@@ -4604,6 +4632,8 @@
                                                        Foreground="{DynamicResource LinkBlue}"
                                                        VerticalAlignment="Center" HorizontalAlignment="Right"
                                                        Margin="6,0,0,0"/>
+                                        </Grid>
+                                        <Border Style="{StaticResource HighlightOutline}" Margin="0,-2"/>
                                         </Grid>
                                     </DataTemplate>
                                 </ListView.ItemTemplate>

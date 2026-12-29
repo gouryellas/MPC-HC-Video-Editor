@@ -101,6 +101,9 @@ public class BookmarkService
                     double.TryParse(fields[12], NumberStyles.Float, CultureInfo.InvariantCulture, out var cropH))
                     bookmark.SetCrop(cropX, cropY, cropW, cropH);
 
+                if (fields.Count > 13)
+                    bookmark.IsHighlighted = fields[13] == "1";
+
                 result.Add(bookmark);
                 continue;
             }
@@ -248,7 +251,10 @@ public class BookmarkService
             sb.Append(',');
             sb.Append(Fraction(b.CropWidth));
             sb.Append(',');
-            sb.AppendLine(Fraction(b.CropHeight));
+            sb.Append(Fraction(b.CropHeight));
+
+            // Last, so a build that predates it reads the row as before.
+            sb.AppendLine(b.IsHighlighted ? ",1" : ",0");
         }
 
         var dir = Path.GetDirectoryName(csvPath);
