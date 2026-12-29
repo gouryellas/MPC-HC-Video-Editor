@@ -6385,7 +6385,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>A progress report as the status bar and the log want it.</summary>
     private static string Said(FFmpegProgressEventArgs p) =>
         string.IsNullOrEmpty(p.Detail) ? p.Message
-        : p.Detail.StartsWith("as ", StringComparison.Ordinal) ? $"{p.Message} {p.Detail}"
+        : p.Detail.StartsWith("as ", StringComparison.Ordinal)
+          || p.Detail.StartsWith("from ", StringComparison.Ordinal) ? $"{p.Message} {p.Detail}"
         : $"{p.Message}:  {p.Detail}";
 
     /// <summary>What a drop turned out to be.</summary>

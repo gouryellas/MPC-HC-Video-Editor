@@ -34,6 +34,7 @@ public class ConsoleRecolorTests
     [InlineData("Quick save", "Quick save")]
     [InlineData("Checking the output\u2026", "Checking")]
     [InlineData("Merging cuts from in.mp4", "Merging|from")]
+    [InlineData("Merging segment 3/10 from 0:01 - 0:05 at 4s", "Merging segment|from|at")]
     [InlineData("Splitting segment 1/1 as at[cs1].mp4 from 0:01 - 0:05 at 4s", "Splitting segment|as|from|at")]
     [InlineData("Keeping segment 1/2 as a.mp4 from 0:01 - 0:05 at 4s", "Keeping segment|as|from|at")]
     public void Work_under_way_is_yellow(string text, string words) =>
