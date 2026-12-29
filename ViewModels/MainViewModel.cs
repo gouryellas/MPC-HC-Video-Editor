@@ -258,7 +258,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// in and its messages are long, so the clock steps aside and comes back
     /// when the run is over.
     /// </remarks>
-    public bool ClockShown => ShowStatusbarClock && !IsBusy;
+    public bool ClockShown => ShowStatusbarClock && !IsWorking;
 
     /// <summary>Whether the clock is wanted at all.</summary>
     public bool ShowStatusbarClock
@@ -293,7 +293,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
     partial void OnIsBusyChanged(bool value)
     {
         if (value) CancelInsert();
+        OnPropertyChanged(nameof(IsWorking));
         OnPropertyChanged(nameof(ClockShown));
+        if (!value) _queue.Pump();
     }
 
     /// <summary>Where it was last dropped, or null for never.</summary>
@@ -2725,6 +2727,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // Last, so the opening state is the baseline rather than something
         // half-built: everything above this line is setup, not an edit.
         StartWatchingForHistory();
+
+        InitQueue();
 
         _pollTimer.Start();
     }
@@ -5979,7 +5983,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             // Promised to a run that has not written it yet. There is nothing
             // on disk to overwrite, so it simply takes the next name.
-            if (_claimedOutputs.Contains(candidate))
+            if (_claimedOutputs.Contains(candidate) || _queue.IsPlanned(candidate))
             {
                 candidate = NextFreeName(candidate);
                 continue;
@@ -6061,7 +6065,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     private readonly HashSet<string> _claimedOutputs = new(StringComparer.OrdinalIgnoreCase);
 
-    private bool NameTaken(string path) => File.Exists(path) || _claimedOutputs.Contains(path);
+    private bool NameTaken(string path) =>
+        File.Exists(path) || _claimedOutputs.Contains(path) || _queue.IsPlanned(path);
 
     /// <summary>Holds output names for as long as the operation using them runs.</summary>
     private sealed class OutputClaims(HashSet<string> claimed) : IDisposable
@@ -6876,103 +6881,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        using var claims = new OutputClaims(_claimedOutputs);
-        claims.Add(outPath);
-
-        var fileCount = chosen.Length;
-        var outName = Path.GetFileName(outPath);
-
-        IsBusy = true; ProgressPercent = 0; StatusOnly("Merging…");
-        Job.Begin("Merging files", fileCount, logLine: $"Merging from {SourceList(chosen)}");
-        Job.SetFile(0, Path.GetFileName(chosen[0]));
-
-        // After Job.Begin, so the handler watching IsRunning cannot see the
-        // list go up and the panel still down and clear it again.
-        BeginMergeList(chosen);
-
-        // Not awaited: the merge should not wait on pictures it does not need.
-        // Faulted rather than discarded, for the reason JobProgress.Complete
-        // gives — an unobserved task is how a throw stays invisible.
-        _ = FillMergeListAsync(MergeFiles.ToList(), StoryboardView)
-            .ContinueWith(t => Helpers.Diagnostics.Swallowed("MergeList.Fill", t.Exception!),
-                          TaskContinuationOptions.OnlyOnFaulted);
-
-        var completed = false;
-        try
-        {
-            var progress = new Progress<FFmpegProgressEventArgs>(p =>
-            {
-                ProgressPercent = p.Percent;
-
-                // The step on the panel, the whole sentence on the bar and
-                // in the log. See Said.
-                StatusText = Said(p);
-
-                // Current is the 0-based index of the file being prepared,
-                // which is also the number already finished — exactly what the
-                // counter wants. On the final join it reaches files.Count, so
-                // the counter lands on "5/5" there and not a step earlier.
-                //
-                // This used to be Current + 1 clamped to fileCount, which put
-                // "5/5" on screen while the fifth file was still being prepared
-                // — at 67%, since the percentage is computed against the real
-                // step total of files.Count + 1 — and then held it there for
-                // the whole join. No clamp is needed now: Current never exceeds
-                // files.Count.
-                Job.SetFile(p.Current, p.File ?? outName);
-                Job.Report(p.Message, p.Percent);
-
-                // The same index, read as a position in the file list rather
-                // than as a fraction. Safe here in a way it would not be
-                // elsewhere: this operation's steps are its files, so Current
-                // really is both.
-                MarkMergeStep(p.Current);
-            });
-            await _ffmpeg.ConcatFilesAsync(chosen, outPath, progress);
-
-            // Said as the bookmark merge says it: the bar keeps its short
-            // version, the log gets the full one in green with the folder
-            // and how long it took.
-            StatusOnly($"Merged {fileCount} files → {outName}");
-            LogCreated(outName, Path.GetDirectoryName(outPath) ?? "");
-
-            completed = true;
-        }
-        catch (Exception ex) { Fail("Merge failed"); ShowError(ex.Message, "Merge failed"); }
-        finally
-        {
-            IsBusy = false; ProgressPercent = 0;
-            if (!completed) Job.End();
-        }
-
-        // Holds the finished bar on screen for a few seconds, then hides the
-        // panel itself — so no Job.End() on this path. After the finally, so
-        // the toolbar is usable again while the result is still up.
-        if (completed)
-        {
-            // This path had no summary at all, which made the one place that
-            // reports nothing the one where the inputs are least known — the
-            // files were picked from anywhere rather than cut from a loaded
-            // video. No sync reading here: a concat of whole files has no
-            // marked range to check an output against.
-            var madeDuration = await _ffmpeg.GetDurationAsync(outPath);
-            var madeMb = new FileInfo(outPath) is { Exists: true } made ? made.Length / 1024.0 / 1024.0 : 0;
-
-            Job.Complete($"Merged {fileCount} files into", outName,
-                         summary: $"{fileCount} files · {Bookmark.FormatTime(madeDuration)} · {madeMb:0.#} MB");
-
-            // The inputs, offered for cleanup like every other operation's.
-            // This path was the one that never asked — and it is the one
-            // where the originals are most likely to be unwanted, since the
-            // whole point of it is to replace a handful of files with one.
-            //
-            // No bookmarks: these files were picked from a folder, not cut
-            // from the loaded video, so the session's CSV has nothing to do
-            // with them.
-            await RunPostOperationCleanup(chosen.ToList(),
-                                          includeBookmarks: false,
-                                          justWrote: outPath);
-        }
+        var job = NewJob("Merging files", NewStep(StepKind.Join, outPath, chosen));
+        if (AskDeleteVideos(chosen)) job.DeleteSources.AddRange(chosen);
+        Enqueue(job);
     }
 
     /// <summary>
@@ -7339,109 +7250,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var outPath = await ResolveOutputPathAsync(dlg.FileName);
         if (outPath == null) return;
 
-        using var claims = new OutputClaims(_claimedOutputs);
-        claims.Add(outPath);
-
         // A single cut is a trim; say so rather than reporting a merge of one.
-        var trimming = toMerge.Count == 1;
+        var step = NewStep(StepKind.Cut, outPath, source);
+        step.Cuts = toMerge.Select(CutData.From).ToList();
+        step.FormatKey = format.Key;
 
-        var succeeded = false;
-        string? jobSummary = null;
-
-        IsBusy = true; ProgressPercent = 0; StatusOnly(trimming ? "Trimming…" : "Merging…");
-        Job.Begin(trimming ? "Trimming cut" : "Merging cuts",
-                  logLine: $"{(trimming ? "Trimming cut" : "Merging cuts")} from {Path.GetFileName(source)}");
-        Job.SetFile(1, Path.GetFileName(outPath));
-        try
-        {
-            var progress = new Progress<FFmpegProgressEventArgs>(p =>
-            {
-                ProgressPercent = p.Percent;
-                // The step on the panel, which sits beside the action and
-                // the file it is writing; the whole sentence on the bar and
-                // in the log, which have neither.
-                StatusText = Said(p);
-                Job.Report(p.Message, p.Percent);
-
-                // ItemIndex is the segment being cut, counted against the
-                // list handed over just below — so it indexes that list and
-                // not the session's, which may hold rows this run is not
-                // touching. Absent once the cutting is done and the join has
-                // started, which is no longer any one cut's turn.
-                if (p.ItemIndex is { } segment && segment >= 0 && segment < toMerge.Count)
-                    MarkStep(rows[segment]);
-            });
-            await _ffmpeg.MergeBookmarksAsync(source, outPath, toMerge, progress, default, format,
-                                              trimming ? "Trimming" : "Merging");
-
-            StatusOnly($"Created {Path.GetFileName(outPath)}");
-            LogCreated(Path.GetFileName(outPath), Path.GetDirectoryName(outPath) ?? "");
-
-            // The app now checks what it produced against what was asked for,
-            // and separately whether the audio and video tracks inside it
-            // actually land together — a file can pass the length check while
-            // still carrying a stream offset, since the container's duration
-            // is whichever of the two runs longer.
-            var drift = _ffmpeg.LastAudioDriftSeconds;
-            var driftNoticeable = drift is { } d && Math.Abs(d) > FFmpegService.AudioSyncToleranceSeconds;
-            var driftText = driftNoticeable
-                ? $"audio runs {Math.Abs(drift!.Value) * 1000:0}ms {(drift.Value > 0 ? "longer" : "shorter")} than the video"
-                : null;
-
-            // Measured either way: the panel says what came out even when
-            // something about it is also worth warning over.
-            var finishedDuration = await _ffmpeg.GetDurationAsync(outPath);
-            var sizeMb = new FileInfo(outPath) is { Exists: true } file ? file.Length / 1024.0 / 1024.0 : 0;
-            var made = trimming
-                ? $"{Bookmark.FormatTime(finishedDuration)} · {sizeMb:0.#} MB"
-                : $"{toMerge.Count} cuts · {Bookmark.FormatTime(finishedDuration)} · {sizeMb:0.#} MB";
-
-            jobSummary = driftNoticeable
-                ? $"{made} · {driftText}"
-                : $"{made} · audio in sync";
-
-            if (_ffmpeg.LastOutputWarning is { } warning)
-            {
-                // A held, forced toast either way — something to read, not
-                // just notice — with the sync finding folded in rather than
-                // fired as a second toast, which would just replace this one.
-                var detail = driftText != null ? $"{warning} Also, {driftText}." : warning;
-                WarnAboutOutput("Output doesn't match the marked range", detail);
-            }
-            else if (driftNoticeable)
-            {
-                WarnAboutOutput("Audio may drift out of sync",
-                                char.ToUpperInvariant(driftText![0]) + driftText[1..] +
-                                " — most noticeable near the cut points.");
-            }
-            else
-            {
-                _toast.Show(trimming ? "Trimmed cut" : "Merged cuts", jobSummary, "🎬");
-            }
-
-            succeeded = true;
-        }
-        catch (Exception ex)
-        {
-            var what = trimming ? "Trim failed" : "Merge failed";
-            StatusText = what;
-            ShowError(ex.Message, what);
-        }
-        finally
-        {
-            IsBusy = false; ProgressPercent = 0;
-            ClearStep();
-            if (!succeeded) Job.End();
-        }
-
-        // Not awaited: the cleanup prompt below should come up straight away
-        // rather than after the finished bar has finished holding.
-        if (succeeded)
-            Job.Complete(trimming ? "Trimmed cut into" : $"Merged {toMerge.Count} cuts into",
-                         Path.GetFileName(outPath), summary: jobSummary);
-
-        // Only after the output is on disk.
-        if (succeeded) await RunPostOperationCleanup(source, includeBookmarks: true, justWrote: outPath, csvPath: csvPath);
+        var job = NewJob(toMerge.Count == 1 ? "Trimming cut" : "Merging cuts", step);
+        AskCleanup(job, source, csvPath);
+        Enqueue(job);
     }
 
     [RelayCommand(CanExecute = nameof(CanSplitSelected))]
@@ -7476,18 +7292,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Directory.CreateDirectory(outDir);
 
         var format = OutputFormat;
-        var succeeded = false;
-        var written = 0;
-
-        // What the run actually wrote, in the order it wrote them, for the
-        // line at the end: a count alone does not say which clips those were,
-        // and the names carry the tag the run was using.
-        var writtenNames = new List<string>();
-
         // Every question first: each clip's name is settled before anything
         // is written, so the run itself never stops to ask.
         using var claims = new OutputClaims(_claimedOutputs);
-        var planned = new List<(Bookmark Row, Bookmark Cut, int Number, string OutPath)>();
+        var planned = new List<(Bookmark Cut, string OutPath)>();
 
         BeginNameBatch(toSplit.Count);
         for (int n = 0; n < toSplit.Count; n++)
@@ -7503,64 +7311,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (path == null) continue;   // canceled this clip
 
             claims.Add(path);
-            planned.Add((rows[n], toSplit[n], n + 1, path));
+            planned.Add((toSplit[n], path));
         }
 
         if (planned.Count == 0) return;
 
-        IsBusy = true; ProgressPercent = 0;
-        try
+        var job = NewJob("Splitting clips", planned.Select(p =>
         {
-            Job.Begin("Splitting clips", planned.Count, logLine: $"Splitting clips from {sourceName}");
-            StatusText = "Splitting…";
-            int done = 0;
-            foreach (var (row, b, i, outPath) in planned)
-            {
-                ProgressPercent = (double)(done + 1) / planned.Count * 100;
-                MarkStep(row);
-
-                // The counter reports what is finished, matching the
-                // percentage.
-                Job.SetFile(done, sourceName);
-                Job.Report($"Cutting {b.StartDisplay} → {b.EndDisplay}", (double)done / planned.Count * 100);
-
-                // Written the way a merge writes its segments, because it is
-                // the same work: which cut of how many, into what, over what
-                // range, how long.
-                StatusText = $"Splitting segment {i}/{toSplit.Count} as {Path.GetFileName(outPath)} " +
-                             $"from {b.StartDisplay} - {b.EndDisplay} at {b.EffectiveDurationDisplay}";
-
-                await _ffmpeg.MergeBookmarksAsync(source, outPath, new[] { b }, null, default, format);
-                done++;
-                written++;
-                writtenNames.Add(Path.GetFileName(outPath));
-            }
-            // StatusOnly: the green line below is the log's version of this,
-            // and the bar's own words were landing above it as a second
-            // "Created 7 clip(s)" saying less.
-            {
-                StatusOnly($"Created {written} clip(s) in {outDir}");
-                Console.Add($"Created {written} clip(s): {NameList(writtenNames)} " +
-                            $"in the folder \"{outDir}\" in {Bookmark.FormatDuration(Job.Elapsed.TotalSeconds)}",
-                            StatusLevel.Ok);
-            }
-
-            // A run that wrote nothing gets no cleanup prompt.
-            succeeded = written > 0;
-        }
-        catch (Exception ex) { Fail("Split failed"); ShowError(ex.Message, "Split failed"); }
-        finally
-        {
-            IsBusy = false; ProgressPercent = 0;
-            ClearStep();
-            if (!succeeded) Job.End();
-        }
-
-        // Many outputs rather than one, so the destination folder stands in for
-        // the created file. Not awaited — the cleanup prompt comes first.
-        if (succeeded) Job.Complete($"Split into {written} clip(s) in", outDir);
-
-        if (succeeded) await RunPostOperationCleanup(source, includeBookmarks: true, csvPath: csvPath);
+            var step = NewStep(StepKind.Cut, p.OutPath, source);
+            step.Cuts = new List<CutData> { CutData.From(p.Cut) };
+            step.FormatKey = format.Key;
+            return step;
+        }).ToArray());
+        AskCleanup(job, source, csvPath);
+        Enqueue(job);
     }
 
     /// <summary>
@@ -7608,24 +7372,24 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// caller cannot work out for itself, since the clip is renamed to
     /// whatever was free.
     /// </returns>
-    private async Task<string?> QuickSaveClipAsync(Bookmark? bookmark)
+    private Task<string?> QuickSaveClipAsync(Bookmark? bookmark, string? playlist = null)
     {
         CancelInsert();
         if (bookmark == null)
         {
             Warn("No bookmark to save.");
-            return null;
+            return Task.FromResult<string?>(null);
         }
         if (!bookmark.IsValid)
         {
             Warn("Bookmark is incomplete — close it before saving.");
-            return null;
+            return Task.FromResult<string?>(null);
         }
         if (string.IsNullOrEmpty(Session.VideoPath) || !File.Exists(Session.VideoPath))
         {
             Notify("Source video not found.", "Quick save",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
-            return null;
+            return Task.FromResult<string?>(null);
         }
 
         // The one-click button is the only thing that uses the quick save
@@ -7635,7 +7399,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             Notify("Could not determine where to save the clip.", "Quick save",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
-            return null;
+            return Task.FromResult<string?>(null);
         }
 
         // Taken before the name prompt, as in Merge. The row is kept for the
@@ -7657,7 +7421,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var named = EnforceFileNamePolicy(
             Path.Combine(outDir, Path.GetFileNameWithoutExtension(source) + SuffixBracket() + format.Extension),
             out var nameCanceled);
-        if (nameCanceled) return null;
+        if (nameCanceled) return Task.FromResult<string?>(null);
 
         // Every row builds its name from the video rather than the bookmark,
         // so all of them propose the same file. GetUniqueOutputPath walks
@@ -7678,79 +7442,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
             outputDirectory: outDir,
             bookmark: bookmark);
 
-        using var claims = new OutputClaims(_claimedOutputs);
-        claims.Add(outPath);
+        var step = NewStep(StepKind.Cut, outPath, source);
+        step.Cuts = new List<CutData> { CutData.From(bookmark) };
+        step.FormatKey = format.Key;
+        step.QuickSave = true;
+        step.PlaylistPath = playlist;
+        Enqueue(NewJob("Quick save", step));
 
-        IsBusy = true;
-        ProgressPercent = 0;
-        var succeeded = false;
-        try
-        {
-            // Through the job panel, like every other operation that writes a
-            // file. This used to be a line of status text and a percentage
-            // nailed at 50 — so the one-click save was the only thing in the
-            // program that started, said nothing more, and finished without
-            // the bar, the clock, the chime or any sign it had worked.
-            Job.Begin("Quick save", 1, logLine: $"Quick save from {Path.GetFileName(source)}");
-            Job.SetFile(0, Path.GetFileName(outPath));
-            Job.Report("Cutting " + bookmark.StartDisplay + " → " + bookmark.EndDisplay, 0);
-
-            MarkStep(row);
-            StatusText = $"Saving clip {bookmark.Index} as {Path.GetFileName(outPath)}";
-
-            // Real progress from ffmpeg rather than a figure chosen to look
-            // like something was happening.
-            var progress = new Progress<FFmpegProgressEventArgs>(p =>
-            {
-                ProgressPercent = p.Percent;
-                Job.Report(string.IsNullOrWhiteSpace(p.Message) ? "Cutting" : p.Message, p.Percent);
-            });
-
-            // Reuse the same FFmpeg path that SplitSelected uses — it
-            // honours Speed and IsFlipped on the bookmark.
-            await _ffmpeg.MergeBookmarksAsync(source, outPath, new[] { bookmark }, progress, default, format, "Saving");
-
-            ProgressPercent = 100;
-            StatusOnly($"Created clip → {Path.GetFileName(outPath)}");
-            LogCreated(Path.GetFileName(outPath), Path.GetDirectoryName(outPath) ?? "");
-            succeeded = true;
-
-            // The row's button becomes a check mark. Set here rather than
-            // after the try, so a throw on the way out of the write cannot
-            // leave a row claiming a clip that was never finished.
-            // Not if the row has been moved since: that is a different clip.
-            if (row.StartSeconds == bookmark.StartSeconds && row.EndSeconds == bookmark.EndSeconds)
-                row.QuickSaved = true;
-
-            if (_ffmpeg.LastOutputWarning is { } warning)
-                WarnAboutOutput("Output doesn't match the marked range", warning);
-            else
-                _toast.Show($"Clip {bookmark.Index} saved",
-                            Path.GetFileName(outPath),
-                            "🎬");
-        }
-        catch (Exception ex)
-        {
-            // ShowError rather than a bare MessageBox: it carries the error
-            // icon, which is what makes Windows play the failure sound, and it
-            // colours the status bar on the way past.
-            Fail("Quick save failed");
-            ShowError(ex.Message, "Quick save failed");
-        }
-        finally
-        {
-            IsBusy = false;
-            ProgressPercent = 0;
-            ClearStep();
-            if (!succeeded) Job.End();
-        }
-
-        // After the finally, like the other operations: Complete holds the
-        // finished panel on screen for a few seconds, and nothing that has to
-        // happen on the way out should be waiting behind it.
-        if (succeeded) Job.Complete("Quick saved clip " + bookmark.Index + " to", outPath);
-
-        return succeeded ? outPath : null;
+        return Task.FromResult<string?>(outPath);
     }
 
     /// <summary>
@@ -8728,68 +8427,30 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var format = OutputFormat;
         var label = format.Key.ToUpperInvariant();
 
-        // Sources that converted cleanly, and so are safe to offer for
-        // deletion afterwards. Skipped, canceled and failed files never make
-        // it in, so a failure can never cost the original.
-        var convertedSources = new List<string>();
-
-        IsBusy = true; int done = 0; var errors = new List<string>();
-        Job.Begin("Converting video", ofd.FileNames.Length, logLine: $"Converting video from {SourceList(ofd.FileNames)}");
         BeginNameBatch(ofd.FileNames.Length);
-        foreach (var file in ofd.FileNames)
+        using var claims = new OutputClaims(_claimedOutputs);
+        var jobs = new List<QueueJob>();
+
+        for (var i = 0; i < ofd.FileNames.Length; i++)
         {
-            _batchRemaining = ofd.FileNames.Length - done;
-            Job.SetFile(done, Path.GetFileName(file));
-            Job.Report($"Encoding to {label}", (double)done / ofd.FileNames.Length * 100);
+            var file = ofd.FileNames[i];
+            _batchRemaining = ofd.FileNames.Length - i;
+
             // Suffix-based output: <name>[done].mp4 in the "Save to" folder.
             // A name that is already taken is put to the user rather than
             // silently skipped past.
             var outPath = await ResolveOutputPathAsync(
                 GetSuffixedOutputPath(file, format.Extension, ResolveSaveToDirectory()));
-            if (_runCanceled) break;
-            if (outPath == null) { done++; continue; }
+            if (_runCanceled) { StatusText = "Canceled."; return; }
+            if (outPath == null) continue;
+            claims.Add(outPath);
 
-            StatusText = $"Converting file {done + 1}/{ofd.FileNames.Length}:  " +
-                         $"\"{Path.GetFileName(file)}\" as {Path.GetFileName(outPath)}";
-            ProgressPercent = (double)done / ofd.FileNames.Length * 100;
-
-            // Scale this file's own progress into its slice of the batch, so
-            // the bar advances smoothly across all of them rather than jumping.
-            var slice = 100.0 / ofd.FileNames.Length;
-            var basePct = done * slice;
-            var fileProgress = new Progress<FFmpegProgressEventArgs>(p =>
-            {
-                Job.Report(p.Message, basePct + p.Percent / 100.0 * slice);
-                ProgressPercent = basePct + p.Percent / 100.0 * slice;
-            });
-
-            try
-            {
-                await _ffmpeg.ConvertVideoAsync(file, outPath, format, fileProgress);
-
-                // Converting in place means the "original" is the file we just
-                // wrote — deleting it would throw away the conversion.
-                if (!string.Equals(file, outPath, StringComparison.OrdinalIgnoreCase))
-                    convertedSources.Add(file);
-            }
-            catch (Exception ex) { errors.Add($"{Path.GetFileName(file)}: {ex.Message}"); }
-            done++;
+            var step = NewStep(StepKind.Convert, outPath, file);
+            step.FormatKey = format.Key;
+            jobs.Add(NewJob($"Converting to {label}", step));
         }
-        if (EndCanceledRun()) return;
 
-        IsBusy = false; ProgressPercent = 0;
-
-        Job.Complete(errors.Count == 0
-            ? $"Converted {done} file(s) to {label} in"
-            : $"Converted with {errors.Count} error(s) — output in",
-            ResolveSaveToDirectory());
-
-        Log(errors.Count == 0 ? $"Converted {done} file(s) to {label}" : $"Finished with {errors.Count} error(s)", errors.Count == 0 ? StatusLevel.Ok : StatusLevel.Warning);
-        if (errors.Count > 0) MessageBox.Show(string.Join("\n", errors));
-
-        // Convert has no bookmark file of its own — the loaded session's CSV
-        // belongs to a different video and must not be swept up here.
-        await RunPostOperationCleanup(convertedSources, includeBookmarks: false);
+        EnqueueBatch(jobs);
     }
 
     /// <summary>
@@ -8847,169 +8508,54 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var wantAudio = _lastStripOutputs.HasFlag(StripAudioOutputs.Audio);
         var wantVideo = _lastStripOutputs.HasFlag(StripAudioOutputs.SilentVideo);
 
-        // Each file is one ffmpeg run per output asked for, and the progress
-        // bar has to divide by the total rather than by the file count.
-        var perFile = (wantAudio ? 1 : 0) + (wantVideo ? 1 : 0);
-        var totalSteps = ofd.FileNames.Length * perFile;
-        var step = 0;
-
-        IsBusy = true;
-        int done = 0;
-        int wroteAudio = 0, wroteVideo = 0;
-
-        // A run that threw, as against one the user cancelled at a name prompt.
-        // Only the first is a failure; the second is them changing their mind,
-        // and reporting it as a failure would be calling the user an error.
-        var anyFailed = false;
-        var stripped = new List<string>();
-        Job.Begin("Stripping audio", ofd.FileNames.Length, logLine: $"Stripping audio from {SourceList(ofd.FileNames)}");
         BeginNameBatch(ofd.FileNames.Length);
+        using var claims = new OutputClaims(_claimedOutputs);
+        var jobs = new List<QueueJob>();
 
-        foreach (var file in ofd.FileNames)
+        for (var i = 0; i < ofd.FileNames.Length; i++)
         {
-            _batchRemaining = ofd.FileNames.Length - done;
-            ProgressPercent = (double)step / totalSteps * 100;
-            Job.SetFile(done, Path.GetFileName(file));
+            var file = ofd.FileNames[i];
+            _batchRemaining = ofd.FileNames.Length - i;
 
             // The name is settled once per file, before either output is
-            // written. Both outputs share a stem and differ only in extension,
-            // so a source whose name breaks FileNameRules — spaces and brackets
-            // are common in video filenames — used to raise the same rename
-            // prompt twice for the same name. The second one reads as a
-            // duplicate and gets dismissed, which silently dropped whichever
-            // output it belonged to.
+            // planned. Both share a stem and differ only in extension, so a
+            // name that breaks FileNameRules is only asked about once.
             var named = EnforceFileNamePolicy(
                 GetSuffixedOutputPath(file, Path.GetExtension(file), ResolveSaveToDirectory()),
                 out var nameCanceled);
-
-            // Its runs are not going to happen, so the bar has to be told —
-            // otherwise the denominator counts steps nothing will ever fill and
-            // the job finishes short of 100%.
-            if (nameCanceled) { step += perFile; done++; continue; }
+            if (nameCanceled) continue;
 
             var outDir = Path.GetDirectoryName(named) ?? "";
             var outStem = Path.GetFileNameWithoutExtension(named);
+            var steps = new List<QueueStep>();
 
-            // One ffmpeg run. Returns false when the name was not resolved or
-            // the run failed, so a file only counts as consumed — and only
-            // becomes eligible for cleanup — once everything asked of it worked.
-            async Task<bool> Write(string extension, string label, bool silentCopy,
-                                   Func<string, IProgress<FFmpegProgressEventArgs>, Task> run)
+            async Task Plan(StepKind kind, string candidate)
             {
-                var stem = silentCopy ? SilentStem(outStem) : outStem;
-                var candidate = Path.Combine(outDir, stem + extension);
-
                 // The silent copy carries the source's own extension, so it is
                 // the one output that can be handed the name of the file it is
-                // reading — with the naming tag set to None there is no bracket
-                // to tell them apart. ffmpeg refuses to write in place and
-                // leaves the original as it was, which looks exactly like an
-                // operation that ran and did nothing.
+                // reading.
                 if (string.Equals(candidate, file, StringComparison.OrdinalIgnoreCase))
                     candidate = NextFreeName(candidate);
-
-                if (_runCanceled) return false;
+                if (_runCanceled) return;
 
                 var outPath = await ResolveOutputPathAsync(candidate, enforcePolicy: false);
-                if (outPath == null) return false;
-
-                // The action already says "audio"; joined it reads
-                // "Stripping audio · Extracting to MP3".
-                Job.Report(label, (double)step / totalSteps * 100);
-                StatusText = $"{(silentCopy ? "Stripping" : "Extracting")} file {done + 1}/{ofd.FileNames.Length}:  " +
-                             $"\"{Path.GetFileName(file)}\" as {Path.GetFileName(outPath)}";
-
-                var slice = 100.0 / totalSteps;
-                var basePct = step * slice;
-                var fileProgress = new Progress<FFmpegProgressEventArgs>(p =>
-                {
-                    Job.Report(p.Message, basePct + p.Percent / 100.0 * slice);
-                    ProgressPercent = basePct + p.Percent / 100.0 * slice;
-                });
-
-                try { await run(outPath, fileProgress); }
-                catch (Exception ex)
-                {
-                    anyFailed = true;
-                    ShowError(ex.Message, "Strip audio failed");
-                    return false;
-                }
-                finally { step++; }
-
-                return true;
+                if (outPath == null) return;
+                claims.Add(outPath);
+                steps.Add(NewStep(kind, outPath, file));
             }
 
-            var ok = true;
-            if (wantAudio)
-            {
-                var wrote = await Write(".mp3", "Extracting to MP3", silentCopy: false,
-                                        (o, p) => _ffmpeg.StripAudioAsync(file, o, p));
-                if (wrote) wroteAudio++;
-                ok &= wrote;
-            }
+            if (wantAudio) await Plan(StepKind.StripAudio, Path.Combine(outDir, outStem + ".mp3"));
             if (wantVideo)
-            {
-                var wrote = await Write(Path.GetExtension(file), "Removing the audio track",
-                                        silentCopy: true,
-                                        (o, p) => _ffmpeg.RemoveAudioAsync(file, o, p));
-                if (wrote) wroteVideo++;
-                ok &= wrote;
-            }
+                await Plan(StepKind.RemoveAudio,
+                           Path.Combine(outDir, SilentStem(outStem) + Path.GetExtension(file)));
 
-            if (_runCanceled) break;
-
-            if (ok) stripped.Add(file);
-            done++;
+            if (_runCanceled) { StatusText = "Canceled."; return; }
+            if (steps.Count > 0) jobs.Add(NewJob("Stripping audio", steps.ToArray()));
         }
 
-        if (EndCanceledRun()) return;
-
-        IsBusy = false; ProgressPercent = 0;
-
-        // Counted, not assumed. Asking for both and getting one — because a
-        // name prompt was cancelled or a run failed — used to be reported as
-        // though both had been written.
-        var produced = (wantAudio, wantVideo) switch
-        {
-            (true, true) => $"Extracted the audio from {wroteAudio} file(s) and silenced {wroteVideo}",
-            (false, true) => $"Removed the audio from {wroteVideo} file(s)",
-            _ => $"Extracted the audio from {wroteAudio} file(s)"
-        };
-
-        // Nothing written is not a finished job. Completing regardless is what
-        // had a run that failed — and said so in a dialog — go on to fill the
-        // bar, report what it had produced, and play the finished chime over
-        // the top of the error the user was still reading.
-        //
-        // Counted rather than taken from the last run's result: with several
-        // files picked, some can be written and others fail, and the job is
-        // only a failure when none of them got through.
-        if (anyFailed || (wroteAudio == 0 && wroteVideo == 0))
-        {
-            var what = wantVideo && !wantAudio ? "Audio removal failed" : "Audio extraction failed";
-
-            // What did get written is still said. "Failed" on its own would
-            // hide three files that were written because a fourth was not, and
-            // leave the user hunting for output they already have.
-            var detail = wroteAudio > 0 || wroteVideo > 0 ? $"{what} — {produced}" : what;
-
-            Job.End(detail);
-            Log(detail, wroteAudio > 0 || wroteVideo > 0 ? StatusLevel.Warning : StatusLevel.Failed);
-        }
-        else
-        {
-            Job.Complete(produced + " to", ResolveSaveToDirectory());
-            Done(wantVideo && !wantAudio ? "Audio removal finished" : "Audio extraction finished");
-        }
-
-        // Same rule as Convert: these are files the user picked here, so the
-        // session's bookmark file — which belongs to a different video — is not
-        // swept up with them.
-        await RunPostOperationCleanup(stripped, includeBookmarks: false);
+        EnqueueBatch(jobs);
     }
 
-    // ------------------------------------------------------------------
-    // Remove silences
     // ------------------------------------------------------------------
 
     /// <summary>The last Remove silences settings, offered again next time.</summary>
@@ -9054,95 +8600,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
             GetSuffixedOutputPath(source, format.Extension, ResolveSaveToDirectory()));
         if (outPath == null) return;
 
-        using var claims = new OutputClaims(_claimedOutputs);
-        claims.Add(outPath);
+        var step = NewStep(StepKind.RemoveSilences, outPath, source);
+        step.FormatKey = format.Key;
+        step.Silence = settings;
 
-        var succeeded = false;
-        string? summary = null;
-
-        IsBusy = true; ProgressPercent = 0; StatusOnly("Finding silences…");
-        Job.Begin("Removing silences", logLine: $"Removing silences from {Path.GetFileName(source)}");
-        Job.SetFile(0, Path.GetFileName(source));
-
-        try
-        {
-            // The scan is the first fifth of the bar; cutting and joining
-            // the rest.
-            var scanProgress = new Progress<FFmpegProgressEventArgs>(p =>
-            {
-                ProgressPercent = p.Percent * 0.2;
-                Job.Report("Finding silences", p.Percent * 0.2);
-            });
-
-            var duration = await _ffmpeg.GetDurationAsync(source);
-            var spoken = await _ffmpeg.DetectRangesAsync(source,
-                new DetectionSettings(DetectionMode.Silence, settings.ThresholdDb, settings.MinSilenceSeconds, 0),
-                scanProgress);
-
-            var keep = PadAndJoin(spoken, settings.PaddingSeconds, duration);
-
-            if (keep.Count == 0)
-            {
-                StatusText = "The whole video is silent at that level";
-                ShowInfo("Every part of this video is quieter than the level you set, so there is nothing to keep. " +
-                         "Try a lower number, such as -40.", "Remove silences");
-                return;
-            }
-
-            var kept = keep.Sum(r => r.Duration);
-            var removed = duration - kept;
-
-            if (keep.Count == 1 && removed < 0.5)
-            {
-                StatusText = "No silences long enough to remove";
-                ShowInfo("No silence in this video is long and quiet enough to remove at these settings.",
-                         "Remove silences");
-                return;
-            }
-
-            var cuts = keep.Select((r, i) => new Bookmark
-            {
-                Index = i + 1,
-                StartSeconds = r.Start,
-                EndSeconds = r.End
-            }).ToList();
-
-            var mergeProgress = new Progress<FFmpegProgressEventArgs>(p =>
-            {
-                var pct = 20 + p.Percent * 0.8;
-                ProgressPercent = pct;
-                StatusText = Said(p);
-                Job.Report(p.Message, pct);
-            });
-
-            Job.SetFile(0, Path.GetFileName(outPath));
-            await _ffmpeg.MergeBookmarksAsync(source, outPath, cuts, mergeProgress, default, format, "Keeping");
-
-            var gaps = keep.Count - 1 + (keep[0].Start > 0.05 ? 1 : 0) + (keep[^1].End < duration - 0.05 ? 1 : 0);
-            summary = $"Removed {Bookmark.FormatTime(removed)} of silence in {gaps} place(s) · " +
-                      $"{Bookmark.FormatTime(kept)} left";
-
-            StatusOnly($"Created {Path.GetFileName(outPath)}");
-            LogCreated(Path.GetFileName(outPath), Path.GetDirectoryName(outPath) ?? "");
-            _toast.Show("Silences removed", summary, "🎬");
-            succeeded = true;
-        }
-        catch (Exception ex)
-        {
-            Fail("Remove silences failed");
-            ShowError(ex.Message, "Remove silences failed");
-        }
-        finally
-        {
-            IsBusy = false; ProgressPercent = 0;
-            if (!succeeded) Job.End();
-        }
-
-        if (succeeded)
-        {
-            Job.Complete("Removed silences into", Path.GetFileName(outPath), summary: summary);
-            await RunPostOperationCleanup(new List<string> { source }, includeBookmarks: false, justWrote: outPath);
-        }
+        var job = NewJob("Removing silences", step);
+        if (AskDeleteVideos(new[] { source })) job.DeleteSources.Add(source);
+        Enqueue(job);
     }
 
     /// <summary>
@@ -9196,63 +8660,35 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var label = $"{ask.TargetMegabytes:0.##} MB";
         var files = ofd.FileNames;
 
-        var compressed = new List<string>();
         var skipped = new List<string>();
-        var errors = new List<string>();
-        int done = 0;
-
-        IsBusy = true;
-        Job.Begin($"Compressing to {label}", files.Length, logLine: $"Compressing to {label} from {SourceList(files)}");
+        var jobs = new List<QueueJob>();
         BeginNameBatch(files.Length);
+        using var claims = new OutputClaims(_claimedOutputs);
 
-        foreach (var file in files)
+        for (var i = 0; i < files.Length; i++)
         {
-            _batchRemaining = files.Length - done;
-            Job.SetFile(done, Path.GetFileName(file));
+            var file = files[i];
+            _batchRemaining = files.Length - i;
 
             if (new FileInfo(file).Length <= target)
             {
                 skipped.Add(Path.GetFileName(file));
-                done++;
                 continue;
             }
 
             var outPath = await ResolveOutputPathAsync(
                 GetSuffixedOutputPath(file, ".mp4", ResolveSaveToDirectory()));
-            if (_runCanceled) break;
-            if (outPath == null) { done++; continue; }
+            if (_runCanceled) { StatusText = "Canceled."; return; }
+            if (outPath == null) continue;
+            claims.Add(outPath);
 
-            StatusText = $"Compressing file {done + 1}/{files.Length}:  " +
-                         $"\"{Path.GetFileName(file)}\" as {Path.GetFileName(outPath)}";
-
-            var slice = 100.0 / files.Length;
-            var basePct = done * slice;
-            var fileProgress = new Progress<FFmpegProgressEventArgs>(p =>
-            {
-                Job.Report(p.Message, basePct + p.Percent / 100.0 * slice);
-                ProgressPercent = basePct + p.Percent / 100.0 * slice;
-            });
-
-            try
-            {
-                await _ffmpeg.CompressToSizeAsync(file, outPath, target, fileProgress);
-                compressed.Add(file);
-            }
-            catch (Exception ex) { errors.Add($"{Path.GetFileName(file)}: {ex.Message}"); }
-            done++;
+            var step = NewStep(StepKind.Compress, outPath, file);
+            step.TargetBytes = target;
+            jobs.Add(NewJob($"Compressing to {label}", step));
         }
 
-        if (EndCanceledRun()) return;
-
-        IsBusy = false; ProgressPercent = 0;
-
-        var made = $"Compressed {compressed.Count} file(s) to {label}" +
-                   (skipped.Count > 0 ? $" · {skipped.Count} already under it" : string.Empty);
-
-        if (compressed.Count == 0 && errors.Count == 0)
+        if (jobs.Count == 0 && skipped.Count > 0)
         {
-            Job.End(made);
-            StatusText = made;
             ShowInfo(skipped.Count == 1
                          ? $"{skipped[0]} is already under {label}, so it was left as it is."
                          : $"All {skipped.Count} files are already under {label}, so they were left as they are.",
@@ -9260,23 +8696,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (errors.Count > 0)
-        {
-            Job.End($"{made} · {errors.Count} failed");
-            Warn($"Finished with {errors.Count} error(s)");
-            ShowError(string.Join("\n\n", errors), "Compress to size");
-        }
-        else
-        {
-            Job.Complete(made + " in", ResolveSaveToDirectory());
-            Done(made);
-        }
-
-        await RunPostOperationCleanup(compressed, includeBookmarks: false);
+        EnqueueBatch(jobs);
     }
 
-    // ------------------------------------------------------------------
-    // Watermark
     // ------------------------------------------------------------------
 
     /// <summary>The last watermark, offered again next time.</summary>
@@ -9297,67 +8719,30 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         var format = OutputFormat;
         var files = ofd.FileNames;
-        var marked = new List<string>();
-        var errors = new List<string>();
-        int done = 0;
-
-        IsBusy = true;
-        Job.Begin("Adding watermark", files.Length, logLine: $"Adding watermark from {SourceList(files)}");
+        var jobs = new List<QueueJob>();
         BeginNameBatch(files.Length);
+        using var claims = new OutputClaims(_claimedOutputs);
 
-        foreach (var file in files)
+        for (var i = 0; i < files.Length; i++)
         {
-            _batchRemaining = files.Length - done;
-            Job.SetFile(done, Path.GetFileName(file));
+            var file = files[i];
+            _batchRemaining = files.Length - i;
 
             var outPath = await ResolveOutputPathAsync(
                 GetSuffixedOutputPath(file, format.Extension, ResolveSaveToDirectory()));
-            if (_runCanceled) break;
-            if (outPath == null) { done++; continue; }
+            if (_runCanceled) { StatusText = "Canceled."; return; }
+            if (outPath == null) continue;
+            claims.Add(outPath);
 
-            StatusText = $"Watermarking file {done + 1}/{files.Length}:  " +
-                         $"\"{Path.GetFileName(file)}\" as {Path.GetFileName(outPath)}";
-
-            var slice = 100.0 / files.Length;
-            var basePct = done * slice;
-            var fileProgress = new Progress<FFmpegProgressEventArgs>(p =>
-            {
-                Job.Report("Encoding", basePct + p.Percent / 100.0 * slice);
-                ProgressPercent = basePct + p.Percent / 100.0 * slice;
-            });
-
-            try
-            {
-                await _ffmpeg.AddWatermarkAsync(file, outPath, ask.Spec, format, fileProgress);
-                if (!string.Equals(file, outPath, StringComparison.OrdinalIgnoreCase)) marked.Add(file);
-            }
-            catch (Exception ex) { errors.Add($"{Path.GetFileName(file)}: {ex.Message}"); }
-            done++;
+            var step = NewStep(StepKind.Watermark, outPath, file);
+            step.FormatKey = format.Key;
+            step.Watermark = ask.Spec;
+            jobs.Add(NewJob("Adding watermark", step));
         }
 
-        if (EndCanceledRun()) return;
-
-        IsBusy = false; ProgressPercent = 0;
-
-        var made = $"Watermarked {marked.Count} file(s)";
-
-        if (errors.Count > 0)
-        {
-            Job.End($"{made} · {errors.Count} failed");
-            Warn($"Finished with {errors.Count} error(s)");
-            ShowError(string.Join("\n\n", errors), "Add watermark");
-        }
-        else
-        {
-            Job.Complete(made + " in", ResolveSaveToDirectory());
-            Done(made);
-        }
-
-        await RunPostOperationCleanup(marked, includeBookmarks: false);
+        EnqueueBatch(jobs);
     }
 
-    // ------------------------------------------------------------------
-    // Strip metadata
     // ------------------------------------------------------------------
 
     /// <summary>
@@ -9566,29 +8951,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         if (string.IsNullOrWhiteSpace(target)) return;
 
-        var written = new List<string>();
-
+        // Each job adds its own clip once it has written it.
         foreach (var clip in clips)
-        {
-            var path = await QuickSaveClipAsync(clip);
-            if (path is not null) written.Add(path);
-        }
-
-        if (written.Count == 0)
-        {
-            Warn("Nothing was saved, so nothing was added.");
-            return;
-        }
-
-        _playlists.AddFiles(target, written);
-        PlaylistsChanged?.Invoke();
-
-        Done(written.Count == 1
-            ? $"Added {Path.GetFileName(written[0])} → {Path.GetFileName(target)}"
-            : $"Added {written.Count} clips → {Path.GetFileName(target)}");
-
-        _toast.Show(written.Count == 1 ? "Clip added to playlist" : $"{written.Count} clips added to playlist",
-                    Path.GetFileName(target), "➕");
+            await QuickSaveClipAsync(clip, target);
     }
 
     // ------------------------------------------------------------------
@@ -13680,38 +13045,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
             GetSuffixedOutputPath(video, OutputFormat.Extension, outDir));
         if (outPath == null) return;
 
-        IsBusy = true; ProgressPercent = 0;
-        Job.Begin("Cropping video", 1, logLine: $"Cropping video from {Path.GetFileName(video)}");
-        Job.SetFile(0, Path.GetFileName(video));
-        StatusText = $"Cropping video as {Path.GetFileName(outPath)}";
-
-        var written = false;
-
-        try
-        {
-            var progress = new Progress<FFmpegProgressEventArgs>(p =>
-            {
-                Job.Report(p.Message, p.Percent);
-                ProgressPercent = p.Percent;
-            });
-
-            await _ffmpeg.CropVideoAsync(video, outPath, x, y, w, h, progress);
-            written = true;
-
-            Done($"Cropped to {w * 100:0}% × {h * 100:0}% — wrote {Path.GetFileName(outPath)}");
-        }
-        catch (Exception ex)
-        {
-            ReportFailure("Crop failed");
-            MessageBox.Show(ex.Message, "Crop", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        finally
-        {
-            IsBusy = false; ProgressPercent = 0;
-            if (!written) Job.End();
-        }
-
-        if (written) Job.Complete("Cropped video written to", outDir);
+        var step = NewStep(StepKind.Crop, outPath, video);
+        (step.CropX, step.CropY, step.CropWidth, step.CropHeight) = (x, y, w, h);
+        step.FormatKey = OutputFormat.Key;
+        Enqueue(NewJob("Cropping video", step));
     }
 
     /// <summary>A PNG in memory as something the view can draw.</summary>
@@ -13796,62 +13133,30 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _lastAnimationChoice = dlg.Choice;
 
         var choice = dlg.Choice;
-        var written = 0;
         var label = choice.Webp ? "WebP" : "GIF";
 
-        IsBusy = true; ProgressPercent = 0;
-        Job.Begin($"Exporting {label}", cuts.Count, logLine: $"Exporting {label} from {sourceName}");
         BeginNameBatch(cuts.Count);
+        using var claims = new OutputClaims(_claimedOutputs);
+        var steps = new List<QueueStep>();
 
-        try
+        for (var i = 0; i < cuts.Count; i++)
         {
-            var i = 0;
-            foreach (var b in cuts)
-            {
-                i++;
-                _batchRemaining = cuts.Count - i + 1;
-                Job.SetFile(i - 1, sourceName);
+            _batchRemaining = cuts.Count - i;
 
-                var outPath = await ResolveOutputPathAsync(
-                    BuildSplitPath(outDir, sourceName, i, choice.Extension, b));
-                if (_runCanceled) break;
-                if (outPath == null) continue;
+            var outPath = await ResolveOutputPathAsync(
+                BuildSplitPath(outDir, sourceName, i + 1, choice.Extension, cuts[i]));
+            if (_runCanceled) { StatusText = $"{label} export canceled."; return; }
+            if (outPath == null) continue;
+            claims.Add(outPath);
 
-                StatusText = $"Exporting segment {i}/{cuts.Count} as {Path.GetFileName(outPath)} " +
-                             $"from {b.StartDisplay} - {b.EndDisplay}";
-
-                var slice = 100.0 / cuts.Count;
-                var basePct = (i - 1) * slice;
-                var progress = new Progress<FFmpegProgressEventArgs>(p =>
-                {
-                    Job.Report(p.Message, basePct + p.Percent / 100.0 * slice);
-                    ProgressPercent = basePct + p.Percent / 100.0 * slice;
-                });
-
-                await _ffmpeg.ExportAnimationAsync(source, outPath, b,
-                                                   choice.Webp, choice.Fps, choice.Width, progress);
-                written++;
-            }
-
-            if (_runCanceled) StatusText = $"{label} export canceled.";
-            else Done($"Wrote {written} {label} file(s) to {outDir}");
-        }
-        catch (Exception ex)
-        {
-            ReportFailure($"{label} export failed");
-            ShowError(ex.Message, $"{label} export failed");
-        }
-        finally
-        {
-            IsBusy = false; ProgressPercent = 0;
-            if (written == 0 || _runCanceled) Job.End();
+            var step = NewStep(StepKind.Animation, outPath, source);
+            step.Cuts = new List<CutData> { CutData.From(cuts[i]) };
+            (step.Webp, step.Fps, step.Width) = (choice.Webp, choice.Fps, choice.Width);
+            steps.Add(step);
         }
 
-        // No cleanup call. The source is still the only copy of the footage —
-        // an animation is a derivative to send somewhere, not a replacement for
-        // the video, so deleting the original after one would be wrong whatever
-        // the Cleanup setting says.
-        if (written > 0 && !_runCanceled) Job.Complete($"Exported {written} {label} file(s) to", outDir);
+        // Nothing to delete: the video is still the only copy of the footage.
+        if (steps.Count > 0) Enqueue(NewJob($"Exporting {label}", steps.ToArray()));
     }
 
     // ------------------------------------------------------------------
@@ -14700,6 +14005,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // consequence if it is skipped.
         Try(() => _queue.Close(keep: true));
         Try(() => _ffmpeg.KillAll());
+        Try(() => _queueFfmpeg.KillAll());
 
         Try(() => _hotkeys.Dispose());
         Try(() => _toast.Dispose());
