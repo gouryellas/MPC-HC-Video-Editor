@@ -92,6 +92,8 @@ public partial class MinimalWindow : Window
         {
             if (IsVisible) { AssertTopmost(); _topmostTimer.Start(); }
             else _topmostTimer.Stop();
+
+            HookWheel(IsVisible);
         };
 
         // The extended styles cannot be set before there is a handle to set
@@ -543,6 +545,81 @@ public partial class MinimalWindow : Window
 
         ListScroll.ScrollToVerticalOffset(
             _dragFromOffset + _dragTrack.ValueFromDistance(0, moved));
+    }
+
+    private const int WhMouseLl = 14;
+    private const int WmMouseWheel = 0x020A;
+
+    private delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetWindowsHookEx(int id, HookProc proc, IntPtr module, uint thread);
+
+    [DllImport("user32.dll")]
+    private static extern bool UnhookWindowsHookEx(IntPtr hook);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr GetModuleHandle(string? name);
+
+    /// <summary>Held in a field so it outlives the hook that calls it.</summary>
+    private HookProc? _wheelProc;
+    private IntPtr _wheelHook;
+
+    /// <summary>
+    /// Watches the wheel while the card is showing.
+    /// </summary>
+    /// <remarks>
+    /// The hit test cannot do this. It passes a point through for the wheel
+    /// and the click alike, and the card has to scroll under the pointer
+    /// while its clicks still reach the video.
+    /// </remarks>
+    private void HookWheel(bool on)
+    {
+        if (on && _wheelHook == IntPtr.Zero)
+        {
+            _wheelProc ??= WheelHook;
+            _wheelHook = SetWindowsHookEx(WhMouseLl, _wheelProc, GetModuleHandle(null), 0);
+        }
+        else if (!on && _wheelHook != IntPtr.Zero)
+        {
+            UnhookWindowsHookEx(_wheelHook);
+            _wheelHook = IntPtr.Zero;
+        }
+    }
+
+    private IntPtr WheelHook(int code, IntPtr wParam, IntPtr lParam)
+    {
+        // Every mouse move on the machine comes through here, so anything
+        // that is not the wheel leaves at once.
+        if (code >= 0 && (int)wParam == WmMouseWheel && ScrollByWheel(lParam))
+            return 1;
+
+        return CallNextHookEx(_wheelHook, code, wParam, lParam);
+    }
+
+    /// <summary>
+    /// Scrolls the list if the wheel turned over the card. False leaves the
+    /// wheel to whatever is underneath.
+    /// </summary>
+    private bool ScrollByWheel(IntPtr data)
+    {
+        if (ListScroll.ScrollableHeight <= 0) return false;
+
+        // MSLLHOOKSTRUCT: the point, then the turn in the high word of the
+        // next field.
+        var screen = new Point(Marshal.ReadInt32(data, 0), Marshal.ReadInt32(data, 4));
+        var turn = (short)(Marshal.ReadInt32(data, 8) >> 16);
+
+        var at = Panel.PointFromScreen(screen);
+        if (at.X < 0 || at.Y < 0 || at.X > Panel.ActualWidth || at.Y > Panel.ActualHeight)
+            return false;
+
+        // 48 a notch, what a ScrollViewer moves by itself.
+        ListScroll.ScrollToVerticalOffset(ListScroll.VerticalOffset - turn * 48.0 / 120);
+        return true;
     }
 
     /// <summary>The screen point packed into lParam.</summary>
