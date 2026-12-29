@@ -1719,6 +1719,9 @@ public partial class MainWindow : Window
         if (e.PropertyName == nameof(MainViewModel.StatusLevel))
             FlashStatusStrip();
 
+        if (e.PropertyName == nameof(MainViewModel.MergeStepDisplay))
+            CentreOnMergeStep();
+
 
         // The tick marking the loaded playlist is drawn when the menu is
         // built, and loading one does not change the set of playlists — so
@@ -1764,11 +1767,12 @@ public partial class MainWindow : Window
         list.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
         {
             if (Scroller(list) is not { } view) return;
+            if (list.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement row) return;
 
-            // Virtualised lists scroll by item and measure their viewport in
-            // items; the storyboards, which wrap, scroll by pixel. The same
-            // sum in the wrong units lands the row anywhere but the middle.
-            if (view.CanContentScroll)
+            // Only a virtualising panel scrolls by item. The storyboards'
+            // panels scroll by pixel, though CanContentScroll is on for
+            // them too, so the panel is what has to be asked.
+            if (view.CanContentScroll && VisualTreeHelper.GetParent(row) is VirtualizingStackPanel)
             {
                 var index = list.Items.IndexOf(item);
                 if (index < 0) return;
@@ -1777,12 +1781,30 @@ public partial class MainWindow : Window
                 return;
             }
 
-            if (list.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement row) return;
+            CentreByPixel(view, row);
+        }));
+    }
 
-            var top = row.TransformToAncestor(view).Transform(new Point(0, 0)).Y;
-            var middle = view.VerticalOffset + top - (view.ViewportHeight - row.ActualHeight) / 2;
+    private static void CentreByPixel(ScrollViewer view, FrameworkElement row)
+    {
+        var top = row.TransformToAncestor(view).Transform(new Point(0, 0)).Y;
+        var middle = view.VerticalOffset + top - (view.ViewportHeight - row.ActualHeight) / 2;
 
-            view.ScrollToVerticalOffset(Math.Max(0, Math.Min(middle, view.ScrollableHeight)));
+        view.ScrollToVerticalOffset(Math.Max(0, Math.Min(middle, view.ScrollableHeight)));
+    }
+
+    /// <summary>The same for the merge list, at the file being prepared.</summary>
+    private void CentreOnMergeStep()
+    {
+        // Queued, because on the first file the list is only just shown.
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            var item = _vm?.MergeFiles.FirstOrDefault(f => f.IsCurrentStep);
+            if (item is null) return;
+
+            if (MergeList.ItemContainerGenerator.ContainerFromItem(item) is FrameworkElement row
+                && row.IsVisible)
+                CentreByPixel(MergeScroll, row);
         }));
     }
 
