@@ -4237,6 +4237,13 @@
                                          out from under the pointer. A click on
                                          the track or an arrow key applies at
                                          once, as it does in Settings. -->
+                                    <!-- There only while a pair is highlighted. -->
+                                    <Button Content="Clear highlights" Style="{StaticResource DarkButton}"
+                                            VerticalAlignment="Center" FontSize="11"
+                                            Margin="0,0,10,0" Padding="8,0"
+                                            Command="{Binding ClearHighlightsCommand}"
+                                            Visibility="{Binding HasHighlights, Converter={StaticResource BoolToVis}}"/>
+
                                     <TextBlock Text="UI" VerticalAlignment="Center" FontSize="11"
                                                Foreground="{DynamicResource TextDim}" Margin="0,0,6,0"/>
                                     <Slider x:Name="ScaleBar" Width="86" VerticalAlignment="Center"
@@ -4273,16 +4280,11 @@
                             </Grid>
     
                             <!-- There only while a pair is highlighted. -->
-                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal"
-                                        HorizontalAlignment="Right" Margin="4,0,4,6"
-                                        Visibility="{Binding HasHighlights, Converter={StaticResource BoolToVis}}">
-                                <Button Content="Select highlighted" Style="{StaticResource DarkButton}"
-                                        Margin="0,0,6,0" Padding="8,2"
-                                        Command="{Binding SelectHighlightedCommand}"/>
-                                <Button Content="Clear highlights" Style="{StaticResource DarkButton}"
-                                        Padding="8,2"
-                                        Command="{Binding ClearHighlightsCommand}"/>
-                            </StackPanel>
+                            <Button DockPanel.Dock="Top" Content="Select highlighted"
+                                    Style="{StaticResource DarkButton}"
+                                    HorizontalAlignment="Right" Margin="4,0,4,6" Padding="8,2"
+                                    Command="{Binding SelectHighlightedCommand}"
+                                    Visibility="{Binding HasHighlights, Converter={StaticResource BoolToVis}}"/>
 
                             <!-- The processing order, when there is one.
                                  Present only while it is set, because its absence
