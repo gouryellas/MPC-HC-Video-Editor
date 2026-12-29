@@ -1557,6 +1557,25 @@ public partial class MainViewModel : ObservableObject, IDisposable
         else Gone($"Removed the highlight from bookmark {bookmark.Index}");
     }
 
+    /// <summary>
+    /// Checks the highlighted pairs and nothing else, so that Merge, Save and
+    /// the rest act on exactly those.
+    /// </summary>
+    [RelayCommand]
+    private void SelectHighlighted()
+    {
+        if (!HasHighlights) return;
+
+        foreach (var b in Session.Bookmarks) b.IsSelected = b.ShowsHighlight;
+
+        var count = Session.Bookmarks.Count(b => b.ShowsHighlight);
+        var said = $"Selected {count} highlighted {Bookmarks(count)}";
+        Done(said);
+
+        // The overlay has no check boxes to show it happened.
+        _toast.Show(said, "", "✓");
+    }
+
     [RelayCommand]
     private void ClearHighlights()
     {

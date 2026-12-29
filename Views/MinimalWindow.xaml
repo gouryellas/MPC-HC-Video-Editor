@@ -100,7 +100,7 @@
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                 <TextBlock Text="{Binding Session.VideoFileName}" Foreground="{DynamicResource AccentBright}"
                            FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                           VerticalAlignment="Center" Margin="0,0,130,0"/>
+                           VerticalAlignment="Center" Margin="0,0,156,0"/>
             </DockPanel>
 
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8"
@@ -295,6 +295,38 @@
                           Stroke="#E04B4B" StrokeThickness="1.7"
                           StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                     <Path Data="M5.3,11.2 L3.3,8 L7.3,8 Z" Fill="#E04B4B"/>
+                </Canvas>
+            </Button>
+
+            <Button x:Name="SelectHighlightsButton" Focusable="False"
+                    Command="{Binding SelectHighlightedCommand}"
+                    Visibility="{Binding HasHighlights, Converter={StaticResource MinimalBoolToVis}}"
+                    Cursor="Hand" HorizontalAlignment="Right" VerticalAlignment="Top"
+                    Margin="0,0,130,0"
+                    ToolTip="Select highlighted">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Hit" Background="Transparent" Padding="4,3" CornerRadius="3">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hit" Property="Background"
+                                        Value="{DynamicResource ControlHover}"/>
+                            </Trigger>
+                            <!-- Lit while the mode it turns on is on. -->
+                            <Trigger Property="Tag" Value="on">
+                                <Setter TargetName="Hit" Property="Background" Value="#66FFD800"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+                <Canvas Width="17" Height="16" Margin="0,1,0,0">
+                    <!-- The yellow box, checked. -->
+                    <Rectangle Canvas.Left="2" Canvas.Top="3" Width="13" Height="10"
+                               RadiusX="1.5" RadiusY="1.5" StrokeThickness="1.5" Stroke="#FFD800"/>
+                    <Path Data="M5,8 L7.5,10.5 L12,5.5" Stroke="{DynamicResource AccentBright}"
+                          StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
                 </Canvas>
             </Button>
 

@@ -4273,11 +4273,16 @@
                             </Grid>
     
                             <!-- There only while a pair is highlighted. -->
-                            <Button DockPanel.Dock="Top" Content="Clear highlights"
-                                    Style="{StaticResource DarkButton}"
-                                    HorizontalAlignment="Right" Margin="4,0,4,6" Padding="8,2"
-                                    Command="{Binding ClearHighlightsCommand}"
-                                    Visibility="{Binding HasHighlights, Converter={StaticResource BoolToVis}}"/>
+                            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal"
+                                        HorizontalAlignment="Right" Margin="4,0,4,6"
+                                        Visibility="{Binding HasHighlights, Converter={StaticResource BoolToVis}}">
+                                <Button Content="Select highlighted" Style="{StaticResource DarkButton}"
+                                        Margin="0,0,6,0" Padding="8,2"
+                                        Command="{Binding SelectHighlightedCommand}"/>
+                                <Button Content="Clear highlights" Style="{StaticResource DarkButton}"
+                                        Padding="8,2"
+                                        Command="{Binding ClearHighlightsCommand}"/>
+                            </StackPanel>
 
                             <!-- The processing order, when there is one.
                                  Present only while it is set, because its absence
