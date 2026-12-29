@@ -735,6 +735,22 @@
             </Style.Triggers>
         </Style>
 
+        <!-- The same marker drawn round a whole clip, for the picture
+             layouts: a square laid over the tile, so nothing moves as it
+             arrives or leaves, and clicks pass through it. -->
+        <Style x:Key="StepOutline" TargetType="Border">
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="{StaticResource StepTracker}"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCurrentStep}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="RowIndexNumber" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Foreground" Value="{DynamicResource LinkBlue}"/>
@@ -3316,109 +3332,112 @@
                              itself, the name sits along its foot, and the times
                              are centred underneath. -->
                         <DataTemplate x:Key="StoryboardCards">
-                            <Border Width="168" Padding="6"
-                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                    CornerRadius="4">
-                                <StackPanel>
-                                    <!-- Fixed box whether or not a frame has
-                                         arrived, so cards do not jump about as
-                                         the thumbnails fill in one by one. The
-                                         black behind is what an undrawn card
-                                         shows, and what letterboxes a frame
-                                         whose shape does not match the box. -->
-                                    <Border Height="88" Background="#FF000000" CornerRadius="2"
-                                            Style="{StaticResource StepFrame}"
-                                            ClipToBounds="True">
-                                        <Grid>
-                                            <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
+                            <Grid>
+                                <Border Width="168" Padding="6"
+                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                        CornerRadius="4">
+                                    <StackPanel>
+                                        <!-- Fixed box whether or not a frame has
+                                             arrived, so cards do not jump about as
+                                             the thumbnails fill in one by one. The
+                                             black behind is what an undrawn card
+                                             shows, and what letterboxes a frame
+                                             whose shape does not match the box. -->
+                                        <Border Height="88" Background="#FF000000" CornerRadius="2"
+                                                BorderThickness="2" BorderBrush="Transparent"
+                                                ClipToBounds="True">
+                                            <Grid>
+                                                <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
 
-                                            <!-- Both on one plate rather than two:
-                                                 they are read together, and a frame
-                                                 can be any colour at all — white
-                                                 snow behind a white tick is no tick.
-                                                 The plate is what makes either of
-                                                 them legible on every frame instead
-                                                 of on most of them. -->
-                                            <Border HorizontalAlignment="Left" VerticalAlignment="Top"
-                                                    Margin="4" Padding="3,1"
-                                                    Background="#A0000000" CornerRadius="3">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <!-- Quick save, as on the bookmark list:
-                                                         one click writes this clip on its
-                                                         own, and the icon becomes a check
-                                                         mark once it has. Same style as the
-                                                         list, so the two never drift. -->
-                                                    <Button Style="{StaticResource RowQuickSave}"
-                                                            Margin="0,0,4,0"
-                                                            Visibility="{Binding IsValid, Converter={StaticResource BoolToVis}}"
-                                                            Command="{Binding DataContext.SplitSingleCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
-                                                            CommandParameter="{Binding}"/>
-                                                    <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                                              VerticalAlignment="Center"/>
-                                                    <TextBlock Text="{Binding Index}" Style="{StaticResource RowIndexNumber}"
-                                                               Margin="4,0,1,0"/>
-                                                </StackPanel>
-                                            </Border>
-
-                                            <!-- The name and the marks along the
-                                                 foot of the picture. Inside rather
-                                                 than above or below it, so a card
-                                                 is the same height however much it
-                                                 has to say and a row of them lines
-                                                 up regardless.
-
-                                                 One plate holding both, each line
-                                                 appearing only if it has something
-                                                 to say — two plates stacked would
-                                                 show a seam between them on a cut
-                                                 that had both. -->
-                                            <Border VerticalAlignment="Bottom" Background="#A0000000"
-                                                    Padding="4,1">
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                        <Style.Triggers>
-                                                            <MultiDataTrigger>
-                                                                <MultiDataTrigger.Conditions>
-                                                                    <Condition Binding="{Binding HasLabel}" Value="False"/>
-                                                                    <Condition Binding="{Binding HasEffects}" Value="False"/>
-                                                                </MultiDataTrigger.Conditions>
-                                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                            </MultiDataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-                                                <StackPanel>
-                                                    <TextBlock Text="{Binding Label}" FontSize="11"
-                                                               HorizontalAlignment="Center"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               Foreground="{DynamicResource ValueYellow}"
-                                                               ToolTip="{Binding Label}"
-                                                               Visibility="{Binding HasLabel, Converter={StaticResource BoolToVis}}"/>
-                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
-                                                                Visibility="{Binding HasEffects, Converter={StaticResource BoolToVis}}">
-                                                        <Path Style="{StaticResource RotationMark}" Margin="0,0,3,0"
-                                                              Visibility="{Binding ShowsRotationMark, Converter={StaticResource BoolToVis}}"/>
-                                                        <ItemsControl ItemsSource="{Binding EffectMarks}" FontSize="11"
-                                                      VerticalAlignment="Center"
-                                                      ItemsPanel="{StaticResource EffectMarksPanel}"
-                                                      ItemTemplate="{StaticResource EffectMarkTemplate}"/>
+                                                <!-- Both on one plate rather than two:
+                                                     they are read together, and a frame
+                                                     can be any colour at all — white
+                                                     snow behind a white tick is no tick.
+                                                     The plate is what makes either of
+                                                     them legible on every frame instead
+                                                     of on most of them. -->
+                                                <Border HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                        Margin="4" Padding="3,1"
+                                                        Background="#A0000000" CornerRadius="3">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <!-- Quick save, as on the bookmark list:
+                                                             one click writes this clip on its
+                                                             own, and the icon becomes a check
+                                                             mark once it has. Same style as the
+                                                             list, so the two never drift. -->
+                                                        <Button Style="{StaticResource RowQuickSave}"
+                                                                Margin="0,0,4,0"
+                                                                Visibility="{Binding IsValid, Converter={StaticResource BoolToVis}}"
+                                                                Command="{Binding DataContext.SplitSingleCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                                                CommandParameter="{Binding}"/>
+                                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                                  VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding Index}" Style="{StaticResource RowIndexNumber}"
+                                                                   Margin="4,0,1,0"/>
                                                     </StackPanel>
-                                                </StackPanel>
-                                            </Border>
-                                        </Grid>
-                                    </Border>
+                                                </Border>
 
-                                    <!-- Times, nudge arrows and all, with the length
-                                         on the line under them. -->
-                                    <ContentPresenter Margin="0,5,0,0"
-                                                      TextElement.FontFamily="Consolas"
-                                                      TextElement.FontSize="11"
-                                                      TextElement.Foreground="{DynamicResource TextSecondary}"
-                                                      Content="{Binding}"
-                                                      ContentTemplate="{StaticResource NudgeTimesStacked}"/>
-                                </StackPanel>
-                            </Border>
+                                                <!-- The name and the marks along the
+                                                     foot of the picture. Inside rather
+                                                     than above or below it, so a card
+                                                     is the same height however much it
+                                                     has to say and a row of them lines
+                                                     up regardless.
+
+                                                     One plate holding both, each line
+                                                     appearing only if it has something
+                                                     to say — two plates stacked would
+                                                     show a seam between them on a cut
+                                                     that had both. -->
+                                                <Border VerticalAlignment="Bottom" Background="#A0000000"
+                                                        Padding="4,1">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Visibility" Value="Visible"/>
+                                                            <Style.Triggers>
+                                                                <MultiDataTrigger>
+                                                                    <MultiDataTrigger.Conditions>
+                                                                        <Condition Binding="{Binding HasLabel}" Value="False"/>
+                                                                        <Condition Binding="{Binding HasEffects}" Value="False"/>
+                                                                    </MultiDataTrigger.Conditions>
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </MultiDataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Label}" FontSize="11"
+                                                                   HorizontalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource ValueYellow}"
+                                                                   ToolTip="{Binding Label}"
+                                                                   Visibility="{Binding HasLabel, Converter={StaticResource BoolToVis}}"/>
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
+                                                                    Visibility="{Binding HasEffects, Converter={StaticResource BoolToVis}}">
+                                                            <Path Style="{StaticResource RotationMark}" Margin="0,0,3,0"
+                                                                  Visibility="{Binding ShowsRotationMark, Converter={StaticResource BoolToVis}}"/>
+                                                            <ItemsControl ItemsSource="{Binding EffectMarks}" FontSize="11"
+                                                          VerticalAlignment="Center"
+                                                          ItemsPanel="{StaticResource EffectMarksPanel}"
+                                                          ItemTemplate="{StaticResource EffectMarkTemplate}"/>
+                                                        </StackPanel>
+                                                    </StackPanel>
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+
+                                        <!-- Times, nudge arrows and all, with the length
+                                             on the line under them. -->
+                                        <ContentPresenter Margin="0,5,0,0"
+                                                          TextElement.FontFamily="Consolas"
+                                                          TextElement.FontSize="11"
+                                                          TextElement.Foreground="{DynamicResource TextSecondary}"
+                                                          Content="{Binding}"
+                                                          ContentTemplate="{StaticResource NudgeTimesStacked}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource StepOutline}"/>
+                            </Grid>
                         </DataTemplate>
 
                         <!-- B — Contact sheet, which the View menu calls Compact.
@@ -3517,119 +3536,106 @@
                              only layout with room for the speed as its own
                              column, the way the row list has it. -->
                         <DataTemplate x:Key="StoryboardDetail">
-                            <Border Padding="6" BorderBrush="{DynamicResource BorderBrush}"
-                                    BorderThickness="0,0,0,1">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
+                            <Grid>
+                                <Border Padding="6" BorderBrush="{DynamicResource BorderBrush}"
+                                        BorderThickness="0,0,0,1">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
 
-                                    <!-- Save and check only. The number is on the
-                                         frame, as it is in Slides — this is the
-                                         one layout with a thumbnail big enough
-                                         to carry it and a row long enough that
-                                         a number at the far left is a long way
-                                         from the clip it counts. -->
-                                    <StackPanel Grid.Column="0" Orientation="Horizontal"
-                                                VerticalAlignment="Center" Margin="0,0,8,0">
-                                        <Button Style="{StaticResource RowQuickSave}"
-                                                Margin="0,0,6,0"
-                                                Visibility="{Binding IsValid, Converter={StaticResource BoolToVis}}"
-                                                Command="{Binding DataContext.SplitSingleCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
-                                                CommandParameter="{Binding}"/>
-                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                                  VerticalAlignment="Center"/>
-                                    </StackPanel>
-
-                                    <Border Grid.Column="1" Width="112" Height="63" Margin="0,0,10,0"
-                                            Background="#FF000000" CornerRadius="2">
-                                        <Grid>
-                                            <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
-
-                                            <!-- The number on the frame, on the
-                                                 same dark plate Slides uses and
-                                                 for the same reason: a frame can
-                                                 be any colour at all, and the
-                                                 plate is what makes the number
-                                                 legible on every one of them
-                                                 rather than on most.
-
-                                                 The plate carries the number
-                                                 alone. Save and check stay out
-                                                 at the head of the row, where
-                                                 this layout has room for them —
-                                                 Slides puts all three on the
-                                                 frame because a card has no
-                                                 row to put them in. -->
-                                            <Border HorizontalAlignment="Left" VerticalAlignment="Top"
-                                                    Margin="4" Padding="3,1"
-                                                    Background="#A0000000" CornerRadius="3">
-                                                <TextBlock Text="{Binding Index}"
-                                                           Style="{StaticResource RowIndexNumber}"/>
-                                            </Border>
-                                        </Grid>
-                                    </Border>
-
-                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                        <!-- The gap between these two is the
-                                             label's right margin rather than
-                                             "open"'s left, so a row with no
-                                             label does not start six pixels in
-                                             from everything below it. The
-                                             number that used to lead this line
-                                             is up beside the check box now. -->
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="{Binding Label}" Margin="0,0,6,0"
-                                                       TextTrimming="CharacterEllipsis"
-                                                       Foreground="{DynamicResource ValueYellow}"
-                                                       Visibility="{Binding HasLabel, Converter={StaticResource BoolToVis}}"/>
-
+                                        <!-- Save and check only. The number is on the
+                                             frame, as it is in Slides — this is the
+                                             one layout with a thumbnail big enough
+                                             to carry it and a row long enough that
+                                             a number at the far left is a long way
+                                             from the clip it counts. -->
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal"
+                                                    VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <Button Style="{StaticResource RowQuickSave}"
+                                                    Margin="0,0,6,0"
+                                                    Visibility="{Binding IsValid, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.SplitSingleCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                                    CommandParameter="{Binding}"/>
+                                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                      VerticalAlignment="Center"/>
                                         </StackPanel>
 
-                                        <!-- The arrow goes after the length, as it
-                                             does in the list: this layout is a
-                                             row with a line of times in it, so it
-                                             can carry the same mark in the same
-                                             place rather than lighting its frame
-                                             like the tiled layouts do. -->
-                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                            <ContentPresenter VerticalAlignment="Center"
-                                                              TextElement.FontFamily="Consolas"
-                                                              TextElement.FontSize="11"
-                                                              TextElement.Foreground="{DynamicResource TextSecondary}"
-                                                              Content="{Binding}"
-                                                              ContentTemplate="{StaticResource NudgeTimes}"/>
+                                        <Border Grid.Column="1" Width="112" Height="63" Margin="0,0,10,0"
+                                                Background="#FF000000" CornerRadius="2">
+                                            <Grid>
+                                                <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
 
-                                            <Image Source="pack://application:,,,/Assets/icons/icon-step_tracker.png"
-                                                   Width="14" Height="14" Margin="6,0,0,0"
-                                                   VerticalAlignment="Center"
-                                                   RenderOptions.BitmapScalingMode="HighQuality"
-                                                   Visibility="{Binding IsCurrentStep, Converter={StaticResource BoolToVis}}">
-                                                <Image.RenderTransform>
-                                                    <TranslateTransform Y="2"/>
-                                                </Image.RenderTransform>
-                                            </Image>
+                                                <!-- The number on the frame, on the
+                                                     same dark plate Slides uses and
+                                                     for the same reason: a frame can
+                                                     be any colour at all, and the
+                                                     plate is what makes the number
+                                                     legible on every one of them
+                                                     rather than on most.
+
+                                                     The plate carries the number
+                                                     alone. Save and check stay out
+                                                     at the head of the row, where
+                                                     this layout has room for them —
+                                                     Slides puts all three on the
+                                                     frame because a card has no
+                                                     row to put them in. -->
+                                                <Border HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                        Margin="4" Padding="3,1"
+                                                        Background="#A0000000" CornerRadius="3">
+                                                    <TextBlock Text="{Binding Index}"
+                                                               Style="{StaticResource RowIndexNumber}"/>
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                            <!-- The gap between these two is the
+                                                 label's right margin rather than
+                                                 "open"'s left, so a row with no
+                                                 label does not start six pixels in
+                                                 from everything below it. The
+                                                 number that used to lead this line
+                                                 is up beside the check box now. -->
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Label}" Margin="0,0,6,0"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource ValueYellow}"
+                                                           Visibility="{Binding HasLabel, Converter={StaticResource BoolToVis}}"/>
+
+                                            </StackPanel>
+
+                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                <ContentPresenter VerticalAlignment="Center"
+                                                                  TextElement.FontFamily="Consolas"
+                                                                  TextElement.FontSize="11"
+                                                                  TextElement.Foreground="{DynamicResource TextSecondary}"
+                                                                  Content="{Binding}"
+                                                                  ContentTemplate="{StaticResource NudgeTimes}"/>
+                                            </StackPanel>
+
+                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0"
+                                                        Visibility="{Binding HasEffects, Converter={StaticResource BoolToVis}}">
+                                                <Path Style="{StaticResource RotationMark}" Margin="0,0,3,0"
+                                                      Visibility="{Binding ShowsRotationMark, Converter={StaticResource BoolToVis}}"/>
+                                                <ItemsControl ItemsSource="{Binding EffectMarks}" FontSize="11"
+                                                          VerticalAlignment="Center"
+                                                          ItemsPanel="{StaticResource EffectMarksPanel}"
+                                                          ItemTemplate="{StaticResource EffectMarkTemplate}"/>
+                                            </StackPanel>
                                         </StackPanel>
 
-                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0"
-                                                    Visibility="{Binding HasEffects, Converter={StaticResource BoolToVis}}">
-                                            <Path Style="{StaticResource RotationMark}" Margin="0,0,3,0"
-                                                  Visibility="{Binding ShowsRotationMark, Converter={StaticResource BoolToVis}}"/>
-                                            <ItemsControl ItemsSource="{Binding EffectMarks}" FontSize="11"
-                                                      VerticalAlignment="Center"
-                                                      ItemsPanel="{StaticResource EffectMarksPanel}"
-                                                      ItemTemplate="{StaticResource EffectMarkTemplate}"/>
-                                        </StackPanel>
-                                    </StackPanel>
-
-                                    <TextBlock Grid.Column="3" Text="{Binding SpeedShortDisplay}"
-                                               VerticalAlignment="Center" Margin="10,0,2,0"
-                                               Foreground="{DynamicResource LinkBlue}"/>
-                                </Grid>
-                            </Border>
+                                        <TextBlock Grid.Column="3" Text="{Binding SpeedShortDisplay}"
+                                                   VerticalAlignment="Center" Margin="10,0,2,0"
+                                                   Foreground="{DynamicResource LinkBlue}"/>
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource StepOutline}"/>
+                            </Grid>
                         </DataTemplate>
 
                         <!-- D — Filmstrip, which the View menu calls Detailed.
@@ -3638,96 +3644,99 @@
                              frame is a second ffmpeg call, which is why only this
                              layout fetches one. -->
                         <DataTemplate x:Key="StoryboardFilmstrip">
-                            <Border Width="206" Padding="6"
-                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                    CornerRadius="4">
-                                <StackPanel>
-                                    <!-- Docked for the same reason the Compact
-                                         plate is: the card is a fixed 206 wide,
-                                         and in a horizontal StackPanel the name
-                                         is measured with unbounded width — so a
-                                         long one never trimmed, it ran out past
-                                         the card's own edge. -->
-                                    <DockPanel Margin="0,0,0,4" LastChildFill="True">
-                                        <Button DockPanel.Dock="Left" Style="{StaticResource RowQuickSave}"
-                                                Margin="0,0,4,0"
-                                                Visibility="{Binding IsValid, Converter={StaticResource BoolToVis}}"
-                                                Command="{Binding DataContext.SplitSingleCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
-                                                CommandParameter="{Binding}"/>
-                                        <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsSelected, Mode=TwoWay}"
-                                                  VerticalAlignment="Center"/>
-                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Index}"
-                                                   Style="{StaticResource RowIndexNumber}"
-                                                   Margin="4,0,0,0"/>
-                                        <!-- No FontSize of its own: it was 11
-                                             against a number at 12, and two
-                                             sizes on one line cannot share a
-                                             baseline however they are aligned. -->
-                                        <TextBlock Text="{Binding Label}" Style="{StaticResource RowLabelText}"
-                                                   Margin="5,0,0,0"
-                                                   Visibility="{Binding HasLabel, Converter={StaticResource BoolToVis}}"/>
-                                    </DockPanel>
+                            <Grid>
+                                <Border Width="206" Padding="6"
+                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                        CornerRadius="4">
+                                    <StackPanel>
+                                        <!-- Docked for the same reason the Compact
+                                             plate is: the card is a fixed 206 wide,
+                                             and in a horizontal StackPanel the name
+                                             is measured with unbounded width — so a
+                                             long one never trimmed, it ran out past
+                                             the card's own edge. -->
+                                        <DockPanel Margin="0,0,0,4" LastChildFill="True">
+                                            <Button DockPanel.Dock="Left" Style="{StaticResource RowQuickSave}"
+                                                    Margin="0,0,4,0"
+                                                    Visibility="{Binding IsValid, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.SplitSingleCommand, RelativeSource={RelativeSource AncestorType=ListView}}"
+                                                    CommandParameter="{Binding}"/>
+                                            <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                      VerticalAlignment="Center"/>
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Index}"
+                                                       Style="{StaticResource RowIndexNumber}"
+                                                       Margin="4,0,0,0"/>
+                                            <!-- No FontSize of its own: it was 11
+                                                 against a number at 12, and two
+                                                 sizes on one line cannot share a
+                                                 baseline however they are aligned. -->
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource RowLabelText}"
+                                                       Margin="5,0,0,0"
+                                                       Visibility="{Binding HasLabel, Converter={StaticResource BoolToVis}}"/>
+                                        </DockPanel>
 
-                                    <!-- Two frames, a hairline apart, so the pair
-                                         reads as one strip rather than two
-                                         pictures that happen to be adjacent. -->
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="2"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <!-- Open on the inside edges, so the two
-                                             frames are outlined as the one strip
-                                             they read as rather than boxed
-                                             separately with a double line down
-                                             the middle. -->
-                                        <Border Grid.Column="0" Height="54" Background="#FF000000" CornerRadius="2,0,0,2"
-                                                Style="{StaticResource StepFrame}" BorderThickness="2,2,0,2">
-                                            <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
-                                        </Border>
-                                        <Border Grid.Column="2" Height="54" Background="#FF000000" CornerRadius="0,2,2,0"
-                                                Style="{StaticResource StepFrame}" BorderThickness="0,2,2,2">
-                                            <Image Source="{Binding ThumbnailEnd}" Stretch="Uniform"/>
-                                        </Border>
+                                        <!-- Two frames, a hairline apart, so the pair
+                                             reads as one strip rather than two
+                                             pictures that happen to be adjacent. -->
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="2"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <!-- Open on the inside edges, so the two
+                                                 frames are outlined as the one strip
+                                                 they read as rather than boxed
+                                                 separately with a double line down
+                                                 the middle. -->
+                                            <Border Grid.Column="0" Height="54" Background="#FF000000" CornerRadius="2,0,0,2"
+                                                    BorderBrush="Transparent" BorderThickness="2,2,0,2">
+                                                <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
+                                            </Border>
+                                            <Border Grid.Column="2" Height="54" Background="#FF000000" CornerRadius="0,2,2,0"
+                                                    BorderBrush="Transparent" BorderThickness="0,2,2,2">
+                                                <Image Source="{Binding ThumbnailEnd}" Stretch="Uniform"/>
+                                            </Border>
 
-                                        <!-- The marks ride on the strip itself,
-                                             over the join between the two frames,
-                                             rather than on a line of their own
-                                             below it. Centred there because the
-                                             join is the one part of the picture
-                                             that is never the subject. -->
-                                        <Border Grid.ColumnSpan="3" HorizontalAlignment="Center"
-                                                VerticalAlignment="Bottom" Margin="0,0,0,3"
-                                                Background="#A0000000" CornerRadius="3" Padding="3,1"
-                                                Visibility="{Binding HasEffects, Converter={StaticResource BoolToVis}}">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Path Style="{StaticResource RotationMark}" Margin="0,0,2,0"
-                                                      Visibility="{Binding ShowsRotationMark, Converter={StaticResource BoolToVis}}"/>
-                                                <ItemsControl ItemsSource="{Binding EffectMarks}" FontSize="10"
-                                                              VerticalAlignment="Center"
-                                                              ItemsPanel="{StaticResource EffectMarksPanel}"
-                                                              ItemTemplate="{StaticResource EffectMarkTemplate}"/>
-                                            </StackPanel>
-                                        </Border>
-                                    </Grid>
+                                            <!-- The marks ride on the strip itself,
+                                                 over the join between the two frames,
+                                                 rather than on a line of their own
+                                                 below it. Centred there because the
+                                                 join is the one part of the picture
+                                                 that is never the subject. -->
+                                            <Border Grid.ColumnSpan="3" HorizontalAlignment="Center"
+                                                    VerticalAlignment="Bottom" Margin="0,0,0,3"
+                                                    Background="#A0000000" CornerRadius="3" Padding="3,1"
+                                                    Visibility="{Binding HasEffects, Converter={StaticResource BoolToVis}}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Style="{StaticResource RotationMark}" Margin="0,0,2,0"
+                                                          Visibility="{Binding ShowsRotationMark, Converter={StaticResource BoolToVis}}"/>
+                                                    <ItemsControl ItemsSource="{Binding EffectMarks}" FontSize="10"
+                                                                  VerticalAlignment="Center"
+                                                                  ItemsPanel="{StaticResource EffectMarksPanel}"
+                                                                  ItemTemplate="{StaticResource EffectMarkTemplate}"/>
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
 
-                                    <!-- The two times together with their nudge
-                                         arrows, rather than spread to the panel's
-                                         two edges: the arrows have to sit against
-                                         the number each one moves, and a start
-                                         pinned left with an end pinned right leaves
-                                         nowhere for them to be read as a pair. The
-                                         length goes on the line under them. -->
-                                    <ContentPresenter Margin="0,4,0,0"
-                                                      TextElement.FontFamily="Consolas"
-                                                      TextElement.FontSize="11"
-                                                      TextElement.Foreground="{DynamicResource TextSecondary}"
-                                                      Content="{Binding}"
-                                                      ContentTemplate="{StaticResource NudgeTimesStacked}"/>
+                                        <!-- The two times together with their nudge
+                                             arrows, rather than spread to the panel's
+                                             two edges: the arrows have to sit against
+                                             the number each one moves, and a start
+                                             pinned left with an end pinned right leaves
+                                             nowhere for them to be read as a pair. The
+                                             length goes on the line under them. -->
+                                        <ContentPresenter Margin="0,4,0,0"
+                                                          TextElement.FontFamily="Consolas"
+                                                          TextElement.FontSize="11"
+                                                          TextElement.Foreground="{DynamicResource TextSecondary}"
+                                                          Content="{Binding}"
+                                                          ContentTemplate="{StaticResource NudgeTimesStacked}"/>
 
-                                </StackPanel>
-                            </Border>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource StepOutline}"/>
+                            </Grid>
                         </DataTemplate>
 
                         <!-- ============================================
@@ -3851,37 +3860,40 @@
                              between a merge and a cut list does not change how
                              many fit on a line. -->
                         <DataTemplate x:Key="MergeCards">
-                            <Border Width="168" Padding="6"
-                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                    CornerRadius="4">
-                                <StackPanel>
-                                    <Border Height="88" Style="{StaticResource MergeFrame}">
-                                        <Grid>
-                                            <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
-                                            <Border HorizontalAlignment="Left" VerticalAlignment="Top"
-                                                    Margin="4" Padding="3,1"
-                                                    Background="#A0000000" CornerRadius="3">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <ContentControl Focusable="False"
-                                                                    ContentTemplate="{StaticResource MergeStateMark}"
-                                                                    Content="{Binding}"/>
-                                                    <TextBlock Text="{Binding Index}"
-                                                               Style="{StaticResource RowIndexNumber}"
-                                                               Margin="3,0,1,0"/>
-                                                </StackPanel>
-                                            </Border>
-                                        </Grid>
-                                    </Border>
+                            <Grid>
+                                <Border Width="168" Padding="6"
+                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                        CornerRadius="4">
+                                    <StackPanel>
+                                        <Border Height="88" Style="{StaticResource MergeFrame}" BorderBrush="Transparent">
+                                            <Grid>
+                                                <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
+                                                <Border HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                        Margin="4" Padding="3,1"
+                                                        Background="#A0000000" CornerRadius="3">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <ContentControl Focusable="False"
+                                                                        ContentTemplate="{StaticResource MergeStateMark}"
+                                                                        Content="{Binding}"/>
+                                                        <TextBlock Text="{Binding Index}"
+                                                                   Style="{StaticResource RowIndexNumber}"
+                                                                   Margin="3,0,1,0"/>
+                                                    </StackPanel>
+                                                </Border>
+                                            </Grid>
+                                        </Border>
 
-                                    <TextBlock Text="{Binding FileName}" FontSize="11" Margin="0,5,0,0"
-                                               HorizontalAlignment="Center"
-                                               ToolTip="{Binding FullPath}"
-                                               Style="{StaticResource MergeFileName}"/>
-                                    <TextBlock Text="{Binding DurationDisplay}" FontFamily="Consolas"
-                                               FontSize="11" HorizontalAlignment="Center"
-                                               Foreground="{DynamicResource ValueGreen}"/>
-                                </StackPanel>
-                            </Border>
+                                        <TextBlock Text="{Binding FileName}" FontSize="11" Margin="0,5,0,0"
+                                                   HorizontalAlignment="Center"
+                                                   ToolTip="{Binding FullPath}"
+                                                   Style="{StaticResource MergeFileName}"/>
+                                        <TextBlock Text="{Binding DurationDisplay}" FontFamily="Consolas"
+                                                   FontSize="11" HorizontalAlignment="Center"
+                                                   Foreground="{DynamicResource ValueGreen}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource StepOutline}"/>
+                            </Grid>
                         </DataTemplate>
 
                         <!-- Contact sheet. Everything on the tile, as the cut
@@ -3928,54 +3940,57 @@
                         <!-- Detail. The one layout with room to say the state
                              in words rather than only as a mark. -->
                         <DataTemplate x:Key="MergeDetail">
-                            <Grid Margin="2,3">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="22"/>
-                                    <ColumnDefinition Width="26"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
+                            <Grid>
+                                <Grid Margin="2,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="22"/>
+                                        <ColumnDefinition Width="26"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
 
-                                <ContentControl Grid.Column="0" Focusable="False"
-                                                ContentTemplate="{StaticResource MergeStateMark}"
-                                                Content="{Binding}"/>
-                                <TextBlock Grid.Column="1" Text="{Binding Index}"
-                                           Style="{StaticResource RowIndexNumber}"
-                                           HorizontalAlignment="Right" Margin="0,0,6,0"/>
+                                    <ContentControl Grid.Column="0" Focusable="False"
+                                                    ContentTemplate="{StaticResource MergeStateMark}"
+                                                    Content="{Binding}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Index}"
+                                               Style="{StaticResource RowIndexNumber}"
+                                               HorizontalAlignment="Right" Margin="0,0,6,0"/>
 
-                                <Border Grid.Column="2" Width="112" Height="63" Margin="0,0,10,0"
-                                        Style="{StaticResource MergeFrame}">
-                                    <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
-                                </Border>
+                                    <Border Grid.Column="2" Width="112" Height="63" Margin="0,0,10,0"
+                                            Style="{StaticResource MergeFrame}" BorderBrush="Transparent">
+                                        <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
+                                    </Border>
 
-                                <StackPanel Grid.Column="3" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding FileName}" FontSize="13"
-                                               ToolTip="{Binding FullPath}"
-                                               Style="{StaticResource MergeFileName}"/>
-                                    <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-                                        <TextBlock Text="{Binding DurationDisplay}" FontFamily="Consolas"
-                                                   FontSize="11" Foreground="{DynamicResource ValueGreen}"/>
-                                        <TextBlock Text="·" Margin="5,0" FontSize="11"
-                                                   Foreground="{DynamicResource TextMuted}"/>
-                                        <TextBlock Text="{Binding StateDisplay}" FontSize="11">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding State}"
-                                                                     Value="{x:Static models:MergeFileState.Preparing}">
-                                                            <Setter Property="Foreground" Value="{StaticResource StepTracker}"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding State}"
-                                                                     Value="{x:Static models:MergeFileState.Merged}">
-                                                            <Setter Property="Foreground" Value="{DynamicResource ValueGreen}"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
+                                    <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding FileName}" FontSize="13"
+                                                   ToolTip="{Binding FullPath}"
+                                                   Style="{StaticResource MergeFileName}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                            <TextBlock Text="{Binding DurationDisplay}" FontFamily="Consolas"
+                                                       FontSize="11" Foreground="{DynamicResource ValueGreen}"/>
+                                            <TextBlock Text="·" Margin="5,0" FontSize="11"
+                                                       Foreground="{DynamicResource TextMuted}"/>
+                                            <TextBlock Text="{Binding StateDisplay}" FontSize="11">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding State}"
+                                                                         Value="{x:Static models:MergeFileState.Preparing}">
+                                                                <Setter Property="Foreground" Value="{StaticResource StepTracker}"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding State}"
+                                                                         Value="{x:Static models:MergeFileState.Merged}">
+                                                                <Setter Property="Foreground" Value="{DynamicResource ValueGreen}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
                                     </StackPanel>
-                                </StackPanel>
+                                </Grid>
+                                <Border Style="{StaticResource StepOutline}"/>
                             </Grid>
                         </DataTemplate>
 
@@ -3985,52 +4000,55 @@
                              frame twice. A file too short to have two distinct
                              ones simply shows the first in both. -->
                         <DataTemplate x:Key="MergeFilmstrip">
-                            <Border Width="206" Padding="6"
-                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                    CornerRadius="4">
-                                <StackPanel>
-                                    <DockPanel Margin="0,0,0,4" LastChildFill="True">
-                                        <ContentControl DockPanel.Dock="Left" Focusable="False"
-                                                        ContentTemplate="{StaticResource MergeStateMark}"
-                                                        Content="{Binding}"/>
-                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Index}"
-                                                   Style="{StaticResource RowIndexNumber}"
-                                                   Margin="3,0,0,0"/>
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding DurationDisplay}"
-                                                   FontFamily="Consolas" FontSize="11" Margin="5,0,0,0"
-                                                   VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource ValueGreen}"/>
-                                        <TextBlock Text="{Binding FileName}" FontSize="12" Margin="5,0,0,0"
-                                                   ToolTip="{Binding FullPath}"
-                                                   Style="{StaticResource MergeFileName}"/>
-                                    </DockPanel>
+                            <Grid>
+                                <Border Width="206" Padding="6"
+                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                        CornerRadius="4">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,4" LastChildFill="True">
+                                            <ContentControl DockPanel.Dock="Left" Focusable="False"
+                                                            ContentTemplate="{StaticResource MergeStateMark}"
+                                                            Content="{Binding}"/>
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Index}"
+                                                       Style="{StaticResource RowIndexNumber}"
+                                                       Margin="3,0,0,0"/>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding DurationDisplay}"
+                                                       FontFamily="Consolas" FontSize="11" Margin="5,0,0,0"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource ValueGreen}"/>
+                                            <TextBlock Text="{Binding FileName}" FontSize="12" Margin="5,0,0,0"
+                                                       ToolTip="{Binding FullPath}"
+                                                       Style="{StaticResource MergeFileName}"/>
+                                        </DockPanel>
 
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="2"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <Border Grid.Column="0" Height="54"
-                                                Style="{StaticResource MergeFrame}"
-                                                CornerRadius="2,0,0,2">
-                                            <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
-                                        </Border>
-                                        <Border Grid.Column="2" Height="54"
-                                                Style="{StaticResource MergeFrame}"
-                                                CornerRadius="0,2,2,0">
-                                            <!-- A file too short to have a
-                                                 distinct closing frame is given
-                                                 its opening one here, by the
-                                                 view model — so this shows a
-                                                 strip rather than a frame
-                                                 beside a black box. -->
-                                            <Image Stretch="Uniform"
-                                                   Source="{Binding EndThumbnail}"/>
-                                        </Border>
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="2"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="0" Height="54"
+                                                    Style="{StaticResource MergeFrame}" BorderBrush="Transparent"
+                                                    CornerRadius="2,0,0,2">
+                                                <Image Source="{Binding Thumbnail}" Stretch="Uniform"/>
+                                            </Border>
+                                            <Border Grid.Column="2" Height="54"
+                                                    Style="{StaticResource MergeFrame}" BorderBrush="Transparent"
+                                                    CornerRadius="0,2,2,0">
+                                                <!-- A file too short to have a
+                                                     distinct closing frame is given
+                                                     its opening one here, by the
+                                                     view model — so this shows a
+                                                     strip rather than a frame
+                                                     beside a black box. -->
+                                                <Image Stretch="Uniform"
+                                                       Source="{Binding EndThumbnail}"/>
+                                            </Border>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource StepOutline}"/>
+                            </Grid>
                         </DataTemplate>
                     </Border.Resources>
 
