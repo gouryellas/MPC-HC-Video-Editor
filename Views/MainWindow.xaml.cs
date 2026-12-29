@@ -1769,10 +1769,10 @@ public partial class MainWindow : Window
             if (Scroller(list) is not { } view) return;
             if (list.ItemContainerGenerator.ContainerFromItem(item) is not FrameworkElement row) return;
 
-            // Only a virtualising panel scrolls by item. The storyboards'
-            // panels scroll by pixel, though CanContentScroll is on for
-            // them too, so the panel is what has to be asked.
-            if (view.CanContentScroll && VisualTreeHelper.GetParent(row) is VirtualizingStackPanel)
+            // A stacking panel (the list and Film) scrolls by item. A
+            // wrapping one scrolls by pixel, though CanContentScroll is on
+            // for it too, so the panel is what has to be asked.
+            if (view.CanContentScroll && VisualTreeHelper.GetParent(row) is System.Windows.Controls.Primitives.IScrollInfo)
             {
                 var index = list.Items.IndexOf(item);
                 if (index < 0) return;
