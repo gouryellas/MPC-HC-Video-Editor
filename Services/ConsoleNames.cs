@@ -57,7 +57,7 @@ public static class ConsoleNames
         @"Sorting \d+ scene\(s\)|Compressing to [\d.,]+ MB|Converting images to [^:""]+?|" +
         @"Resizing images to \d+ × \d+|Rotating images (?:left|right|upside down)) from (?<n>.+)$",
         // And what each step writes.
-        @"^(?:Trimming|Merging|Keeping|Splitting|Exporting) segment \d+/\d+ as (?<n>.+?)(?=:  |$)",
+        @"^(?:Trimming|Merging|Keeping|Splitting|Exporting) segment \d+/\d+ as (?<n>.+?)(?=:?  ?from \d[\d:.]* - |$)",
         @"^(?:(?:Converting|Resizing|Rotating|Compressing|Watermarking|Cleaning|Extracting|Stripping) " +
         @"(?:image|file)|Merging file) [\d,]+/[\d,]+:  ""[^""]*""(?: at [^""]*?)? as (?<n>.+)$",
         @"^(?:Concatenating (?:segments|files)|Encoding to \w+|Writing chapters|Cropping video|Saving clip \d+) as (?<n>.+)$",

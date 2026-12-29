@@ -7418,7 +7418,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 // the same work: which cut of how many, into what, over what
                 // range, how long. Said once the name is settled, so it is the
                 // name that lands on disk.
-                StatusText = $"Splitting segment {i}/{toSplit.Count} as {Path.GetFileName(outPath)}:  " +
+                StatusText = $"Splitting segment {i}/{toSplit.Count} as {Path.GetFileName(outPath)} " +
                              $"from {b.StartDisplay} - {b.EndDisplay} at {b.EffectiveDurationDisplay}";
 
                 await _ffmpeg.MergeBookmarksAsync(Session.VideoPath, outPath, new[] { b }, null, default, format);
@@ -13656,7 +13656,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 if (_runCanceled) break;
                 if (outPath == null) continue;
 
-                StatusText = $"Exporting segment {i}/{cuts.Count} as {Path.GetFileName(outPath)}:  " +
+                StatusText = $"Exporting segment {i}/{cuts.Count} as {Path.GetFileName(outPath)} " +
                              $"from {b.StartDisplay} - {b.EndDisplay}";
 
                 var slice = 100.0 / cuts.Count;
