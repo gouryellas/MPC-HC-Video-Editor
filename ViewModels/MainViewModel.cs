@@ -3633,7 +3633,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // expanded to, and the counter follows the same rule.
             var stem = NamedStem(nameWithoutExt, counter, bookmark);
             var candidate = Path.Combine(dir, $"{stem}{extension}");
-            if (!File.Exists(candidate)) return candidate;
+            if (!NameTaken(candidate)) return candidate;
             counter++;
         }
     }
@@ -4718,10 +4718,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// mirror still holding a file the program folder no longer has would have
     /// the next restore bring it back.
     /// </remarks>
-    private bool TryDeleteBookmarkFile(out string error)
+    private bool TryDeleteBookmarkFile(out string error, string? path = null)
     {
         error = string.Empty;
-        var csvPath = Session.CsvPath;
+        var csvPath = path ?? Session.CsvPath;
 
         if (!string.IsNullOrEmpty(csvPath) && File.Exists(csvPath))
         {
@@ -4733,6 +4733,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             BookmarkService.MirrorDelete(csvPath);
         }
+
+        // Deleting another video's file says nothing about the one loaded.
+        if (!string.Equals(csvPath, Session.CsvPath, StringComparison.OrdinalIgnoreCase)) return true;
 
         IsBookmarkFileLoaded = false;
         RefreshBookmarksFileDisplay();
@@ -5837,6 +5840,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     private void MarkStep(Bookmark? current)
     {
+        // A row from a video no longer on screen has nothing to mark.
+        if (current is not null && !Session.Bookmarks.Contains(current)) current = null;
+
         foreach (var b in Session.Bookmarks)
             b.IsCurrentStep = ReferenceEquals(b, current);
 
@@ -5969,8 +5975,16 @@ public partial class MainViewModel : ObservableObject, IDisposable
             if (canceled) return Task.FromResult<string?>(null);
         }
 
-        while (File.Exists(candidate))
+        while (NameTaken(candidate))
         {
+            // Promised to a run that has not written it yet. There is nothing
+            // on disk to overwrite, so it simply takes the next name.
+            if (_claimedOutputs.Contains(candidate))
+            {
+                candidate = NextFreeName(candidate);
+                continue;
+            }
+
             // Already told how to handle the rest of the batch.
             if (_conflictAllChoice == ConflictResult.Overwrite)
                 return Task.FromResult<string?>(candidate);
@@ -6041,6 +6055,30 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// alone — only what we are about to write has to comply.
     /// </summary>
     /// <param name="canceled">True if the user backed out.</param>
+    /// <summary>
+    /// Output names that running operations are going to write. A file is
+    /// built under a temporary name, so the disk alone does not show them.
+    /// </summary>
+    private readonly HashSet<string> _claimedOutputs = new(StringComparer.OrdinalIgnoreCase);
+
+    private bool NameTaken(string path) => File.Exists(path) || _claimedOutputs.Contains(path);
+
+    /// <summary>Holds output names for as long as the operation using them runs.</summary>
+    private sealed class OutputClaims(HashSet<string> claimed) : IDisposable
+    {
+        private readonly List<string> _mine = new();
+
+        public void Add(string path)
+        {
+            if (claimed.Add(path)) _mine.Add(path);
+        }
+
+        public void Dispose()
+        {
+            foreach (var path in _mine) claimed.Remove(path);
+        }
+    }
+
     /// <summary>
     /// How many files remain in the current batch, so the rename prompt knows
     /// whether "do this for all remaining files" is worth offering.
@@ -6312,7 +6350,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // Bounded. A folder holding a thousand of these is pathological, and
         // spinning here forever would be a worse answer than handing back a
         // taken name for the caller to ask about.
-        for (var guard = 0; File.Exists(candidate) && guard < 1000; guard++)
+        for (var guard = 0; NameTaken(candidate) && guard < 1000; guard++)
             candidate = IncrementSuffix(candidate);
 
         return candidate;
@@ -6838,6 +6876,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             return;
         }
 
+        using var claims = new OutputClaims(_claimedOutputs);
+        claims.Add(outPath);
+
         var fileCount = chosen.Length;
         var outName = Path.GetFileName(outPath);
 
@@ -7260,10 +7301,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanMergeAlways))]
     private async Task MergeSelectedAsync()
     {
-        var haveSource = !string.IsNullOrEmpty(Session.VideoPath) && File.Exists(Session.VideoPath);
+        // Taken before any prompt: the player can move to another video while
+        // one is open, and this run belongs to the video it was asked for.
+        var source = Session.VideoPath;
+        var csvPath = Session.CsvPath;
+        var haveSource = !string.IsNullOrEmpty(source) && File.Exists(source);
 
-        var toMerge = InOperationOrder(Session.Bookmarks.Where(b => b.IsSelected && b.IsValid));
-        if (toMerge.Count == 0) toMerge = InOperationOrder(Session.Bookmarks.Where(b => b.IsValid));
+        var rows = InOperationOrder(Session.Bookmarks.Where(b => b.IsSelected && b.IsValid));
+        if (rows.Count == 0) rows = InOperationOrder(Session.Bookmarks.Where(b => b.IsValid));
+        var toMerge = rows.Select(b => b.Snapshot()).ToList();
 
         // Nothing to work from in the current session — merge arbitrary files.
         if (!haveSource || toMerge.Count == 0)
@@ -7275,7 +7321,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // Default filename uses the active suffix and the configured
         // container: <name>[done].mp4
         var format = OutputFormat;
-        var defaultName = GetSuffixedOutputPath(Session.VideoPath, format.Extension, ResolveSaveToDirectory());
+        var defaultName = GetSuffixedOutputPath(source, format.Extension, ResolveSaveToDirectory());
         var dlg = new SaveFileDialog
         {
             Filter = VideoFormats.SaveFilter(format),
@@ -7293,12 +7339,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var outPath = await ResolveOutputPathAsync(dlg.FileName);
         if (outPath == null) return;
 
+        using var claims = new OutputClaims(_claimedOutputs);
+        claims.Add(outPath);
+
         // A single cut is a trim; say so rather than reporting a merge of one.
         var trimming = toMerge.Count == 1;
 
-        // Captured before the operation: cleanup must act on the file this run
-        // consumed, not on whatever happens to be loaded when it finishes.
-        var source = Session.VideoPath;
         var succeeded = false;
         string? jobSummary = null;
 
@@ -7323,9 +7369,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 // touching. Absent once the cutting is done and the join has
                 // started, which is no longer any one cut's turn.
                 if (p.ItemIndex is { } segment && segment >= 0 && segment < toMerge.Count)
-                    MarkStep(toMerge[segment]);
+                    MarkStep(rows[segment]);
             });
-            await _ffmpeg.MergeBookmarksAsync(Session.VideoPath, outPath, toMerge, progress, default, format,
+            await _ffmpeg.MergeBookmarksAsync(source, outPath, toMerge, progress, default, format,
                                               trimming ? "Trimming" : "Merging");
 
             StatusOnly($"Created {Path.GetFileName(outPath)}");
@@ -7395,14 +7441,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
                          Path.GetFileName(outPath), summary: jobSummary);
 
         // Only after the output is on disk.
-        if (succeeded) await RunPostOperationCleanup(source, includeBookmarks: true, justWrote: outPath);
+        if (succeeded) await RunPostOperationCleanup(source, includeBookmarks: true, justWrote: outPath, csvPath: csvPath);
     }
 
     [RelayCommand(CanExecute = nameof(CanSplitSelected))]
     private async Task SplitSelectedAsync()
     {
-        var toSplit = InOperationOrder(Session.Bookmarks.Where(b => b.IsSelected && b.IsValid));
-        if (toSplit.Count == 0) toSplit = InOperationOrder(Session.Bookmarks.Where(b => b.IsValid));
+        // Taken before any prompt, as in Merge.
+        var source = Session.VideoPath;
+        var csvPath = Session.CsvPath;
+        var sourceName = Path.GetFileName(source);
+
+        var rows = InOperationOrder(Session.Bookmarks.Where(b => b.IsSelected && b.IsValid));
+        if (rows.Count == 0) rows = InOperationOrder(Session.Bookmarks.Where(b => b.IsValid));
+        var toSplit = rows.Select(b => b.Snapshot()).ToList();
         if (toSplit.Count == 0) { Notify("No valid bookmarks."); return; }
 
         // Straight into "Save to", like every other action. This used to make a
@@ -7424,7 +7476,6 @@ public partial class MainViewModel : ObservableObject, IDisposable
         Directory.CreateDirectory(outDir);
 
         var format = OutputFormat;
-        var source = Session.VideoPath;
         var succeeded = false;
         var written = 0;
 
@@ -7433,57 +7484,69 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // and the names carry the tag the run was using.
         var writtenNames = new List<string>();
 
-        IsBusy = true; ProgressPercent = 0;
-        try
+        // Every question first: each clip's name is settled before anything
+        // is written, so the run itself never stops to ask.
+        using var claims = new OutputClaims(_claimedOutputs);
+        var planned = new List<(Bookmark Row, Bookmark Cut, int Number, string OutPath)>();
+
+        BeginNameBatch(toSplit.Count);
+        for (int n = 0; n < toSplit.Count; n++)
         {
+            _batchRemaining = toSplit.Count - n;
+
             // Linear naming: clip 1 = <name>[done].mp4, clip 2 = <name>[done2].mp4, etc.
             // Collisions are put to the user rather than silently skipped past,
             // so a second split into the same folder is a deliberate choice.
-            Job.Begin("Splitting clips", toSplit.Count, logLine: $"Splitting clips from {Session.VideoFileName}");
-            BeginNameBatch(toSplit.Count);
-            StatusText = "Splitting…";
-            int i = 0;
-            foreach (var b in toSplit)
-            {
-                i++; ProgressPercent = (double)i / toSplit.Count * 100;
-                MarkStep(b);
-                _batchRemaining = toSplit.Count - i + 1;
-                // i - 1, matching the percentage on the next line: i has
-                // already been bumped for the cut about to run, and the counter
-                // reports what is finished.
-                Job.SetFile(i - 1, Path.GetFileName(Session.VideoPath));
-                Job.Report($"Cutting {b.StartDisplay} → {b.EndDisplay}", (double)(i - 1) / toSplit.Count * 100);
+            var path = await ResolveOutputPathAsync(
+                BuildSplitPath(outDir, sourceName, n + 1, format.Extension, toSplit[n]));
+            if (_runCanceled) { StatusText = "Split canceled."; return; }
+            if (path == null) continue;   // canceled this clip
 
-                var outPath = await ResolveOutputPathAsync(
-                    BuildSplitPath(outDir, Session.VideoFileName, i, format.Extension, b));
-                if (_runCanceled) break;
-                if (outPath == null) continue;   // canceled this clip
+            claims.Add(path);
+            planned.Add((rows[n], toSplit[n], n + 1, path));
+        }
+
+        if (planned.Count == 0) return;
+
+        IsBusy = true; ProgressPercent = 0;
+        try
+        {
+            Job.Begin("Splitting clips", planned.Count, logLine: $"Splitting clips from {sourceName}");
+            StatusText = "Splitting…";
+            int done = 0;
+            foreach (var (row, b, i, outPath) in planned)
+            {
+                ProgressPercent = (double)(done + 1) / planned.Count * 100;
+                MarkStep(row);
+
+                // The counter reports what is finished, matching the
+                // percentage.
+                Job.SetFile(done, sourceName);
+                Job.Report($"Cutting {b.StartDisplay} → {b.EndDisplay}", (double)done / planned.Count * 100);
 
                 // Written the way a merge writes its segments, because it is
                 // the same work: which cut of how many, into what, over what
-                // range, how long. Said once the name is settled, so it is the
-                // name that lands on disk.
+                // range, how long.
                 StatusText = $"Splitting segment {i}/{toSplit.Count} as {Path.GetFileName(outPath)} " +
                              $"from {b.StartDisplay} - {b.EndDisplay} at {b.EffectiveDurationDisplay}";
 
-                await _ffmpeg.MergeBookmarksAsync(Session.VideoPath, outPath, new[] { b }, null, default, format);
+                await _ffmpeg.MergeBookmarksAsync(source, outPath, new[] { b }, null, default, format);
+                done++;
                 written++;
                 writtenNames.Add(Path.GetFileName(outPath));
             }
             // StatusOnly: the green line below is the log's version of this,
             // and the bar's own words were landing above it as a second
             // "Created 7 clip(s)" saying less.
-            if (written > 0 || !_runCanceled)
             {
                 StatusOnly($"Created {written} clip(s) in {outDir}");
                 Console.Add($"Created {written} clip(s): {NameList(writtenNames)} " +
                             $"in the folder \"{outDir}\" in {Bookmark.FormatDuration(Job.Elapsed.TotalSeconds)}",
                             StatusLevel.Ok);
             }
-            if (_runCanceled) StatusText = "Split canceled.";
 
-            // A canceled run, or one that wrote nothing, gets no cleanup prompt.
-            succeeded = written > 0 && !_runCanceled;
+            // A run that wrote nothing gets no cleanup prompt.
+            succeeded = written > 0;
         }
         catch (Exception ex) { Fail("Split failed"); ShowError(ex.Message, "Split failed"); }
         finally
@@ -7497,7 +7560,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // the created file. Not awaited — the cleanup prompt comes first.
         if (succeeded) Job.Complete($"Split into {written} clip(s) in", outDir);
 
-        if (succeeded) await RunPostOperationCleanup(source, includeBookmarks: true);
+        if (succeeded) await RunPostOperationCleanup(source, includeBookmarks: true, csvPath: csvPath);
     }
 
     /// <summary>
@@ -7575,6 +7638,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
             return null;
         }
 
+        // Taken before the name prompt, as in Merge. The row is kept for the
+        // marker and its check; the copy is what gets written.
+        var source = Session.VideoPath;
+        var row = bookmark;
+        bookmark = row.Snapshot();
+
         BeginNameBatch(1);
         var format = OutputFormat;
 
@@ -7586,7 +7655,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // GetUniqueOutputPath below applies the pattern, and applying it
         // twice would write {date} or {number} into the name twice.
         var named = EnforceFileNamePolicy(
-            Path.Combine(outDir, Path.GetFileNameWithoutExtension(Session.VideoPath) + SuffixBracket() + format.Extension),
+            Path.Combine(outDir, Path.GetFileNameWithoutExtension(source) + SuffixBracket() + format.Extension),
             out var nameCanceled);
         if (nameCanceled) return null;
 
@@ -7609,6 +7678,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             outputDirectory: outDir,
             bookmark: bookmark);
 
+        using var claims = new OutputClaims(_claimedOutputs);
+        claims.Add(outPath);
+
         IsBusy = true;
         ProgressPercent = 0;
         var succeeded = false;
@@ -7619,11 +7691,11 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // nailed at 50 — so the one-click save was the only thing in the
             // program that started, said nothing more, and finished without
             // the bar, the clock, the chime or any sign it had worked.
-            Job.Begin("Quick save", 1, logLine: $"Quick save from {Session.VideoFileName}");
+            Job.Begin("Quick save", 1, logLine: $"Quick save from {Path.GetFileName(source)}");
             Job.SetFile(0, Path.GetFileName(outPath));
             Job.Report("Cutting " + bookmark.StartDisplay + " → " + bookmark.EndDisplay, 0);
 
-            MarkStep(bookmark);
+            MarkStep(row);
             StatusText = $"Saving clip {bookmark.Index} as {Path.GetFileName(outPath)}";
 
             // Real progress from ffmpeg rather than a figure chosen to look
@@ -7636,7 +7708,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
             // Reuse the same FFmpeg path that SplitSelected uses — it
             // honours Speed and IsFlipped on the bookmark.
-            await _ffmpeg.MergeBookmarksAsync(Session.VideoPath, outPath, new[] { bookmark }, progress, default, format, "Saving");
+            await _ffmpeg.MergeBookmarksAsync(source, outPath, new[] { bookmark }, progress, default, format, "Saving");
 
             ProgressPercent = 100;
             StatusOnly($"Created clip → {Path.GetFileName(outPath)}");
@@ -7646,7 +7718,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             // The row's button becomes a check mark. Set here rather than
             // after the try, so a throw on the way out of the write cannot
             // leave a row claiming a clip that was never finished.
-            bookmark.QuickSaved = true;
+            // Not if the row has been moved since: that is a different clip.
+            if (row.StartSeconds == bookmark.StartSeconds && row.EndSeconds == bookmark.EndSeconds)
+                row.QuickSaved = true;
 
             if (_ffmpeg.LastOutputWarning is { } warning)
                 WarnAboutOutput("Output doesn't match the marked range", warning);
@@ -8298,13 +8372,14 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Single-source overload — see the list version.
     /// </summary>
-    private Task RunPostOperationCleanup(string? sourceVideo, bool includeBookmarks, string? justWrote = null)
+    private Task RunPostOperationCleanup(string? sourceVideo, bool includeBookmarks, string? justWrote = null,
+                                         string? csvPath = null)
     {
         var sources = string.IsNullOrWhiteSpace(sourceVideo)
             ? new List<string>()
             : new List<string> { sourceVideo };
 
-        return RunPostOperationCleanup(sources, includeBookmarks, justWrote);
+        return RunPostOperationCleanup(sources, includeBookmarks, justWrote, csvPath);
     }
 
     /// <summary>
@@ -8335,7 +8410,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     /// down, so its prompts read as a follow-up question rather than as part
     /// of the operation.
     /// </remarks>
-    private async Task RunPostOperationCleanup(List<string> sourceVideos, bool includeBookmarks, string? justWrote = null)
+    private async Task RunPostOperationCleanup(List<string> sourceVideos, bool includeBookmarks, string? justWrote = null,
+                                               string? csvPath = null)
     {
         // A source that no longer exists (already cleaned up by an earlier
         // run, or moved) is silently dropped rather than reported — the user
@@ -8346,7 +8422,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var csv = includeBookmarks ? Session.CsvPath : null;
+        // The bookmark file the run started from, not whichever is open now.
+        var csv = includeBookmarks ? csvPath : null;
         var haveCsv = !string.IsNullOrWhiteSpace(csv) && File.Exists(csv);
 
         var videoMode = _settings.Current.DeleteOriginalVideo;
@@ -8398,12 +8475,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 // gone, so clear it first and let the shared helper do the
                 // delete — it is the same path Bookmarks ▸ Delete bookmarks
                 // takes, including marking the file unloaded.
-                Session.Bookmarks.Clear();
+                // Only when it is the one on screen: another video may have
+                // been opened while the run went on, and its list stays.
+                var onScreen = string.Equals(csv, Session.CsvPath, StringComparison.OrdinalIgnoreCase);
+                if (onScreen) Session.Bookmarks.Clear();
 
-                if (TryDeleteBookmarkFile(out var csvError))
+                if (TryDeleteBookmarkFile(out var csvError, csv))
                 {
                     deleted.Add(csv!);
-                    Session.NotifyDurationChanged();
+                    if (onScreen) Session.NotifyDurationChanged();
                 }
                 else
                 {
@@ -8963,6 +9043,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var outPath = await ResolveOutputPathAsync(
             GetSuffixedOutputPath(source, format.Extension, ResolveSaveToDirectory()));
         if (outPath == null) return;
+
+        using var claims = new OutputClaims(_claimedOutputs);
+        claims.Add(outPath);
 
         var succeeded = false;
         string? summary = null;
@@ -10186,8 +10269,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         // clips are only being labelled where they already sit.
         var usable = Session.Bookmarks.Where(b => b.IsValid)
                                       .OrderBy(b => b.StartSeconds)
+                                      .Select(b => b.Snapshot())
                                       .ToList();
-        if (usable.Count == 0 || string.IsNullOrWhiteSpace(Session.VideoPath))
+        var source = Session.VideoPath;
+        if (usable.Count == 0 || string.IsNullOrWhiteSpace(source))
         {
             StatusText = "Need a video and at least one complete bookmark.";
             return;
@@ -10198,20 +10283,20 @@ public partial class MainViewModel : ObservableObject, IDisposable
         {
             Title = "Save video with chapters",
             Filter = "Matroska|*.mkv|MP4|*.mp4",
-            FileName = Path.GetFileNameWithoutExtension(Session.VideoPath) + "[chapters].mkv",
-            InitialDirectory = Path.GetDirectoryName(Session.VideoPath)
+            FileName = Path.GetFileNameWithoutExtension(source) + "[chapters].mkv",
+            InitialDirectory = Path.GetDirectoryName(source)
         };
         if (sfd.ShowDialog() != true) return;
 
         IsBusy = true;
-        Job.Begin("Writing chapters", logLine: $"Writing chapters from {Session.VideoFileName}");
+        Job.Begin("Writing chapters", logLine: $"Writing chapters from {Path.GetFileName(source)}");
         Job.SetFile(1, Path.GetFileName(sfd.FileName));
         StatusText = $"Writing chapters as {Path.GetFileName(sfd.FileName)}";
         var succeeded = false;
         try
         {
             var progress = new Progress<FFmpegProgressEventArgs>(e => Job.Report(e.Message, e.Current));
-            await _ffmpeg.ExportChaptersAsync(Session.VideoPath, sfd.FileName, usable, progress);
+            await _ffmpeg.ExportChaptersAsync(source, sfd.FileName, usable, progress);
             Done($"Wrote {usable.Count} chapters → {Path.GetFileName(sfd.FileName)}");
             succeeded = true;
         }
@@ -13656,8 +13741,13 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanSplitSelected))]
     private async Task ExportAnimationAsync()
     {
+        // Taken before any prompt, as in Merge.
+        var source = Session.VideoPath;
+        var sourceName = Path.GetFileName(source);
+
         var cuts = InOperationOrder(Session.Bookmarks.Where(b => b.IsSelected && b.IsValid));
         if (cuts.Count == 0) cuts = InOperationOrder(Session.Bookmarks.Where(b => b.IsValid));
+        cuts = cuts.Select(b => b.Snapshot()).ToList();
         if (cuts.Count == 0) { Notify("No complete cuts to export."); return; }
 
         var outDir = ResolveSaveToDirectory();
@@ -13692,7 +13782,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         var label = choice.Webp ? "WebP" : "GIF";
 
         IsBusy = true; ProgressPercent = 0;
-        Job.Begin($"Exporting {label}", cuts.Count, logLine: $"Exporting {label} from {Session.VideoFileName}");
+        Job.Begin($"Exporting {label}", cuts.Count, logLine: $"Exporting {label} from {sourceName}");
         BeginNameBatch(cuts.Count);
 
         try
@@ -13702,10 +13792,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
             {
                 i++;
                 _batchRemaining = cuts.Count - i + 1;
-                Job.SetFile(i - 1, Path.GetFileName(Session.VideoPath));
+                Job.SetFile(i - 1, sourceName);
 
                 var outPath = await ResolveOutputPathAsync(
-                    BuildSplitPath(outDir, Session.VideoFileName, i, choice.Extension, b));
+                    BuildSplitPath(outDir, sourceName, i, choice.Extension, b));
                 if (_runCanceled) break;
                 if (outPath == null) continue;
 
@@ -13720,7 +13810,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     ProgressPercent = basePct + p.Percent / 100.0 * slice;
                 });
 
-                await _ffmpeg.ExportAnimationAsync(Session.VideoPath, outPath, b,
+                await _ffmpeg.ExportAnimationAsync(source, outPath, b,
                                                    choice.Webp, choice.Fps, choice.Width, progress);
                 written++;
             }

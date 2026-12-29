@@ -754,6 +754,17 @@ public class FFmpegService
             try { if (!p.HasExited) p.Kill(entireProcessTree: true); }
             catch { /* already gone, or never ours to kill */ }
         }
+
+        // The app is closing, so nothing else will tidy up the half-written
+        // files these were producing. Given a moment to let go of them first.
+        foreach (var p in snapshot)
+        {
+            try { p.WaitForExit(2000); } catch { /* disposed already */ }
+        }
+
+        List<string> partials;
+        lock (_partials) partials = _partials.ToList();
+        foreach (var partial in partials) DeleteQuietly(partial);
     }
 
     /// <summary>
@@ -1214,7 +1225,7 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
     /// mux accepts H.264 concatenates by stream copy, and one that does not
     /// re-encodes once at the concat step. Null means MP4.
     /// </param>
-    public async Task MergeBookmarksAsync(
+    public Task MergeBookmarksAsync(
         string inputVideo,
         string outputPath,
         IList<Bookmark> bookmarks,
@@ -1222,8 +1233,75 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
         CancellationToken ct = default,
         VideoFormats.Format? format = null,
         string verb = "Processing")
+        => WriteViaPartialAsync(outputPath, new[] { inputVideo },
+               partial => MergeBookmarksIntoAsync(inputVideo, partial, Path.GetFileName(outputPath),
+                                                  bookmarks, progress, ct, format, verb));
+
+    /// <summary>
+    /// Has <paramref name="write"/> produce a temporary file beside the
+    /// output, and gives it the real name only once it is complete. A run
+    /// that fails or is canceled leaves whatever was already under that name
+    /// as it was.
+    /// </summary>
+    private async Task WriteViaPartialAsync(string outputPath, IEnumerable<string> inputs,
+                                            Func<string, Task> write)
     {
-        if (bookmarks.Count == 0)
+        var target = Path.GetFullPath(outputPath);
+
+        // ffmpeg refuses to write over its own input. Writing elsewhere and
+        // renaming afterwards would get around that and replace the source.
+        if (inputs.Any(i => string.Equals(Path.GetFullPath(i), target, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException(
+                $"The output cannot be one of the files being read: {Path.GetFileName(target)}");
+
+        // Short and unrelated to the real name, so a long name cannot push it
+        // past what the file system allows. The extension stays: ffmpeg picks
+        // the container from it.
+        var partial = Path.Combine(Path.GetDirectoryName(target) ?? "",
+            ".mve-partial-" + Guid.NewGuid().ToString("N")[..8] + Path.GetExtension(target));
+
+        lock (_partials) _partials.Add(partial);
+
+        var finished = false;
+        try
+        {
+            await write(partial);
+            finished = true;
+
+            try { File.Move(partial, target, overwrite: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The work is done and only the rename failed, so it is kept.
+                throw new IOException(
+                    $"Could not replace {Path.GetFileName(target)}, which may be open in another program. " +
+                    $"The new file was kept as {Path.GetFileName(partial)}.", ex);
+            }
+        }
+        finally
+        {
+            lock (_partials) _partials.Remove(partial);
+            if (!finished) DeleteQuietly(partial);
+        }
+    }
+
+    /// <summary>Temporary outputs still being written; see <see cref="KillAll"/>.</summary>
+    private readonly List<string> _partials = new();
+
+    private static void DeleteQuietly(string path)
+    {
+        try { File.Delete(path); } catch { /* still held; the name says what it is */ }
+    }
+
+    private async Task MergeBookmarksIntoAsync(
+        string inputVideo,
+        string outputPath,
+        string outputName,
+        IList<Bookmark> bookmarks,
+        IProgress<FFmpegProgressEventArgs>? progress,
+        CancellationToken ct,
+        VideoFormats.Format? format,
+        string verb)
+    {        if (bookmarks.Count == 0)
             throw new ArgumentException("No bookmarks provided");
 
         format ??= VideoFormats.Default;
@@ -1240,7 +1318,6 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
             // they are all going into.
             // A merge leaves it off its steps: the opening and closing lines
             // are enough there.
-            var outputName = Path.GetFileName(outputPath);
             var merging = verb == "Merging";
             var writing = merging ? string.Empty : $"as {outputName}";
 
@@ -2156,10 +2233,17 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
     // ------------------------------------------------------------------
     // Simple multi-file concat (bulk merge)
     // ------------------------------------------------------------------
-    public async Task ConcatFilesAsync(IEnumerable<string> inputFiles, string outputPath,
+    public Task ConcatFilesAsync(IEnumerable<string> inputFiles, string outputPath,
         IProgress<FFmpegProgressEventArgs>? progress = null, CancellationToken ct = default)
     {
         var files = inputFiles.ToList();
+        return WriteViaPartialAsync(outputPath, files,
+            partial => ConcatFilesIntoAsync(files, partial, Path.GetFileName(outputPath), progress, ct));
+    }
+
+    private async Task ConcatFilesIntoAsync(List<string> files, string outputPath, string outputName,
+        IProgress<FFmpegProgressEventArgs>? progress, CancellationToken ct)
+    {
         if (files.Count < 2)
             throw new ArgumentException("Need at least two files");
 
@@ -2303,7 +2387,7 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
                 Message = "Concatenating files",
                 Current = files.Count,
                 Total = files.Count + 1,
-                File = Path.GetFileName(outputPath)
+                File = outputName
             });
 
             // Video is copied; audio is re-encoded across the joined timeline.

@@ -59,6 +59,17 @@ public class Bookmark : INotifyPropertyChanged
     private double _fadeOutSeconds;
     private string? _label;
 
+    /// <summary>
+    /// A copy for an operation to work from, so that editing, reloading or
+    /// switching videos while it runs cannot change what it writes.
+    /// </summary>
+    public Bookmark Snapshot()
+    {
+        var copy = (Bookmark)MemberwiseClone();
+        copy.PropertyChanged = null;
+        return copy;
+    }
+
     public int Index
     {
         get => _index;
