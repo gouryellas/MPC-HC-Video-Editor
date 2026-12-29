@@ -1270,7 +1270,7 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
                     // log keeps every line, and "2/5" on its own says
                     // nothing once anything else has scrolled past it.
                     Message = $"{verb} segment {i + 1}/{total}",
-                    Detail = $"as {outputName}:  from {b.StartDisplay} - {b.EndDisplay} " +
+                    Detail = $"as {outputName} from {b.StartDisplay} - {b.EndDisplay} " +
                              $"at {b.EffectiveDurationDisplay}",
                     Current = (int)(i / (double)total * segmentShare),
                     Total = 100,

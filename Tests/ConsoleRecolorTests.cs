@@ -34,8 +34,8 @@ public class ConsoleRecolorTests
     [InlineData("Quick save", "Quick save")]
     [InlineData("Checking the output\u2026", "Checking")]
     [InlineData("Merging cuts from in.mp4", "Merging|from")]
-    [InlineData("Splitting segment 1/1 as at[cs1].mp4:  from 0:01 - 0:05 at 4s", "Splitting segment|as|from|at")]
-    [InlineData("Keeping segment 1/2 as a.mp4:  from 0:01 - 0:05 at 4s", "Keeping segment|as|from|at")]
+    [InlineData("Splitting segment 1/1 as at[cs1].mp4 from 0:01 - 0:05 at 4s", "Splitting segment|as|from|at")]
+    [InlineData("Keeping segment 1/2 as a.mp4 from 0:01 - 0:05 at 4s", "Keeping segment|as|from|at")]
     public void Work_under_way_is_yellow(string text, string words) =>
         Assert.Equal(words, Painted(text, "ValueYellow"));
 
@@ -103,6 +103,7 @@ public class ConsoleRecolorTests
     [InlineData("Merging from a.mp4 and b.mp4", "a.mp4 and b.mp4")]
     [InlineData("Converting images to PNG from 12 files", "12 files")]
     [InlineData("Trimming segment 1/1 as a b[cs1].mp4:  from 0:01 - 0:05 at 4s", "a b[cs1].mp4")]
+    [InlineData("Splitting segment 1/1 as a from b.mp4 from 0:01 - 0:05 at 4s", "a from b.mp4")]
     [InlineData("Merging file 1/2:  \"a.mp4\" at 4s as out b.mp4", "\"a.mp4\"|out b.mp4")]
     [InlineData("Converting file 1/1:  \"a.mov\" as a b.mp4", "\"a.mov\"|a b.mp4")]
     [InlineData("Concatenating segments as a b.mp4", "a b.mp4")]
