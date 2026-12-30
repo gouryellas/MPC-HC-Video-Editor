@@ -3183,8 +3183,11 @@ public partial class MainWindow : Window
         () => ConsoleScroll?.ScrollToEnd());
 
     private void TaskListMenu_Opened(object sender, RoutedEventArgs e) =>
-        // Only a job that has yet to run has an output worth lining work up on.
-        TaskThenMenu.IsEnabled = TaskList.Selected?.State is JobState.Waiting or JobState.Running;
+        // Only a job that has yet to finish has an output worth lining work up on.
+        TaskThenMenu.Visibility = TaskThenSeparator.Visibility =
+            TaskList.Selected?.State is JobState.Waiting or JobState.Running
+                ? Visibility.Visible
+                : Visibility.Collapsed;
 
     private void TaskThen_Click(object sender, RoutedEventArgs e)
     {

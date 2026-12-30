@@ -4909,7 +4909,7 @@
                             <MenuItem Header="Add watermark" Tag="Watermark" Click="TaskThen_Click"/>
                             <MenuItem Header="Remove the audio" Tag="RemoveAudio" Click="TaskThen_Click"/>
                         </MenuItem>
-                        <Separator/>
+                        <Separator x:Name="TaskThenSeparator"/>
                         <MenuItem Header="Hide task list" Command="{Binding ToggleTaskListCommand}">
                             <MenuItem.Icon>
                                 <Image Style="{DynamicResource TaskListEye}"/>
