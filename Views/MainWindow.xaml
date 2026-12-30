@@ -2514,7 +2514,7 @@
                  file happens on the outside edges and the track keeps its ends.
                  Consolas for the same reason: proportional digits shuffle the
                  label's width every time a 1 ticks over to a 2. -->
-            <Grid x:Name="SeekbarSection" Grid.Row="1" Margin="10,10,10,0" Grid.IsSharedSizeScope="True"
+            <Grid x:Name="SeekbarSection" Grid.Row="1" Margin="10,10,10,0" Grid.IsSharedSizeScope="True" Background="Transparent"
                   Visibility="{Binding ShowSeekbar, Converter={StaticResource BoolToVis}}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="TimelineClock"/>

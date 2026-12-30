@@ -118,10 +118,12 @@ public partial class MainWindow
         base.OnPreviewMouseLeftButtonDown(e);
         EndSectionDrag();
 
-        // Holding a scroll arrow or a resize grip already means something.
+        // Only a bare part of a section moves it. Holding a button, a row, the
+        // timeline or anything else with its own pointer already means something.
         for (var at = e.OriginalSource as DependencyObject; at is not null; at = ParentOf(at))
         {
-            if (at is RepeatButton or Thumb) return;
+            if (at is ButtonBase or Thumb or Slider or ScrollBar or TextBoxBase or ListBoxItem or ComboBox ||
+                at is FrameworkElement { Cursor: not null }) return;
             if (at is FrameworkElement element &&
                 (IsPanel(element) || Array.IndexOf(RowSections, element) >= 0))
             {
