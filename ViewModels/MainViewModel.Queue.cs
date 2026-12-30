@@ -54,9 +54,6 @@ public partial class MainViewModel
         };
     }
 
-    [RelayCommand]
-    private void ShowQueue() => ShowTaskList = true;
-
     /// <summary>
     /// For the operations that do not go through the queue and would fight it
     /// for the progress bar, or move a file it needs.

@@ -3881,29 +3881,36 @@
                                 Background="{DynamicResource Accent}"/>
                     
                         <DockPanel>
-                            <!-- How much is left in the queue. Docked first, so
-                                 it keeps the bottom edge whichever view fills the
-                                 rest, and gone when there is nothing to count. -->
+                            <!-- The task list's button, with how many are left
+                                 after it. Docked first, so it keeps the bottom
+                                 edge whichever view fills the rest. -->
                             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal"
-                                        HorizontalAlignment="Left" Margin="4,6,4,2">
-                                <StackPanel.Style>
-                                    <Style TargetType="StackPanel">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Queue.UnfinishedCount}" Value="0">
-                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </StackPanel.Style>
-                                <TextBlock Text="Jobs in task list: " VerticalAlignment="Center"
-                                           FontWeight="SemiBold" Foreground="{DynamicResource TextDim}"/>
-                                <Button Command="{Binding ShowQueueCommand}" Cursor="Hand"
-                                        Background="Transparent" BorderThickness="0" Padding="2,0"
-                                        ToolTip="Show the task list">
-                                    <TextBlock Text="{Binding Queue.UnfinishedCount}" FontWeight="SemiBold"
-                                               TextDecorations="Underline"
-                                               Foreground="{DynamicResource Accent}"/>
-                                </Button>
+                                        HorizontalAlignment="Left" Margin="0,6,0,0">
+                                <Button Content="{Binding Queue.Summary}"
+                                        Command="{Binding ToggleTaskListCommand}"
+                                        Padding="8,1" Margin="0,0,12,0" Cursor="Hand"
+                                        Background="Transparent" BorderThickness="1"
+                                        BorderBrush="{DynamicResource BorderBrush}"
+                                        Foreground="{DynamicResource TextPrimary}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Queue.UnfinishedCount}" Value="0">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock Text="Jobs in task list: " VerticalAlignment="Center"
+                                               FontWeight="SemiBold" Foreground="{DynamicResource TextDim}"/>
+                                    <Button Command="{Binding ToggleTaskListCommand}" Cursor="Hand"
+                                            Background="Transparent" BorderThickness="0" Padding="2,0">
+                                        <TextBlock Text="{Binding Queue.UnfinishedCount}" FontWeight="SemiBold"
+                                                   TextDecorations="Underline"
+                                                   Foreground="{DynamicResource Accent}"/>
+                                    </Button>
+                                </StackPanel>
                             </StackPanel>
                             <!-- The count reads CompletePairCount, not
                                  Bookmarks.Count as the old "n items" did: a lone
@@ -4984,14 +4991,6 @@
                          string: the percentage moves on every report from
                          ffmpeg and the clock on its own tick, and one property
                          carrying both would have to be raised from both. -->
-                    <!-- How much is queued, and the way into the list. -->
-                    <Button DockPanel.Dock="Right" Content="{Binding Queue.Summary}"
-                            Command="{Binding ShowQueueCommand}"
-                            Margin="0,3,8,3" Padding="8,1" Cursor="Hand"
-                            Background="Transparent" BorderThickness="1"
-                            BorderBrush="{DynamicResource BorderBrush}"
-                            Foreground="{DynamicResource StatusbarText}"/>
-
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Job.ElapsedDisplay}"
                                Margin="0,6,10,6" VerticalAlignment="Center"
                                FontFamily="Consolas"
