@@ -466,7 +466,7 @@ public partial class SettingsDialog
                 Flag("ShowStatusbar", () => x.ShowStatusbar, v => x.ShowStatusbar = v),
                 Flag("ShowTaskList", () => x.ShowTaskList, v => x.ShowTaskList = v),
                 Flag("SidePanelOnLeft", () => x.SidePanelOnLeft, v => x.SidePanelOnLeft = v),
-                new AdvancedSetting("SectionOrder", "The full-width sections from top to bottom.",
+                new AdvancedSetting("SectionOrder", "The sections from top to bottom. Panels is the side-by-side pair.",
                     () => x.SectionOrder,
                     text =>
                     {

@@ -16,8 +16,8 @@ namespace MpcHcVideoEditor.Views;
 
 /// <summary>
 /// Moving the window's sections: hold the left button on one for two seconds,
-/// then carry it onto another. The five full-width rows trade places with each
-/// other, and the two panels with each other.
+/// then carry it onto another. A full-width row moves to that place and the
+/// sections between shift over; the two panels trade places with each other.
 /// </summary>
 public partial class MainWindow
 {
@@ -46,7 +46,7 @@ public partial class MainWindow
     private readonly Cursor?[] _arrowFrames = new Cursor?[ArrowFrames + 1];
 
     private FrameworkElement[] RowSections =>
-        new FrameworkElement[] { ActionToolbar, SeekbarSection, TaskListSection, StatusStrip, ConsolePanel };
+        new FrameworkElement[] { ActionToolbar, SeekbarSection, PanelsRow, TaskListSection, StatusStrip, ConsolePanel };
 
     private static readonly string[] RowNames = SectionLayout.Default.Split(", ");
 
@@ -70,18 +70,20 @@ public partial class MainWindow
     {
         var names = SectionLayout.Parse(order);
         var sections = RowSections;
+        var panels = Array.IndexOf(names, "Panels");
 
-        for (var slot = 0; slot < names.Length; slot++)
+        for (var row = 0; row < names.Length; row++)
         {
-            var section = sections[Array.IndexOf(RowNames, names[slot])];
+            var section = sections[Array.IndexOf(RowNames, names[row])];
+            Grid.SetRow(section, row);
 
-            // Row 2 is the panels, with two rows above them.
-            var above = slot < 2;
-            Grid.SetRow(section, above ? slot : slot + 1);
+            // The panels take whatever height the others leave.
+            SectionHost.RowDefinitions[row].Height =
+                section == PanelsRow ? new GridLength(1, GridUnitType.Star) : GridLength.Auto;
 
             // The rest run edge to edge wherever they are.
             if (section == ActionToolbar || section == SeekbarSection)
-                section.Margin = above ? new Thickness(10, 10, 10, 0) : new Thickness(10, 0, 10, 10);
+                section.Margin = row < panels ? new Thickness(10, 10, 10, 0) : new Thickness(10, 0, 10, 10);
         }
 
         PanelsRow.ColumnDefinitions[0].Width = sideOnLeft ? new GridLength(300) : new GridLength(1, GridUnitType.Star);
@@ -92,16 +94,21 @@ public partial class MainWindow
     }
 
     /// <summary>The order and side that dropping one section on another would give.</summary>
+    /// <remarks>
+    /// A row takes the other's place: it lands after a section it came from
+    /// above, and before one it came from below.
+    /// </remarks>
     private (string Order, bool SideOnLeft) Traded(FrameworkElement carried, FrameworkElement onto)
     {
         var names = SectionLayout.Parse(_vm!.SectionOrder);
         if (IsPanel(carried)) return (_vm.SectionOrder, !_vm.SidePanelOnLeft);
 
         var sections = RowSections;
-        var a = Array.IndexOf(names, RowNames[Array.IndexOf(sections, carried)]);
-        var b = Array.IndexOf(names, RowNames[Array.IndexOf(sections, onto)]);
-        (names[a], names[b]) = (names[b], names[a]);
-        return (string.Join(", ", names), _vm.SidePanelOnLeft);
+        var from = RowNames[Array.IndexOf(sections, carried)];
+        var to = Array.IndexOf(names, RowNames[Array.IndexOf(sections, onto)]);
+        var moved = names.Where(n => n != from).ToList();
+        moved.Insert(to, from);
+        return (string.Join(", ", moved), _vm.SidePanelOnLeft);
     }
 
     private Rect AreaOf(FrameworkElement section) =>
@@ -132,7 +139,7 @@ public partial class MainWindow
                 FindBracketNear(e.GetPosition(TimelineArea).X, TimelineArea.ActualWidth,
                                 _vm.Session.VideoDurationSeconds) is not null) return;
             if (at is FrameworkElement element &&
-                (IsPanel(element) || Array.IndexOf(RowSections, element) >= 0))
+                (IsPanel(element) || element != PanelsRow && Array.IndexOf(RowSections, element) >= 0))
             {
                 _heldSection = element;
                 break;
@@ -302,21 +309,28 @@ public partial class MainWindow
         section.Opacity = 0;
     }
 
-    /// <summary>Draws the box where the section would end up, or takes it away.</summary>
+    /// <summary>
+    /// Moves the other sections out of the way and draws the box where the
+    /// carried one would end up, or puts everything back.
+    /// </summary>
+    /// <remarks>
+    /// What is under the pointer is still read from where the sections were when
+    /// it was lifted, so their moving cannot change the answer and flicker.
+    /// </remarks>
     private void ShowLanding(FrameworkElement? onto)
     {
         _dropOn = onto;
         if (_landing is not null) DragLayer.Children.Remove(_landing);
         _landing = null;
-        if (onto is null) return;
 
-        // Laid out as it would be, measured, and put back before anything is drawn.
-        var (order, side) = Traded(_heldSection!, onto);
+        var (order, side) = onto is null
+            ? (_vm!.SectionOrder, _vm.SidePanelOnLeft)
+            : Traded(_heldSection!, onto);
         ApplySectionLayout(order, side);
         SectionHost.UpdateLayout();
+        if (onto is null) return;
+
         var area = AreaOf(_heldSection!);
-        ApplySectionLayout(_vm!.SectionOrder, _vm.SidePanelOnLeft);
-        SectionHost.UpdateLayout();
 
         _landing = new Rectangle
         {
@@ -369,6 +383,7 @@ public partial class MainWindow
 
         _sectionArmed = false;
         if (section is not null) section.Opacity = 1;
+        if (_vm is not null) ApplySectionLayout(_vm.SectionOrder, _vm.SidePanelOnLeft);
         DragLayer.Children.Clear();
         _ghost = null;
         _landing = null;

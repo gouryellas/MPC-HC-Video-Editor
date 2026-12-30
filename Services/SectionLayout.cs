@@ -1,23 +1,26 @@
 namespace MpcHcVideoEditor.Services;
 
-/// <summary>The saved order of the window's full-width sections.</summary>
+/// <summary>The saved order of the window's sections, top to bottom.</summary>
 public static class SectionLayout
 {
-    public const string Default = "Toolbar, Seekbar, TaskList, StatusBar, Console";
+    public const string Default = "Toolbar, Seekbar, Panels, TaskList, StatusBar, Console";
 
     /// <summary>
-    /// The five names in the order given. Unknown and repeated names are
-    /// dropped, and any missing one goes to the end.
+    /// The six names in the order given. Unknown and repeated names are
+    /// dropped, and any missing one goes to the end, except the panels, which
+    /// go third: orders saved before they were listed had them there.
     /// </summary>
     public static string[] Parse(string? order)
     {
         var all = Default.Split(", ");
-        return (order ?? string.Empty)
+        var names = (order ?? string.Empty)
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(n => all.FirstOrDefault(a => a.Equals(n, StringComparison.OrdinalIgnoreCase)))
             .OfType<string>()
-            .Concat(all)
             .Distinct()
-            .ToArray();
+            .ToList();
+
+        if (!names.Contains("Panels")) names.Insert(Math.Min(2, names.Count), "Panels");
+        return names.Concat(all).Distinct().ToArray();
     }
 }
