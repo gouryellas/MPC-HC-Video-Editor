@@ -36,6 +36,9 @@ public sealed partial class JobQueue : ObservableObject
     /// <summary>Nothing left to run. Carries the jobs that ran since the last time.</summary>
     public event Action<IReadOnlyList<QueueJob>>? Idle;
 
+    /// <summary>A job was taken off the list by hand.</summary>
+    public event Action<QueueJob>? Removed;
+
     private readonly List<QueueJob> _ran = new();
 
     [ObservableProperty] private bool _paused;
@@ -64,7 +67,7 @@ public sealed partial class JobQueue : ObservableObject
             if (waiting > 0) parts.Add($"{waiting} waiting");
             if (failed > 0) parts.Add($"{failed} failed");
             if (Paused && waiting > 0) parts.Add("paused");
-            return parts.Count == 0 ? "Queue" : "Queue: " + string.Join(", ", parts);
+            return parts.Count == 0 ? "Task list" : "Task list: " + string.Join(", ", parts);
         }
     }
 
@@ -197,6 +200,23 @@ public sealed partial class JobQueue : ObservableObject
         }
 
         Jobs.Remove(job);
+        Removed?.Invoke(job);
+        Changed();
+        Pump();
+    }
+
+    /// <summary>
+    /// Removes every job but the running one. All at once, so that nothing
+    /// starts part way through.
+    /// </summary>
+    public void Clear()
+    {
+        foreach (var job in Jobs.Where(j => !ReferenceEquals(j, Running)).ToList())
+        {
+            if (job.State != JobState.Done) KeepFiles(job);
+            Jobs.Remove(job);
+            Removed?.Invoke(job);
+        }
         Changed();
         Pump();
     }

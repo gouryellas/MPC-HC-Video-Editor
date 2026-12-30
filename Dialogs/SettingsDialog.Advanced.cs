@@ -105,6 +105,9 @@ public sealed class AdvancedExtras
 
     /// <summary>Whether the status bar is shown at all.</summary>
     public bool ShowStatusbar { get; set; } = true;
+    public bool ShowTaskList { get; set; }
+    public bool SidePanelOnLeft { get; set; }
+    public string SectionOrder { get; set; } = SectionLayout.Default;
 
     /// <summary>Whether the menu bar is shown at all.</summary>
     public bool ShowMenubar { get; set; } = true;
@@ -461,6 +464,15 @@ public partial class SettingsDialog
                        v => x.BackgroundImageTint = v, 0, 100),
                 Flag("ShowConsoleLog", () => x.ShowConsoleLog, v => x.ShowConsoleLog = v),
                 Flag("ShowStatusbar", () => x.ShowStatusbar, v => x.ShowStatusbar = v),
+                Flag("ShowTaskList", () => x.ShowTaskList, v => x.ShowTaskList = v),
+                Flag("SidePanelOnLeft", () => x.SidePanelOnLeft, v => x.SidePanelOnLeft = v),
+                new AdvancedSetting("SectionOrder", "The full-width sections from top to bottom.",
+                    () => x.SectionOrder,
+                    text =>
+                    {
+                        x.SectionOrder = string.Join(", ", SectionLayout.Parse(text));
+                        return true;
+                    }),
                 Flag("ShowMenubar", () => x.ShowMenubar, v => x.ShowMenubar = v),
                 Flag("ConsoleLogTimes", () => x.ConsoleLogTimes, v => x.ConsoleLogTimes = v),
                 Flag("ColorizeConsoleLog", () => x.ColorizeConsoleLog,

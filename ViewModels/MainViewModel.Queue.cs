@@ -19,8 +19,6 @@ public partial class MainViewModel
     /// </summary>
     private FFmpegService _queueFfmpeg = null!;
 
-    private QueueWindow? _queueWindow;
-
     public JobQueue Queue => _queue;
 
     /// <summary>Whether the status bar shows progress.</summary>
@@ -42,20 +40,19 @@ public partial class MainViewModel
 
         var waiting = _queue.Load();
         if (waiting > 0)
-            Warn($"{waiting} job(s) in the queue from last time. It is paused.");
+            Warn($"{waiting} job(s) in the task list from last time. It is paused.");
+
+        // After loading, which pauses the list itself and has just said so.
+        _queue.Removed += job => LogTask("Removed from the task list", job);
+        _queue.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(JobQueue.Paused))
+                Console.Add(_queue.Paused ? "Task list paused" : "Task list resumed", StatusLevel.Normal);
+        };
     }
 
     [RelayCommand]
-    private void ShowQueue()
-    {
-        if (_queueWindow is null)
-        {
-            _queueWindow = new QueueWindow(this) { Owner = DialogOwner };
-            _queueWindow.Closed += (_, _) => _queueWindow = null;
-            _queueWindow.Show();
-        }
-        else _queueWindow.Activate();
-    }
+    private void ShowQueue() => ShowTaskList = true;
 
     /// <summary>
     /// For the operations that do not go through the queue and would fight it
@@ -64,7 +61,7 @@ public partial class MainViewModel
     private bool BlockedByQueue()
     {
         if (!_queue.HasUnfinished) return false;
-        ShowInfo("Wait for the queue to finish, or clear it, before doing this.", "Queue");
+        ShowInfo("Wait for the task list to finish, or clear it, before doing this.", "Task list");
         return true;
     }
 
@@ -91,9 +88,9 @@ public partial class MainViewModel
     private void Enqueue(QueueJob job)
     {
         var behind = _queue.HasUnfinished || IsBusy;
-        if (behind) Console.Add($"Queued: {job.Title} from {job.SourceDisplay}", StatusLevel.Normal);
+        LogTask("Added to the task list", job);
         _queue.Add(job);
-        if (behind) StatusOnly($"Added to the queue: {job.Title}");
+        if (behind) StatusOnly($"Added to the task list: {job.Title}");
     }
 
     /// <summary>Adds one job per file, asking once about the originals.</summary>
@@ -534,7 +531,7 @@ public partial class MainViewModel
         var failed = ran.Where(j => j.State == JobState.Failed).ToList();
 
         if (ran.Count > 1)
-            Done($"Queue finished: {ran.Count(j => j.State == JobState.Done)} done, {failed.Count} failed");
+            Done($"Task list finished: {ran.Count(j => j.State == JobState.Done)} done, {failed.Count} failed");
 
         if (failed.Count > 0)
             ShowError(string.Join("\n\n", failed.Select(j => $"{j.Title} — {j.SourceDisplay}\n{j.Note}")),

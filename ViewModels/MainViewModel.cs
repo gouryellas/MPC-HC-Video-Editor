@@ -11223,6 +11223,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
             PersistConsoleLog = current.PersistConsoleLog,
             ConsoleLogLines = current.ConsoleLogLines,
             ShowStatusbar = current.ShowStatusbar,
+            ShowTaskList = current.ShowTaskList,
+            SidePanelOnLeft = current.SidePanelOnLeft,
+            SectionOrder = current.SectionOrder,
             ShowMenubar = current.ShowMenubar,
             ConsoleLogTimes = current.ConsoleLogTimes,
             ColorizeConsoleLog = current.ColorizeConsoleLog,
@@ -11420,6 +11423,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
         s.ConsoleLogLines = (int)Math.Round(extras.ConsoleLogLines);
         Console.Limit = s.ConsoleLogLines;
         if (extras.ShowStatusbar != s.ShowStatusbar) ShowStatusbar = extras.ShowStatusbar;
+        ShowTaskList = extras.ShowTaskList;
+        SidePanelOnLeft = extras.SidePanelOnLeft;
+        SectionOrder = extras.SectionOrder;
         if (extras.ShowMenubar != s.ShowMenubar) ShowMenubar = extras.ShowMenubar;
 
         var stripChanged =

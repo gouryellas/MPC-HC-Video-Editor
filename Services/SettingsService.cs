@@ -515,6 +515,15 @@ public class AppSettings
     /// <summary>Whether the status bar is shown at all.</summary>
     public bool ShowStatusbar { get; set; } = true;
 
+    /// <summary>Whether the task list is shown.</summary>
+    public bool ShowTaskList { get; set; }
+
+    /// <summary>The full-width sections from top to bottom; the panels sit after the second.</summary>
+    public string SectionOrder { get; set; } = SectionLayout.Default;
+
+    /// <summary>Whether the side panel sits left of the cut list.</summary>
+    public bool SidePanelOnLeft { get; set; }
+
     /// <summary>How tall the status bar is, in pixels.</summary>
     /// <remarks>
     /// The bar sized itself to its text before this, which is fine until

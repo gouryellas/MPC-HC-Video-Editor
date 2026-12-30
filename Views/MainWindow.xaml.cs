@@ -151,6 +151,7 @@ public partial class MainWindow : Window
         }
 
         _toolbarPressed = null;
+        if (DropSection()) e.Handled = true;
         base.OnPreviewMouseLeftButtonUp(e);
     }
 
@@ -1242,6 +1243,7 @@ public partial class MainWindow : Window
         foreach (var suf in _vm.Suffixes)
             HookSuffixEntry(suf);
         _vm.PropertyChanged += Vm_PropertyChanged;
+        WatchSectionLayout(_vm);
         _vm.StepChanged += CentreOnStep;
 
         // Playlists: rebuild the Playlist menu whenever the ViewModel
@@ -3179,6 +3181,17 @@ public partial class MainWindow : Window
     private void ScrollConsoleToEnd() => Dispatcher.BeginInvoke(
         System.Windows.Threading.DispatcherPriority.Background,
         () => ConsoleScroll?.ScrollToEnd());
+
+    private void TaskListMenu_Opened(object sender, RoutedEventArgs e) =>
+        // Only a job that has yet to run has an output worth lining work up on.
+        TaskThenMenu.IsEnabled = TaskList.Selected?.State is JobState.Waiting or JobState.Running;
+
+    private void TaskThen_Click(object sender, RoutedEventArgs e)
+    {
+        if (TaskList.Selected is { } job && sender is MenuItem { Tag: string tag } &&
+            Enum.TryParse<StepKind>(tag, out var kind))
+            _vm?.ThenDo(job, kind);
+    }
 
     private void ConsoleGrip_DragStarted(object sender, DragStartedEventArgs e)
     {

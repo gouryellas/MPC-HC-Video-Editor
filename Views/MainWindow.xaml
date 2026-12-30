@@ -5,6 +5,7 @@
 <Window x:Class="MpcHcVideoEditor.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:MpcHcVideoEditor.Views"
         xmlns:vm="clr-namespace:MpcHcVideoEditor.ViewModels"
         xmlns:helpers="clr-namespace:MpcHcVideoEditor.Helpers"
         xmlns:services="clr-namespace:MpcHcVideoEditor.Services"
@@ -945,6 +946,7 @@
         </Style>
     </Window.Resources>
 
+    <Grid x:Name="WindowRoot">
     <DockPanel>
         <!-- Menu -->
         <!-- No access keys on any of these headers — no "_" in a Header below.
@@ -2196,6 +2198,11 @@
                         <Image Style="{DynamicResource SeekbarEye}"/>
                     </MenuItem.Icon>
                 </MenuItem>
+                <MenuItem Header="{Binding ShowTaskListHeader}" Command="{Binding ToggleTaskListCommand}">
+                    <MenuItem.Icon>
+                        <Image Style="{DynamicResource TaskListEye}"/>
+                    </MenuItem.Icon>
+                </MenuItem>
                 <MenuItem Header="{Binding HideStatusbarHeader}" Command="{Binding ToggleStatusbarCommand}">
                     <MenuItem.Icon>
                         <Image Style="{DynamicResource StatusbarEye}"/>
@@ -2285,293 +2292,6 @@
         <!-- The two flashes are begun from the code-behind, on StatusLevel
              changing — see FlashStatusStrip. A BeginStoryboard in a Style
              trigger cannot resolve these names. -->
-        <!-- The console log, under the strip that feeds it.
-
-             Docked below the status bar and before it in the markup, because
-             DockPanel gives the earlier child the outside edge: the log wants
-             the very bottom of the window, with the strip sitting on top of
-             it where it has always been.
-
-             A fixed 160: tall enough for the last eight or nine lines, which
-             is the run of an operation and its outcome, and short enough that
-             turning it on does not take the cut list apart. Anything older is
-             a scroll away rather than a resize away — a draggable splitter
-             here would be a third thing to arrange in a window that already
-             has a toolbar and a seekbar to arrange. -->
-        <Border DockPanel.Dock="Bottom" x:Name="ConsolePanel"
-                Height="{Binding ConsoleLogHeight}"
-                Background="{DynamicResource ConsoleLogFill}"
-                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
-                Visibility="{Binding ShowConsoleLog, Converter={StaticResource BoolToVis}}">
-            <Border.ContextMenu>
-                <!-- The Console section of the Options menu, in the same
-                     order, as the toolbar, the seekbar and the status bar
-                     each offer their own — less Copy and Clear, which
-                     are buttons in the log's own header a few pixels
-                     above. Two ways to do the same thing in one panel is
-                     one more than the panel needs. -->
-                <ContextMenu Style="{StaticResource ThemedMenu}">
-                    <ContextMenu.Resources>
-                        <Style TargetType="MenuItem" BasedOn="{StaticResource ThemedMenuItem}"/>
-                    </ContextMenu.Resources>
-                    <MenuItem Header="Customize console…" Command="{Binding CustomizeConsoleCommand}">
-                        <MenuItem.Icon>
-                            <Image Style="{DynamicResource MenuIcon}"
-                                   Source="pack://application:,,,/Assets/icons/icon-menu-customize_bars.png"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="Change console colors…" Command="{Binding ChangeConsoleColorsCommand}">
-                        <MenuItem.Icon>
-                            <Image Style="{DynamicResource MenuIcon}"
-                                   Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="{Binding ConsoleLogHeader}" Command="{Binding ToggleConsoleLogCommand}">
-                        <MenuItem.Icon>
-                            <Image Style="{DynamicResource ConsoleEye}"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="Reset console" Command="{Binding ResetConsoleCommand}">
-                        <MenuItem.Icon>
-                            <Image Style="{DynamicResource MenuIcon}"
-                                   Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                </ContextMenu>
-            </Border.ContextMenu>
-            <DockPanel>
-                <!-- Drag the top edge to resize. A Thumb rather than a
-                     GridSplitter: the panel is docked, not in a Grid, and
-                     a splitter in a DockPanel resizes nothing.
-
-                     The height it starts at is the setting, so it is the
-                     same every time the program opens; dragging changes
-                     that setting, so the next run opens where it was left. -->
-                <Thumb x:Name="ConsoleGrip" DockPanel.Dock="Top" Height="5"
-                       Cursor="SizeNS" Tag="top"
-                       DragStarted="ConsoleGrip_DragStarted"
-                       DragDelta="ConsoleGrip_DragDelta"
-                       DragCompleted="ConsoleGrip_DragCompleted"
-                       Style="{StaticResource ConsoleGripStyle}"/>
-
-                <!-- And one along the bottom. The panel's own bottom edge is
-                     pinned to the window's, so this cannot drag the edge
-                     itself anywhere — what it does is resize from the other
-                     end: up for shorter, down for taller, which is the way
-                     round a bottom edge behaves everywhere else. Two grips
-                     for one job, because reaching for the nearer edge is
-                     what anybody does. -->
-                <Thumb x:Name="ConsoleGripBottom" DockPanel.Dock="Bottom" Height="5"
-                       Cursor="SizeNS" Tag="bottom"
-                       DragStarted="ConsoleGrip_DragStarted"
-                       DragDelta="ConsoleGrip_DragDelta"
-                       DragCompleted="ConsoleGrip_DragCompleted"
-                       Style="{StaticResource ConsoleGripStyle}"/>
-
-                <DockPanel DockPanel.Dock="Top" Margin="8,2,6,3">
-                    <TextBlock Text="CONSOLE LOG" FontSize="11" FontWeight="SemiBold"
-                               Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
-                    <Button DockPanel.Dock="Right" Content="Clear" Padding="8,1" Margin="4,0,0,0"
-                            FontSize="11" Command="{Binding ClearConsoleLogCommand}"/>
-                    <Button DockPanel.Dock="Right" Content="Copy all" Padding="8,1"
-                            FontSize="11" Command="{Binding CopyConsoleLogCommand}"/>
-                    <TextBlock/>
-                </DockPanel>
-
-                <ScrollViewer x:Name="ConsoleScroll" VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,4">
-                    <ItemsControl ItemsSource="{Binding Console.Lines}" Margin="8,0">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="{Binding When}" FontFamily="Consolas" FontSize="11"
-                                               Foreground="{DynamicResource ConsoleLogText}" Margin="0,0,8,0"
-                                               Visibility="{Binding DataContext.ConsoleLogTimes,
-                                                            RelativeSource={RelativeSource AncestorType=ItemsControl},
-                                                            Converter={StaticResource BoolToVis}}"/>
-                                    <TextBlock helpers:ConsoleWords.Line="{Binding}" FontFamily="Consolas" FontSize="11"
-                                               helpers:ConsoleWords.Colorize="{Binding DataContext.ColorizeConsoleLog,
-                                                            RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                               TextWrapping="Wrap">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="{DynamicResource ConsoleLogText}"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding ShownLevel}" Value="Ok">
-                                                        <Setter Property="Foreground" Value="{DynamicResource StatusOk}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding ShownLevel}" Value="Deleted">
-                                                        <Setter Property="Foreground" Value="{DynamicResource StatusError}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding ShownLevel}" Value="Alert">
-                                                        <Setter Property="Foreground" Value="{DynamicResource StatusError}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding ShownLevel}" Value="Blue">
-                                                        <Setter Property="Foreground" Value="{DynamicResource ConsoleBlue}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding ShownLevel}" Value="Failed">
-                                                        <Setter Property="Foreground" Value="{DynamicResource ValueYellow}"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding ShownLevel}" Value="Warning">
-                                                        <Setter Property="Foreground" Value="{DynamicResource ValueYellow}"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-            </DockPanel>
-        </Border>
-
-        <Grid DockPanel.Dock="Bottom" x:Name="StatusStrip"
-              MinHeight="{Binding StatusbarHeight}"
-              Visibility="{Binding ShowStatusbar, Converter={StaticResource BoolToVis}}">
-            <!-- The Status bar section of the Options menu without its header, in
-                 the same order, as the toolbar's and the seekbar's menus are
-                 for their own sections. -->
-            <Grid.ContextMenu>
-                <ContextMenu Style="{StaticResource ThemedMenu}">
-                    <ContextMenu.Resources>
-                        <Style TargetType="MenuItem" BasedOn="{StaticResource ThemedMenuItem}"/>
-                    </ContextMenu.Resources>
-                    <MenuItem Header="Customize status bar…" Command="{Binding CustomizeStatusbarCommand}">
-                        <MenuItem.Icon>
-                            <Image Style="{DynamicResource MenuIcon}"
-                                   Source="pack://application:,,,/Assets/icons/icon-menu-customize_bars.png"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="Change status bar colors…" Command="{Binding ChangeStatusbarColorsCommand}">
-                        <MenuItem.Icon>
-                            <Image Style="{DynamicResource MenuIcon}"
-                                   Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="{Binding HideStatusbarHeader}" Command="{Binding ToggleStatusbarCommand}">
-                        <MenuItem.Icon>
-                            <Image Style="{DynamicResource StatusbarEye}"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-                    <MenuItem Header="Reset status bar" Command="{Binding ResetStatusbarCommand}">
-                        <MenuItem.Icon>
-                            <Image Style="{DynamicResource MenuIcon}"
-                                   Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
-                        </MenuItem.Icon>
-                    </MenuItem>
-</ContextMenu>
-            </Grid.ContextMenu>
-
-            <Border Background="{DynamicResource StatusbarFill}"/>
-
-            <Border x:Name="StatusOkFlash" Background="{DynamicResource StatusOk}"
-                    Opacity="0" IsHitTestVisible="False">
-                <Border.Effect>
-                    <DropShadowEffect Color="#8FD4A8" ShadowDepth="0" BlurRadius="26" Opacity="0.85"/>
-                </Border.Effect>
-            </Border>
-
-            <Border x:Name="StatusFailFlash" Background="{DynamicResource StatusError}"
-                    Opacity="0" IsHitTestVisible="False">
-                <Border.Effect>
-                    <DropShadowEffect Color="#E8706E" ShadowDepth="0" BlurRadius="26" Opacity="0.85"/>
-                </Border.Effect>
-            </Border>
-
-            <DockPanel LastChildFill="True">
-                <!-- The far right is the clock's while nothing is running
-                     and the run's while something is: how far along it is
-                     and how long it has taken. Both are read at a glance
-                     and neither belongs in the sentence to their left, which
-                     is already saying what is happening.
-
-                     Two TextBlocks rather than one bound to a formatted
-                     string: the percentage moves on every report from
-                     ffmpeg and the clock on its own tick, and one property
-                     carrying both would have to be raised from both. -->
-                <!-- How much is queued, and the way into the list. -->
-                <Button DockPanel.Dock="Right" Content="{Binding Queue.Summary}"
-                        Command="{Binding ShowQueueCommand}"
-                        Margin="0,3,8,3" Padding="8,1" Cursor="Hand"
-                        Background="Transparent" BorderThickness="1"
-                        BorderBrush="{DynamicResource BorderBrush}"
-                        Foreground="{DynamicResource StatusbarText}"/>
-
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Job.ElapsedDisplay}"
-                           Margin="0,6,10,6" VerticalAlignment="Center"
-                           FontFamily="Consolas"
-                           Foreground="{DynamicResource StatusbarText}"
-                           Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}"/>
-
-                <!-- The bar the job panel used to carry, back in the one place
-                     that is already saying what is happening. Between the
-                     percentage and the elapsed time: the three readings are
-                     the same reading — how far, how far in words, how long —
-                     and they belong beside each other.
-
-                     Coloured by how far along it is, the same banding as
-                     before: red, orange, yellow, blue, then green at 100.
-                     Scaled rather than measured, so it needs no converter and
-                     no layout pass per report from ffmpeg.
-
-                     Hidden for a job with no honest percentage, the same as
-                     the number beside it — a bar that can only sit at nothing
-                     and then jump to everything says less than nothing. -->
-                <Border DockPanel.Dock="Right" Width="110" Height="10" CornerRadius="3"
-                        Background="#FF000000" Padding="2"
-                        Margin="0,6,8,6" VerticalAlignment="Center">
-                    <Border.Style>
-                        <Style TargetType="Border">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <MultiDataTrigger>
-                                    <MultiDataTrigger.Conditions>
-                                        <Condition Binding="{Binding IsWorking}" Value="True"/>
-                                        <Condition Binding="{Binding Job.ShowsProgress}" Value="True"/>
-                                    </MultiDataTrigger.Conditions>
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </MultiDataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </Border.Style>
-                    <Grid>
-                        <Rectangle HorizontalAlignment="Left" RadiusX="2" RadiusY="2"
-                                   Fill="{Binding ProgressPercent, Converter={StaticResource ProgressBrush}}"
-                                   Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}">
-                            <Rectangle.RenderTransform>
-                                <ScaleTransform ScaleX="{Binding ProgressFraction}"/>
-                            </Rectangle.RenderTransform>
-                        </Rectangle>
-                    </Grid>
-                </Border>
-
-                <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressPercent, StringFormat={}{0:0}%}"
-                           Margin="10,6,12,6" VerticalAlignment="Center"
-                           FontFamily="Consolas"
-                           Foreground="{DynamicResource StatusbarText}"
-                           Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}"/>
-
-                <!-- The clock, and out of the way while an operation is
-                     using the room: the run has more to say there, and the
-                     time is the one reading nobody needs told twice. It
-                     comes back when the run ends. -->
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Clock}"
-                           Margin="10,6" VerticalAlignment="Center"
-                           FontFamily="Consolas"
-                           Foreground="{DynamicResource StatusbarText}"
-                           Visibility="{Binding ClockShown, Converter={StaticResource BoolToVis}}"/>
-
-                <Border Padding="10,6">
-                    <!-- Marquee rather than TextBlock: "Created <name> — <warning>"
-                         runs past the end of the bar on a long file name, and the
-                         warning is the half that gets clipped. -->
-                    <helpers:MarqueeText Text="{Binding StatusText}" Foreground="{DynamicResource StatusbarText}" VerticalAlignment="Center"/>
-                </Border>
-            </DockPanel>
-        </Grid>
-
         <!-- The job panel that used to sit here is gone. It said what the
              status bar was already saying, a few pixels above it: the same
              step, the same file, and a percentage the bar's own progress
@@ -2591,12 +2311,17 @@
             </DockPanel>
         </Border>
 
-        <!-- Main -->
-        <Grid Margin="10">
+        <!-- Main. The sections that can be dragged about: five full-width
+             rows that trade places, around the one row of two panels, which
+             trade places with each other. See MainWindow.Sections.cs. -->
+        <Grid x:Name="SectionHost">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <!-- Toolbar. WrapPanel, not StackPanel: a horizontal StackPanel
@@ -2619,7 +2344,7 @@
                  target, so every gap between the buttons swallowed the right
                  click and the menu below never opened. The seekbar's menu
                  always worked because its Border paints a real brush. -->
-            <ItemsControl x:Name="ActionToolbar" Grid.Row="0" Margin="0,0,0,10"
+            <ItemsControl x:Name="ActionToolbar" Grid.Row="0" Margin="10,10,10,0"
                           Background="Transparent"
                           ItemsSource="{Binding ToolbarRows}"
                           Visibility="{Binding ShowToolbar, Converter={StaticResource BoolToVis}}"
@@ -2789,7 +2514,7 @@
                  file happens on the outside edges and the track keeps its ends.
                  Consolas for the same reason: proportional digits shuffle the
                  label's width every time a 1 ticks over to a 2. -->
-            <Grid Grid.Row="1" Margin="0,0,0,10" Grid.IsSharedSizeScope="True"
+            <Grid x:Name="SeekbarSection" Grid.Row="1" Margin="10,10,10,0" Grid.IsSharedSizeScope="True"
                   Visibility="{Binding ShowSeekbar, Converter={StaticResource BoolToVis}}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" SharedSizeGroup="TimelineClock"/>
@@ -3040,14 +2765,14 @@
                            Foreground="{DynamicResource AccentBright}"/>
             </Grid>
 
-            <Grid Grid.Row="2">
+            <Grid x:Name="PanelsRow" Grid.Row="2" Margin="10">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="300"/>
                 </Grid.ColumnDefinitions>
 
                 <!-- List -->
-                <Border Grid.Column="0" Background="{DynamicResource PanelBackground}" CornerRadius="6" Padding="6" Margin="0,0,10,0">
+                <Border x:Name="CutsPanel" Grid.Column="0" Background="{DynamicResource PanelBackground}" CornerRadius="6" Padding="6" Margin="0,0,10,0">
                     <!-- The storyboard's four arrangements. Declared here, above
                          the control that uses them, so they are in scope by the
                          time its Style asks for them.
@@ -4170,11 +3895,11 @@
                                         </Style.Triggers>
                                     </Style>
                                 </StackPanel.Style>
-                                <TextBlock Text="Jobs in queue: " VerticalAlignment="Center"
+                                <TextBlock Text="Jobs in task list: " VerticalAlignment="Center"
                                            FontWeight="SemiBold" Foreground="{DynamicResource TextDim}"/>
                                 <Button Command="{Binding ShowQueueCommand}" Cursor="Hand"
                                         Background="Transparent" BorderThickness="0" Padding="2,0"
-                                        ToolTip="Show the queue">
+                                        ToolTip="Show the task list">
                                     <TextBlock Text="{Binding Queue.UnfinishedCount}" FontWeight="SemiBold"
                                                TextDecorations="Underline"
                                                Foreground="{DynamicResource Accent}"/>
@@ -5162,6 +4887,329 @@
                     </ScrollViewer>
                 </Border>
             </Grid>
+
+            <!-- The task list. Hidden until View > Show task list. -->
+            <Border x:Name="TaskListSection" Grid.Row="3" Margin="10,0,10,10" Height="190"
+                    Background="{DynamicResource PanelBackground}" CornerRadius="6" Padding="8"
+                    Visibility="{Binding ShowTaskList, Converter={StaticResource BoolToVis}}">
+                <Border.ContextMenu>
+                    <ContextMenu Style="{StaticResource ThemedMenu}" Opened="TaskListMenu_Opened">
+                        <ContextMenu.Resources>
+                            <Style TargetType="MenuItem" BasedOn="{StaticResource ThemedMenuItem}"/>
+                        </ContextMenu.Resources>
+                        <MenuItem x:Name="TaskThenMenu" Header="Then…">
+                            <MenuItem Header="Compress to size" Tag="Compress" Click="TaskThen_Click"/>
+                            <MenuItem Header="Convert video" Tag="Convert" Click="TaskThen_Click"/>
+                            <MenuItem Header="Add watermark" Tag="Watermark" Click="TaskThen_Click"/>
+                            <MenuItem Header="Remove the audio" Tag="RemoveAudio" Click="TaskThen_Click"/>
+                        </MenuItem>
+                        <Separator/>
+                        <MenuItem Header="Hide task list" Command="{Binding ToggleTaskListCommand}">
+                            <MenuItem.Icon>
+                                <Image Style="{DynamicResource TaskListEye}"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="Clear task list" Command="{Binding ClearTaskListCommand}">
+                            <MenuItem.Icon>
+                                <Image Style="{DynamicResource MenuIcon}"
+                                       Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
+                    </ContextMenu>
+                </Border.ContextMenu>
+                <views:TaskListPanel x:Name="TaskList"/>
+            </Border>
+
+            <Grid x:Name="StatusStrip" Grid.Row="4"
+                  MinHeight="{Binding StatusbarHeight}"
+                  Visibility="{Binding ShowStatusbar, Converter={StaticResource BoolToVis}}">
+                <!-- The Status bar section of the Options menu without its header, in
+                     the same order, as the toolbar's and the seekbar's menus are
+                     for their own sections. -->
+                <Grid.ContextMenu>
+                    <ContextMenu Style="{StaticResource ThemedMenu}">
+                        <ContextMenu.Resources>
+                            <Style TargetType="MenuItem" BasedOn="{StaticResource ThemedMenuItem}"/>
+                        </ContextMenu.Resources>
+                        <MenuItem Header="Customize status bar…" Command="{Binding CustomizeStatusbarCommand}">
+                            <MenuItem.Icon>
+                                <Image Style="{DynamicResource MenuIcon}"
+                                       Source="pack://application:,,,/Assets/icons/icon-menu-customize_bars.png"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="Change status bar colors…" Command="{Binding ChangeStatusbarColorsCommand}">
+                            <MenuItem.Icon>
+                                <Image Style="{DynamicResource MenuIcon}"
+                                       Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="{Binding HideStatusbarHeader}" Command="{Binding ToggleStatusbarCommand}">
+                            <MenuItem.Icon>
+                                <Image Style="{DynamicResource StatusbarEye}"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="Reset status bar" Command="{Binding ResetStatusbarCommand}">
+                            <MenuItem.Icon>
+                                <Image Style="{DynamicResource MenuIcon}"
+                                       Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
+    </ContextMenu>
+                </Grid.ContextMenu>
+
+                <Border Background="{DynamicResource StatusbarFill}"/>
+
+                <Border x:Name="StatusOkFlash" Background="{DynamicResource StatusOk}"
+                        Opacity="0" IsHitTestVisible="False">
+                    <Border.Effect>
+                        <DropShadowEffect Color="#8FD4A8" ShadowDepth="0" BlurRadius="26" Opacity="0.85"/>
+                    </Border.Effect>
+                </Border>
+
+                <Border x:Name="StatusFailFlash" Background="{DynamicResource StatusError}"
+                        Opacity="0" IsHitTestVisible="False">
+                    <Border.Effect>
+                        <DropShadowEffect Color="#E8706E" ShadowDepth="0" BlurRadius="26" Opacity="0.85"/>
+                    </Border.Effect>
+                </Border>
+
+                <DockPanel LastChildFill="True">
+                    <!-- The far right is the clock's while nothing is running
+                         and the run's while something is: how far along it is
+                         and how long it has taken. Both are read at a glance
+                         and neither belongs in the sentence to their left, which
+                         is already saying what is happening.
+
+                         Two TextBlocks rather than one bound to a formatted
+                         string: the percentage moves on every report from
+                         ffmpeg and the clock on its own tick, and one property
+                         carrying both would have to be raised from both. -->
+                    <!-- How much is queued, and the way into the list. -->
+                    <Button DockPanel.Dock="Right" Content="{Binding Queue.Summary}"
+                            Command="{Binding ShowQueueCommand}"
+                            Margin="0,3,8,3" Padding="8,1" Cursor="Hand"
+                            Background="Transparent" BorderThickness="1"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            Foreground="{DynamicResource StatusbarText}"/>
+
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Job.ElapsedDisplay}"
+                               Margin="0,6,10,6" VerticalAlignment="Center"
+                               FontFamily="Consolas"
+                               Foreground="{DynamicResource StatusbarText}"
+                               Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}"/>
+
+                    <!-- The bar the job panel used to carry, back in the one place
+                         that is already saying what is happening. Between the
+                         percentage and the elapsed time: the three readings are
+                         the same reading — how far, how far in words, how long —
+                         and they belong beside each other.
+
+                         Coloured by how far along it is, the same banding as
+                         before: red, orange, yellow, blue, then green at 100.
+                         Scaled rather than measured, so it needs no converter and
+                         no layout pass per report from ffmpeg.
+
+                         Hidden for a job with no honest percentage, the same as
+                         the number beside it — a bar that can only sit at nothing
+                         and then jump to everything says less than nothing. -->
+                    <Border DockPanel.Dock="Right" Width="110" Height="10" CornerRadius="3"
+                            Background="#FF000000" Padding="2"
+                            Margin="0,6,8,6" VerticalAlignment="Center">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsWorking}" Value="True"/>
+                                            <Condition Binding="{Binding Job.ShowsProgress}" Value="True"/>
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <Grid>
+                            <Rectangle HorizontalAlignment="Left" RadiusX="2" RadiusY="2"
+                                       Fill="{Binding ProgressPercent, Converter={StaticResource ProgressBrush}}"
+                                       Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}">
+                                <Rectangle.RenderTransform>
+                                    <ScaleTransform ScaleX="{Binding ProgressFraction}"/>
+                                </Rectangle.RenderTransform>
+                            </Rectangle>
+                        </Grid>
+                    </Border>
+
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding ProgressPercent, StringFormat={}{0:0}%}"
+                               Margin="10,6,12,6" VerticalAlignment="Center"
+                               FontFamily="Consolas"
+                               Foreground="{DynamicResource StatusbarText}"
+                               Visibility="{Binding IsWorking, Converter={StaticResource BoolToVis}}"/>
+
+                    <!-- The clock, and out of the way while an operation is
+                         using the room: the run has more to say there, and the
+                         time is the one reading nobody needs told twice. It
+                         comes back when the run ends. -->
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Clock}"
+                               Margin="10,6" VerticalAlignment="Center"
+                               FontFamily="Consolas"
+                               Foreground="{DynamicResource StatusbarText}"
+                               Visibility="{Binding ClockShown, Converter={StaticResource BoolToVis}}"/>
+
+                    <Border Padding="10,6">
+                        <!-- Marquee rather than TextBlock: "Created <name> — <warning>"
+                             runs past the end of the bar on a long file name, and the
+                             warning is the half that gets clipped. -->
+                        <helpers:MarqueeText Text="{Binding StatusText}" Foreground="{DynamicResource StatusbarText}" VerticalAlignment="Center"/>
+                    </Border>
+                </DockPanel>
+            </Grid>
+
+            <!-- The console log, under the strip that feeds it.
+
+                 Docked below the status bar and before it in the markup, because
+                 DockPanel gives the earlier child the outside edge: the log wants
+                 the very bottom of the window, with the strip sitting on top of
+                 it where it has always been.
+
+                 A fixed 160: tall enough for the last eight or nine lines, which
+                 is the run of an operation and its outcome, and short enough that
+                 turning it on does not take the cut list apart. Anything older is
+                 a scroll away rather than a resize away — a draggable splitter
+                 here would be a third thing to arrange in a window that already
+                 has a toolbar and a seekbar to arrange. -->
+            <Border x:Name="ConsolePanel" Grid.Row="5"
+                    Height="{Binding ConsoleLogHeight}"
+                    Background="{DynamicResource ConsoleLogFill}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                    Visibility="{Binding ShowConsoleLog, Converter={StaticResource BoolToVis}}">
+                <Border.ContextMenu>
+                    <!-- The Console section of the Options menu, in the same
+                         order, as the toolbar, the seekbar and the status bar
+                         each offer their own — less Copy and Clear, which
+                         are buttons in the log's own header a few pixels
+                         above. Two ways to do the same thing in one panel is
+                         one more than the panel needs. -->
+                    <ContextMenu Style="{StaticResource ThemedMenu}">
+                        <ContextMenu.Resources>
+                            <Style TargetType="MenuItem" BasedOn="{StaticResource ThemedMenuItem}"/>
+                        </ContextMenu.Resources>
+                        <MenuItem Header="Customize console…" Command="{Binding CustomizeConsoleCommand}">
+                            <MenuItem.Icon>
+                                <Image Style="{DynamicResource MenuIcon}"
+                                       Source="pack://application:,,,/Assets/icons/icon-menu-customize_bars.png"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="Change console colors…" Command="{Binding ChangeConsoleColorsCommand}">
+                            <MenuItem.Icon>
+                                <Image Style="{DynamicResource MenuIcon}"
+                                       Source="pack://application:,,,/Assets/icons/icon-menu-change_colors.png"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="{Binding ConsoleLogHeader}" Command="{Binding ToggleConsoleLogCommand}">
+                            <MenuItem.Icon>
+                                <Image Style="{DynamicResource ConsoleEye}"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="Reset console" Command="{Binding ResetConsoleCommand}">
+                            <MenuItem.Icon>
+                                <Image Style="{DynamicResource MenuIcon}"
+                                       Source="pack://application:,,,/Assets/icons/icon-menu-recycle.png"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
+                    </ContextMenu>
+                </Border.ContextMenu>
+                <DockPanel>
+                    <!-- Drag the top edge to resize. A Thumb rather than a
+                         GridSplitter: the panel is docked, not in a Grid, and
+                         a splitter in a DockPanel resizes nothing.
+
+                         The height it starts at is the setting, so it is the
+                         same every time the program opens; dragging changes
+                         that setting, so the next run opens where it was left. -->
+                    <Thumb x:Name="ConsoleGrip" DockPanel.Dock="Top" Height="5"
+                           Cursor="SizeNS" Tag="top"
+                           DragStarted="ConsoleGrip_DragStarted"
+                           DragDelta="ConsoleGrip_DragDelta"
+                           DragCompleted="ConsoleGrip_DragCompleted"
+                           Style="{StaticResource ConsoleGripStyle}"/>
+
+                    <!-- And one along the bottom. The panel's own bottom edge is
+                         pinned to the window's, so this cannot drag the edge
+                         itself anywhere — what it does is resize from the other
+                         end: up for shorter, down for taller, which is the way
+                         round a bottom edge behaves everywhere else. Two grips
+                         for one job, because reaching for the nearer edge is
+                         what anybody does. -->
+                    <Thumb x:Name="ConsoleGripBottom" DockPanel.Dock="Bottom" Height="5"
+                           Cursor="SizeNS" Tag="bottom"
+                           DragStarted="ConsoleGrip_DragStarted"
+                           DragDelta="ConsoleGrip_DragDelta"
+                           DragCompleted="ConsoleGrip_DragCompleted"
+                           Style="{StaticResource ConsoleGripStyle}"/>
+
+                    <DockPanel DockPanel.Dock="Top" Margin="8,2,6,3">
+                        <TextBlock Text="CONSOLE LOG" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                        <Button DockPanel.Dock="Right" Content="Clear" Padding="8,1" Margin="4,0,0,0"
+                                FontSize="11" Command="{Binding ClearConsoleLogCommand}"/>
+                        <Button DockPanel.Dock="Right" Content="Copy all" Padding="8,1"
+                                FontSize="11" Command="{Binding CopyConsoleLogCommand}"/>
+                        <TextBlock/>
+                    </DockPanel>
+
+                    <ScrollViewer x:Name="ConsoleScroll" VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,4">
+                        <ItemsControl ItemsSource="{Binding Console.Lines}" Margin="8,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding When}" FontFamily="Consolas" FontSize="11"
+                                                   Foreground="{DynamicResource ConsoleLogText}" Margin="0,0,8,0"
+                                                   Visibility="{Binding DataContext.ConsoleLogTimes,
+                                                                RelativeSource={RelativeSource AncestorType=ItemsControl},
+                                                                Converter={StaticResource BoolToVis}}"/>
+                                        <TextBlock helpers:ConsoleWords.Line="{Binding}" FontFamily="Consolas" FontSize="11"
+                                                   helpers:ConsoleWords.Colorize="{Binding DataContext.ColorizeConsoleLog,
+                                                                RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                   TextWrapping="Wrap">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource ConsoleLogText}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ShownLevel}" Value="Ok">
+                                                            <Setter Property="Foreground" Value="{DynamicResource StatusOk}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding ShownLevel}" Value="Deleted">
+                                                            <Setter Property="Foreground" Value="{DynamicResource StatusError}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding ShownLevel}" Value="Alert">
+                                                            <Setter Property="Foreground" Value="{DynamicResource StatusError}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding ShownLevel}" Value="Blue">
+                                                            <Setter Property="Foreground" Value="{DynamicResource ConsoleBlue}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding ShownLevel}" Value="Failed">
+                                                            <Setter Property="Foreground" Value="{DynamicResource ValueYellow}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding ShownLevel}" Value="Warning">
+                                                            <Setter Property="Foreground" Value="{DynamicResource ValueYellow}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
         </Grid>
     </DockPanel>
+
+        <!-- The section being carried, and where it would land. -->
+        <Canvas x:Name="DragLayer" IsHitTestVisible="False"/>
+    </Grid>
 </Window>

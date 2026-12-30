@@ -72,6 +72,15 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="TaskListEye" TargetType="Image" BasedOn="{StaticResource MenuIcon}">
+            <Setter Property="Source" Value="pack://application:,,,/Assets/icons/icon-eye_show.png"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ShowTaskList}" Value="False">
+                    <Setter Property="Source" Value="pack://application:,,,/Assets/icons/icon-eye_hide.png"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="MenubarEye" TargetType="Image" BasedOn="{StaticResource MenuIcon}">
             <Setter Property="Source" Value="pack://application:,,,/Assets/icons/icon-eye_show.png"/>
             <Style.Triggers>
