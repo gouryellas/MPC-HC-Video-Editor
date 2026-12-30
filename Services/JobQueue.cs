@@ -43,6 +43,9 @@ public sealed partial class JobQueue : ObservableObject
 
     public int WaitingCount => Jobs.Count(j => j.State == JobState.Waiting);
 
+    /// <summary>Jobs not yet finished: the running one and those waiting.</summary>
+    public int UnfinishedCount => Jobs.Count(j => j.State is JobState.Waiting or JobState.Running);
+
     /// <summary>Something is running or will run.</summary>
     public bool IsBusy => Running is not null || (!Paused && WaitingCount > 0);
 
@@ -297,6 +300,7 @@ public sealed partial class JobQueue : ObservableObject
     {
         OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(WaitingCount));
+        OnPropertyChanged(nameof(UnfinishedCount));
         OnPropertyChanged(nameof(IsBusy));
         OnPropertyChanged(nameof(HasUnfinished));
         Save();

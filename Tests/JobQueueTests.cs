@@ -102,6 +102,19 @@ public class JobQueueTests
     }
 
     [Fact]
+    public async Task The_count_is_of_jobs_still_to_finish()
+    {
+        var (queue, _, drain) = Make();
+        queue.Add(Job("a", "1"));
+        queue.Add(Job("b", "2", "bad"));
+        Assert.Equal(2, queue.UnfinishedCount);
+
+        await drain();
+
+        Assert.Equal(0, queue.UnfinishedCount);
+    }
+
+    [Fact]
     public void Waiting_jobs_hold_their_output_names()
     {
         var (queue, _, _) = Make();

@@ -4156,6 +4156,30 @@
                                 Background="{DynamicResource Accent}"/>
                     
                         <DockPanel>
+                            <!-- How much is left in the queue. Docked first, so
+                                 it keeps the bottom edge whichever view fills the
+                                 rest, and gone when there is nothing to count. -->
+                            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal"
+                                        HorizontalAlignment="Left" Margin="4,6,4,2">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Queue.UnfinishedCount}" Value="0">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Text="Jobs in queue: " VerticalAlignment="Center"
+                                           FontWeight="SemiBold" Foreground="{DynamicResource TextDim}"/>
+                                <Button Command="{Binding ShowQueueCommand}" Cursor="Hand"
+                                        Background="Transparent" BorderThickness="0" Padding="2,0"
+                                        ToolTip="Show the queue">
+                                    <TextBlock Text="{Binding Queue.UnfinishedCount}" FontWeight="SemiBold"
+                                               TextDecorations="Underline"
+                                               Foreground="{DynamicResource Accent}"/>
+                                </Button>
+                            </StackPanel>
                             <!-- The count reads CompletePairCount, not
                                  Bookmarks.Count as the old "n items" did: a lone
                                  opening timestamp still awaiting its close is a row
