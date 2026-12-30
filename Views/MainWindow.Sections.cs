@@ -194,6 +194,12 @@ public partial class MainWindow
         _sectionArmed = true;
         WindowRoot.LostMouseCapture += SectionCaptureLost;
         ShowArrows(1);
+
+        // Lifted where it lies, before it has been moved anywhere.
+        PickUpSection();
+        var at = Mouse.GetPosition(WindowRoot);
+        Canvas.SetLeft(_ghost!, at.X - _grip.X);
+        Canvas.SetTop(_ghost!, at.Y - _grip.Y);
     }
 
     private void SectionCaptureLost(object sender, MouseEventArgs e)
@@ -217,13 +223,6 @@ public partial class MainWindow
         {
             if (e.LeftButton != MouseButtonState.Pressed || moved.Length > HoldSlack) EndSectionDrag();
             return;
-        }
-
-        if (_ghost is null)
-        {
-            if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance &&
-                Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
-            PickUpSection();
         }
 
         Canvas.SetLeft(_ghost!, at.X - _grip.X);
