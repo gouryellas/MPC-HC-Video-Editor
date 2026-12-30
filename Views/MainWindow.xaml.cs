@@ -3182,20 +3182,6 @@ public partial class MainWindow : Window
         System.Windows.Threading.DispatcherPriority.Background,
         () => ConsoleScroll?.ScrollToEnd());
 
-    private void TaskListMenu_Opened(object sender, RoutedEventArgs e) =>
-        // Only a job that has yet to finish has an output worth lining work up on.
-        TaskThenMenu.Visibility = TaskThenSeparator.Visibility =
-            TaskList.Selected?.State is JobState.Waiting or JobState.Running
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-
-    private void TaskThen_Click(object sender, RoutedEventArgs e)
-    {
-        if (TaskList.Selected is { } job && sender is MenuItem { Tag: string tag } &&
-            Enum.TryParse<StepKind>(tag, out var kind))
-            _vm?.ThenDo(job, kind);
-    }
-
     private void ConsoleGrip_DragStarted(object sender, DragStartedEventArgs e)
     {
         _consoleFrom = ConsolePanel.ActualHeight;

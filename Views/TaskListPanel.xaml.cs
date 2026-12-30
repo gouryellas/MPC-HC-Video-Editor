@@ -28,8 +28,6 @@ public partial class TaskListPanel : UserControl
 
     private MainViewModel? Model => DataContext as MainViewModel;
 
-    public QueueJob? Selected => JobList.SelectedItem as QueueJob;
-
     private void Attach(MainViewModel? vm)
     {
         if (vm is null)

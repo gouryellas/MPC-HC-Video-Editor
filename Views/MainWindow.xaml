@@ -4899,17 +4899,10 @@
                     Background="{DynamicResource PanelBackground}"
                     Visibility="{Binding ShowTaskList, Converter={StaticResource BoolToVis}}">
                 <Border.ContextMenu>
-                    <ContextMenu Style="{StaticResource ThemedMenu}" Opened="TaskListMenu_Opened">
+                    <ContextMenu Style="{StaticResource ThemedMenu}">
                         <ContextMenu.Resources>
                             <Style TargetType="MenuItem" BasedOn="{StaticResource ThemedMenuItem}"/>
                         </ContextMenu.Resources>
-                        <MenuItem x:Name="TaskThenMenu" Header="Then…">
-                            <MenuItem Header="Compress to size" Tag="Compress" Click="TaskThen_Click"/>
-                            <MenuItem Header="Convert video" Tag="Convert" Click="TaskThen_Click"/>
-                            <MenuItem Header="Add watermark" Tag="Watermark" Click="TaskThen_Click"/>
-                            <MenuItem Header="Remove the audio" Tag="RemoveAudio" Click="TaskThen_Click"/>
-                        </MenuItem>
-                        <Separator x:Name="TaskThenSeparator"/>
                         <MenuItem Header="Hide task list" Command="{Binding ToggleTaskListCommand}">
                             <MenuItem.Icon>
                                 <Image Style="{DynamicResource TaskListEye}"/>
