@@ -4889,7 +4889,7 @@
             </Grid>
 
             <!-- The task list. Hidden until View > Show task list. -->
-            <Border x:Name="TaskListSection" Grid.Row="3"
+            <Border x:Name="TaskListSection" Grid.Row="3" Margin="0,0,0,6"
                     Background="{DynamicResource PanelBackground}"
                     Visibility="{Binding ShowTaskList, Converter={StaticResource BoolToVis}}">
                 <Border.ContextMenu>
