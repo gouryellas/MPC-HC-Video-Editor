@@ -30,6 +30,19 @@ public partial class TaskListPanel : UserControl
         ShowPause();
     }
 
+    // The columns share the whole width, so none of it is left blank.
+    private void JobList_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (JobList.View is not GridView view) return;
+
+        var room = e.NewSize.Width - SystemParameters.VerticalScrollBarWidth - 6;
+        if (room <= 0) return;
+
+        double[] shares = { 160, 220, 220, 160 };
+        for (var i = 0; i < view.Columns.Count; i++)
+            view.Columns[i].Width = room * shares[i] / shares.Sum();
+    }
+
     private void OnQueueChanged(object? sender, PropertyChangedEventArgs e) => ShowPause();
 
     private void ShowPause() =>

@@ -73,8 +73,8 @@ public partial class MainWindow
             var above = slot < 2;
             Grid.SetRow(section, above ? slot : slot + 1);
 
-            // The status bar and console run edge to edge wherever they are.
-            if (section != StatusStrip && section != ConsolePanel)
+            // The rest run edge to edge wherever they are.
+            if (section == ActionToolbar || section == SeekbarSection)
                 section.Margin = above ? new Thickness(10, 10, 10, 0) : new Thickness(10, 0, 10, 10);
         }
 

@@ -7,8 +7,7 @@
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="12,5"/>
-            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Padding" Value="4,1"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style TargetType="ListViewItem">
@@ -18,22 +17,24 @@
     </UserControl.Resources>
 
     <DockPanel>
-        <TextBlock DockPanel.Dock="Top" Text="TASK LIST" FontSize="11" FontWeight="SemiBold" Margin="2,0,0,6"
+        <TextBlock DockPanel.Dock="Top" Text="TASK LIST" FontSize="11" FontWeight="SemiBold" Margin="6,2,0,2"
                    Foreground="{DynamicResource TextSecondary}"/>
-        <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-            <Button x:Name="PauseButton" Click="Pause_Click" MinWidth="120"/>
+        <UniformGrid DockPanel.Dock="Bottom" Rows="1">
+            <Button x:Name="PauseButton" Click="Pause_Click"/>
             <Button Content="Move up" Click="Up_Click"/>
             <Button Content="Move down" Click="Down_Click"/>
             <Button Content="Cancel job" Click="Cancel_Click"/>
             <Button Content="Retry" Click="Retry_Click"/>
             <Button Content="Remove" Click="Remove_Click"/>
             <Button Content="Clear finished" Click="Clear_Click"/>
-        </WrapPanel>
+        </UniformGrid>
 
         <ListView x:Name="JobList" SelectionMode="Single"
                   Background="{DynamicResource InsetBackground}"
                   Foreground="{DynamicResource TextPrimary}"
-                  BorderBrush="{DynamicResource BorderBrush}">
+                  BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1" Padding="0" Margin="-2,0"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                  SizeChanged="JobList_SizeChanged">
             <ListView.View>
                 <GridView>
                     <GridViewColumn Header="Action" Width="160" DisplayMemberBinding="{Binding Title}"/>
