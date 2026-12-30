@@ -23,10 +23,10 @@ public partial class MainWindow
 {
     private static readonly TimeSpan SectionHold = TimeSpan.FromSeconds(2);
 
-    /// <summary>How long a press is held before the pointer starts turning into a hand.</summary>
-    private static readonly TimeSpan HandStarts = TimeSpan.FromMilliseconds(200);
+    /// <summary>How long a press is held before the move arrows start sliding out.</summary>
+    private static readonly TimeSpan ArrowsStart = TimeSpan.FromMilliseconds(200);
 
-    private const int HandFrames = 30;
+    private const int ArrowFrames = 30;
 
     /// <summary>How far a press may wander and still count as held still.</summary>
     private const double HoldSlack = 8;
@@ -43,8 +43,7 @@ public partial class MainWindow
     private Cursor? _cursorBefore;
     private bool _cursorTaken;
     private readonly System.Diagnostics.Stopwatch _holdClock = new();
-    private readonly Cursor?[] _handFrames = new Cursor?[HandFrames + 1];
-    private double _handScale;
+    private readonly Cursor?[] _arrowFrames = new Cursor?[ArrowFrames + 1];
 
     private FrameworkElement[] RowSections =>
         new FrameworkElement[] { ActionToolbar, SeekbarSection, TaskListSection, StatusStrip, ConsolePanel };
@@ -161,27 +160,23 @@ public partial class MainWindow
 
         var held = _holdClock.Elapsed;
         if (held >= SectionHold) ArmSectionDrag();
-        else if (held >= HandStarts) ShowHand((held - HandStarts) / (SectionHold - HandStarts));
+        else if (held >= ArrowsStart) ShowArrows((held - ArrowsStart) / (SectionHold - ArrowsStart));
     }
 
-    /// <summary>Sets the pointer part way from arrow (0) to grab hand (1).</summary>
-    private void ShowHand(double t)
+    /// <summary>Slides the four arrows part (0) or all (1) of the way out.</summary>
+    private void ShowArrows(double t)
     {
-        var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
-        if (scale != _handScale)
-        {
-            _handScale = scale;
-            Array.Clear(_handFrames);
-        }
-
         if (!_cursorTaken)
         {
             _cursorTaken = true;
             _cursorBefore = Mouse.OverrideCursor;
+
+            // Drawn again each hold, in case the Windows pointer has changed.
+            Array.Clear(_arrowFrames);
         }
 
-        var frame = (int)Math.Round(t * HandFrames);
-        Mouse.OverrideCursor = _handFrames[frame] ??= GrabHandCursor.Frame((double)frame / HandFrames, scale);
+        var frame = (int)Math.Round(t * ArrowFrames);
+        Mouse.OverrideCursor = _arrowFrames[frame] ??= MoveCursor.Frame((double)frame / ArrowFrames);
     }
 
     private void ArmSectionDrag()
@@ -198,7 +193,7 @@ public partial class MainWindow
 
         _sectionArmed = true;
         WindowRoot.LostMouseCapture += SectionCaptureLost;
-        ShowHand(1);
+        ShowArrows(1);
     }
 
     private void SectionCaptureLost(object sender, MouseEventArgs e)
