@@ -117,12 +117,20 @@ public partial class MainWindow
         base.OnPreviewMouseLeftButtonDown(e);
         EndSectionDrag();
 
-        // Only a bare part of a section moves it. Holding a button, a row, the
-        // timeline or anything else with its own pointer already means something.
+        // Only a bare part of a section moves it. Holding a button, a row or
+        // anything else with its own pointer already means something. The
+        // timeline is the exception: the press still seeks, and holding still
+        // afterwards moves the seekbar.
         for (var at = e.OriginalSource as DependencyObject; at is not null; at = ParentOf(at))
         {
             if (at is ButtonBase or Thumb or Slider or ScrollBar or TextBoxBase or ListBoxItem or ComboBox ||
-                at is FrameworkElement { Cursor: not null }) return;
+                at is FrameworkElement { Cursor: not null } && at != TimelineTrack) return;
+
+            // A press on a bracket is the start of resizing that cut.
+            if (at == TimelineTrack && _vm is not null &&
+                _vm.Session.VideoDurationSeconds > 0 && TimelineArea.ActualWidth > 0 &&
+                FindBracketNear(e.GetPosition(TimelineArea).X, TimelineArea.ActualWidth,
+                                _vm.Session.VideoDurationSeconds) is not null) return;
             if (at is FrameworkElement element &&
                 (IsPanel(element) || Array.IndexOf(RowSections, element) >= 0))
             {
@@ -192,6 +200,9 @@ public partial class MainWindow
         }
 
         _sectionArmed = true;
+
+        // The frame preview is a window of its own and would sit over the lift.
+        HoverPreviewPopup.IsOpen = false;
         WindowRoot.LostMouseCapture += SectionCaptureLost;
         ShowArrows(1);
 

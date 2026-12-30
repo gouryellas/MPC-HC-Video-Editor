@@ -2538,7 +2538,7 @@
                      range painted across the position is what hid the position in
                      the first place. Stacked, each keeps its own room and the
                      handle crosses both to tie them together. -->
-                <Border Grid.Column="1" Background="{DynamicResource SeekbarTrack}" CornerRadius="0"
+                <Border x:Name="TimelineTrack" Grid.Column="1" Background="{DynamicResource SeekbarTrack}" CornerRadius="0"
                         BorderBrush="{DynamicResource SeekbarBorder}" BorderThickness="1" Height="22"
                         Cursor="Hand" MouseLeftButtonDown="Timeline_MouseLeftButtonDown"
                         MouseLeftButtonUp="Timeline_MouseLeftButtonUp" LostMouseCapture="Timeline_LostMouseCapture"
