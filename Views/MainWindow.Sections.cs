@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -24,6 +23,11 @@ public partial class MainWindow
 {
     private static readonly TimeSpan SectionHold = TimeSpan.FromSeconds(2);
 
+    /// <summary>How long a press is held before the pointer starts turning into a hand.</summary>
+    private static readonly TimeSpan HandStarts = TimeSpan.FromMilliseconds(200);
+
+    private const int HandFrames = 30;
+
     /// <summary>How far a press may wander and still count as held still.</summary>
     private const double HoldSlack = 8;
 
@@ -37,7 +41,10 @@ public partial class MainWindow
     private FrameworkElement? _dropOn;
     private List<(FrameworkElement Section, Rect Area)> _places = new();
     private Cursor? _cursorBefore;
-    private Cursor? _grabCursor;
+    private bool _cursorTaken;
+    private readonly System.Diagnostics.Stopwatch _holdClock = new();
+    private readonly Cursor?[] _handFrames = new Cursor?[HandFrames + 1];
+    private double _handScale;
 
     private FrameworkElement[] RowSections =>
         new FrameworkElement[] { ActionToolbar, SeekbarSection, TaskListSection, StatusStrip, ConsolePanel };
@@ -126,6 +133,7 @@ public partial class MainWindow
 
         _heldAt = e.GetPosition(WindowRoot);
         _sectionTimer ??= NewSectionTimer();
+        _holdClock.Restart();
         _sectionTimer.Start();
     }
 
@@ -134,35 +142,61 @@ public partial class MainWindow
 
     private DispatcherTimer NewSectionTimer()
     {
-        var timer = new DispatcherTimer { Interval = SectionHold };
-        timer.Tick += (_, _) => ArmSectionDrag();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
+        timer.Tick += (_, _) => KeepHolding();
         return timer;
+    }
+
+    private void KeepHolding()
+    {
+        // A toolbar button already being dragged along its row keeps the press.
+        if (_heldSection is null || _toolbarDragging is not null ||
+            Mouse.LeftButton != MouseButtonState.Pressed)
+        {
+            EndSectionDrag();
+            return;
+        }
+
+        var held = _holdClock.Elapsed;
+        if (held >= SectionHold) ArmSectionDrag();
+        else if (held >= HandStarts) ShowHand((held - HandStarts) / (SectionHold - HandStarts));
+    }
+
+    /// <summary>Sets the pointer part way from arrow (0) to grab hand (1).</summary>
+    private void ShowHand(double t)
+    {
+        var scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        if (scale != _handScale)
+        {
+            _handScale = scale;
+            Array.Clear(_handFrames);
+        }
+
+        if (!_cursorTaken)
+        {
+            _cursorTaken = true;
+            _cursorBefore = Mouse.OverrideCursor;
+        }
+
+        var frame = (int)Math.Round(t * HandFrames);
+        Mouse.OverrideCursor = _handFrames[frame] ??= GrabHandCursor.Frame((double)frame / HandFrames, scale);
     }
 
     private void ArmSectionDrag()
     {
         _sectionTimer?.Stop();
 
-        // A toolbar button already being dragged along its row keeps the press.
-        if (_heldSection is null || _toolbarDragging is not null ||
-            Mouse.LeftButton != MouseButtonState.Pressed)
-        {
-            _heldSection = null;
-            return;
-        }
-
         // Taken from whatever was pressed, so letting go does not click it.
         _toolbarPressed = null;
         if (!Mouse.Capture(WindowRoot))
         {
-            _heldSection = null;
+            EndSectionDrag();
             return;
         }
 
         _sectionArmed = true;
         WindowRoot.LostMouseCapture += SectionCaptureLost;
-        _cursorBefore = Mouse.OverrideCursor;
-        Mouse.OverrideCursor = _grabCursor ??= GrabHand();
+        ShowHand(1);
     }
 
     private void SectionCaptureLost(object sender, MouseEventArgs e)
@@ -319,6 +353,11 @@ public partial class MainWindow
         var section = _heldSection;
         _heldSection = null;
         _dropOn = null;
+        if (_cursorTaken)
+        {
+            _cursorTaken = false;
+            Mouse.OverrideCursor = _cursorBefore;
+        }
         if (!_sectionArmed) return;
 
         _sectionArmed = false;
@@ -326,64 +365,7 @@ public partial class MainWindow
         DragLayer.Children.Clear();
         _ghost = null;
         _landing = null;
-        Mouse.OverrideCursor = _cursorBefore;
         WindowRoot.LostMouseCapture -= SectionCaptureLost;
         WindowRoot.ReleaseMouseCapture();
-    }
-
-    // ------------------------------------------------------------------
-    // The grab hand
-    // ------------------------------------------------------------------
-
-    /// <summary>An open hand. Windows has none of its own, so one is drawn.</summary>
-    private static Cursor GrabHand()
-    {
-        string[] art =
-        {
-            ".........##.............",
-            "......##.#o###..........",
-            ".....#oo##oo#oo#........",
-            ".....#oo##oo#oo#.#......",
-            "......#oo#oo#oo##o#.....",
-            "......#oo#oo#oo#oo#.....",
-            "..##...#ooooooo#oo#.....",
-            ".#ooo#.#oooooooooo#.....",
-            ".#oooo##ooooooooo#......",
-            "..#ooooooooooooooo#.....",
-            "...#oooooooooooooo#.....",
-            "...#ooooooooooooo#......",
-            "....#oooooooooooo#......",
-            ".....#oooooooooo#.......",
-            "......#ooooooooo#.......",
-            "......#ooooooooo#.......",
-        };
-        const int size = 32, left = 4, top = 7, hotX = 15, hotY = 15;
-
-        using var stream = new MemoryStream();
-        using var w = new BinaryWriter(stream);
-        const int pixels = size * size * 4, mask = size * 4;
-        w.Write((short)0); w.Write((short)2); w.Write((short)1);
-        w.Write((byte)size); w.Write((byte)size); w.Write((byte)0); w.Write((byte)0);
-        w.Write((short)hotX); w.Write((short)hotY);
-        w.Write(40 + pixels + mask); w.Write(22);
-        w.Write(40); w.Write(size); w.Write(size * 2); w.Write((short)1); w.Write((short)32);
-        w.Write(0); w.Write(pixels + mask); w.Write(0); w.Write(0); w.Write(0); w.Write(0);
-
-        // Bitmaps in a cursor are stored bottom row first.
-        for (var y = size - 1; y >= 0; y--)
-            for (var x = 0; x < size; x++)
-            {
-                var row = y - top;
-                var column = x - left;
-                var dot = row >= 0 && row < art.Length && column >= 0 && column < art[row].Length
-                    ? art[row][column]
-                    : '.';
-                w.Write(dot switch { '#' => 0xFF000000u, 'o' => 0xFFFFFFFFu, _ => 0u });
-            }
-        w.Write(new byte[mask]);
-
-        w.Flush();
-        stream.Position = 0;
-        return new Cursor(stream);
     }
 }
