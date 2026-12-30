@@ -142,6 +142,12 @@ public sealed partial class JobQueue : ObservableObject
         Running = null;
         Changed();
 
+        if (ReferenceEquals(job, _discard))
+        {
+            _discard = null;
+            Remove(job);
+        }
+
         // Posted rather than called, so a run of jobs that finish at once
         // does not build up on the stack.
         await Task.Yield();
@@ -182,6 +188,21 @@ public sealed partial class JobQueue : ObservableObject
         Pump();
     }
 
+    private QueueJob? _discard;
+
+    /// <summary>Removes a task, stopping it first if it is the one running.</summary>
+    public void Discard(QueueJob job)
+    {
+        if (!ReferenceEquals(job, Running))
+        {
+            Remove(job);
+            return;
+        }
+
+        _discard = job;
+        _cancel?.Cancel();
+    }
+
     public void Remove(QueueJob job)
     {
         if (ReferenceEquals(job, Running)) return;
@@ -200,7 +221,7 @@ public sealed partial class JobQueue : ObservableObject
         }
 
         Jobs.Remove(job);
-        Removed?.Invoke(job);
+        if (job.State != JobState.Done) Removed?.Invoke(job);
         Changed();
         Pump();
     }
@@ -215,7 +236,7 @@ public sealed partial class JobQueue : ObservableObject
         {
             if (job.State != JobState.Done) KeepFiles(job);
             Jobs.Remove(job);
-            Removed?.Invoke(job);
+            if (job.State != JobState.Done) Removed?.Invoke(job);
         }
         Changed();
         Pump();
@@ -318,6 +339,9 @@ public sealed partial class JobQueue : ObservableObject
 
     private void Changed()
     {
+        var next = Paused && Running is null ? Jobs.FirstOrDefault(j => j.State == JobState.Waiting) : null;
+        foreach (var job in Jobs) job.CanResume = ReferenceEquals(job, next);
+
         OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(WaitingCount));
         OnPropertyChanged(nameof(UnfinishedCount));

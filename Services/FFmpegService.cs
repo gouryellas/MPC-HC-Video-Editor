@@ -736,6 +736,76 @@ public class FFmpegService
     /// </remarks>
     private readonly List<Process> _running = new();
 
+    private bool _suspended;
+
+    /// <summary>
+    /// Holds every ffmpeg this service is running where it is, and any it
+    /// starts meanwhile, until set back to false.
+    /// </summary>
+    public bool Suspended
+    {
+        set
+        {
+            lock (_running)
+            {
+                if (_suspended == value) return;
+                _suspended = value;
+                foreach (var p in _running) Hold(p, value);
+            }
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")]
+    private static extern int NtSuspendProcess(IntPtr process);
+
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")]
+    private static extern int NtResumeProcess(IntPtr process);
+
+    [System.Runtime.InteropServices.DllImport("ntdll.dll")]
+    private static extern int NtQueryInformationProcess(IntPtr process, int kind, ref ProcessBasics basics,
+                                                        int size, out int used);
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct ProcessBasics
+    {
+        public IntPtr ExitStatus, Peb, Affinity, Priority, Id, ParentId;
+    }
+
+    // The children too: an ffmpeg on the PATH is often a small launcher, and
+    // the one doing the work is the process it starts.
+    private static void Hold(Process process, bool hold)
+    {
+        try
+        {
+            if (process.HasExited) return;
+            _ = hold ? NtSuspendProcess(process.Handle) : NtResumeProcess(process.Handle);
+
+            foreach (var other in Process.GetProcessesByName("ffmpeg"))
+                using (other)
+                    if (IsChildOf(other, process)) Hold(other, hold);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // Gone between the check and the call.
+        }
+    }
+
+    private static bool IsChildOf(Process child, Process parent)
+    {
+        try
+        {
+            var basics = new ProcessBasics();
+            return NtQueryInformationProcess(child.Handle, 0, ref basics,
+                       System.Runtime.InteropServices.Marshal.SizeOf<ProcessBasics>(), out _) == 0
+                   && basics.ParentId == parent.Id
+                   && child.StartTime >= parent.StartTime;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+    }
+
     /// <summary>
     /// Kills any ffmpeg still running. Called when the app is shutting down.
     /// </summary>
@@ -2541,7 +2611,11 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
         // Registered after a successful start and removed in the finally
         // below, so the list only ever holds processes that are actually ours
         // and actually running.
-        lock (_running) _running.Add(process);
+        lock (_running)
+        {
+            _running.Add(process);
+            if (_suspended) Hold(process, true);
+        }
 
         try
         {
@@ -2716,7 +2790,11 @@ public async Task StripAudioAsync(string inputPath, string? outputPath = null,
 
         process.Exited += (_, _) => tcs.TrySetResult(process.ExitCode);
         if (!process.Start()) return string.Empty;
-        lock (_running) _running.Add(process);
+        lock (_running)
+        {
+            _running.Add(process);
+            if (_suspended) Hold(process, true);
+        }
 
         try
         {

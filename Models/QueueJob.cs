@@ -103,6 +103,11 @@ public sealed partial class QueueJob : ObservableObject
     /// <summary>Why it failed or was skipped, or something worth saying about it.</summary>
     [ObservableProperty] private string _note = string.Empty;
 
+    /// <summary>Paused with nothing running, and this is the task that would start.</summary>
+    [ObservableProperty]
+    [property: JsonIgnore]
+    private bool _canResume;
+
     partial void OnStateChanged(JobState value) => OnPropertyChanged(nameof(StateDisplay));
     partial void OnNoteChanged(string value) => OnPropertyChanged(nameof(StateDisplay));
 

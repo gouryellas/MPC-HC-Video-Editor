@@ -46,6 +46,9 @@ public partial class MainViewModel
         _queue.Removed += job => LogTask("Removed from the task list", job);
         _queue.PropertyChanged += (_, e) =>
         {
+            // Pausing holds the task that is running, not just the ones behind it.
+            if (e.PropertyName is nameof(JobQueue.Paused) or nameof(JobQueue.Running))
+                _queueFfmpeg.Suspended = _queue.Paused && _queue.Running is not null;
             if (e.PropertyName == nameof(JobQueue.Paused))
                 Console.Add(_queue.Paused ? "Task list paused" : "Task list resumed", StatusLevel.Normal);
         };
