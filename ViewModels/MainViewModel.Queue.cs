@@ -248,6 +248,7 @@ public partial class MainViewModel
                 summary = await RunStepAsync(job, step, progress, ct);
                 ct.ThrowIfCancellationRequested();
                 step.Finished = true;
+                job.NamesChanged();
                 _queue.Save();
             }
 

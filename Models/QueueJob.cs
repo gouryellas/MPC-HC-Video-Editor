@@ -120,6 +120,21 @@ public sealed partial class QueueJob : ObservableObject
     [JsonIgnore]
     public string SourceDisplay => string.Join(", ", Inputs.Select(i => Path.GetFileName(i)));
 
+    /// <summary>
+    /// What the task list row names. A merge or a split shows the file it is
+    /// writing, so a split moves on as each clip finishes; the rest show what
+    /// they read.
+    /// </summary>
+    [JsonIgnore]
+    public string RowDisplay =>
+        Title is "Merging cuts" or "Merging files" or "Trimming cut" or "Splitting clips" &&
+        (Steps.FirstOrDefault(s => !s.Finished) ?? Steps.LastOrDefault()) is { } step
+            ? Path.GetFileName(step.Output)
+            : SourceDisplay;
+
+    [JsonIgnore]
+    public string RowTip => RowDisplay == SourceDisplay ? SourceDisplay : $"{RowDisplay}\nfrom {SourceDisplay}";
+
     [JsonIgnore]
     public string OutputDisplay => Steps.Count == 1
         ? Path.GetFileName(Steps[0].Output)
@@ -130,5 +145,7 @@ public sealed partial class QueueJob : ObservableObject
     {
         OnPropertyChanged(nameof(SourceDisplay));
         OnPropertyChanged(nameof(OutputDisplay));
+        OnPropertyChanged(nameof(RowDisplay));
+        OnPropertyChanged(nameof(RowTip));
     }
 }
